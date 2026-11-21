@@ -1,6 +1,6 @@
 # Todo Tree
 
-A command-line tool that finds TODO-style comments in your codebase and shows them as a tree, inspired by the VS Code [Todo Tree](https://marketplace.visualstudio.com/items?itemName=Gruntfuggly.todo-tree) extension.
+A command-line tool that finds TODO-style comments in your codebase and shows them as a tree.
 
 ![Demo of Todo Tree](https://raw.githubusercontent.com/alexandretrotel/todo-tree/main/assets/todo-tree.gif)
 
@@ -125,9 +125,9 @@ By default a tag must be uppercase and followed by a colon, which keeps false po
 
 Relax this with `--ignore-case` and `--no-require-colon`, or `"ignore_case": true` and `"require_colon": false` in `.todorc`.
 
-## Contributing
+## Acknowledgments
 
-Pull requests are welcome.
+Inspired by the [Todo Tree](https://marketplace.visualstudio.com/items?itemName=Gruntfuggly.todo-tree) VS Code extension.
 
 ## License
 
