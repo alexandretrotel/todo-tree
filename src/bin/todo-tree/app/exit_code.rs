@@ -14,7 +14,6 @@ pub const CONFIG: i32 = 3;
 /// A filesystem operation (resolving a path, reading/writing a file,
 /// watching a directory) failed.
 pub const IO: i32 = 4;
-/// `--fail-on` matched at least one item.
 pub const FAIL_ON: i32 = 5;
 
 /// Picks an exit code for `result` by inspecting the error chain's root
