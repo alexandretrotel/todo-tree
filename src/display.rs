@@ -108,6 +108,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn format_age_picks_a_readable_unit() {
+        let day = 86_400;
+        assert_eq!(format_age(0, day / 2), "today");
+        assert_eq!(format_age(0, 3 * day), "3d ago");
+        assert_eq!(format_age(0, 90 * day), "3mo ago");
+        assert_eq!(format_age(0, 800 * day), "2y ago");
+    }
+
+    #[test]
+    fn format_blame_describes_uncommitted_lines() {
+        assert_eq!(format_blame(&Blame::uncommitted(), 0), "uncommitted");
+        let blame = Blame {
+            commit: Some("abc".into()),
+            author: Some("alice".into()),
+            timestamp: Some(0),
+        };
+        assert_eq!(format_blame(&blame, 3 * 86_400), "alice, 3d ago");
+    }
+
+    #[test]
     fn format_duration_under_a_second_uses_ms() {
         assert_eq!(format_duration(250), "250ms");
     }
