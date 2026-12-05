@@ -28,11 +28,11 @@ pub struct Printer {
 
 impl Printer {
     /// Creates a printer with the given options. If `options.colored` is
-    /// `false`, this also disables the process-wide `colored` crate
-    /// override.
+    /// `false`, this also disables color process-wide via
+    /// [`owo_colors::set_override`].
     pub fn new(options: PrintOptions) -> Self {
         if !options.colored {
-            colored::control::set_override(false);
+            owo_colors::set_override(false);
         }
         Self { options }
     }
@@ -130,8 +130,11 @@ mod tests {
     #[test]
     fn new_disables_global_color_override_when_uncolored() {
         let _printer = Printer::new(opts(OutputFormat::Tree, false));
-        assert!(!colored::control::SHOULD_COLORIZE.should_colorize());
-        colored::control::unset_override();
+        assert_eq!(
+            crate::display::paint("x", owo_colors::Style::new().bold()),
+            "x"
+        );
+        owo_colors::unset_override();
     }
 
     #[test]

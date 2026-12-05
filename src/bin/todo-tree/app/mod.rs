@@ -17,7 +17,7 @@ pub fn run() -> Result<()> {
     let cli = Cli::parse();
 
     if cli.global.no_color || std::env::var("NO_COLOR").is_ok() {
-        colored::control::set_override(false);
+        owo_colors::set_override(false);
     }
 
     match cli.get_command() {

@@ -2,7 +2,8 @@
 //! binaries' own (non-`Printer`) output.
 
 use crate::core::TodoPriority;
-use colored::Color;
+use owo_colors::{AnsiColors, OwoColorize, Stream, Style};
+use std::fmt::Display;
 
 /// Formats a millisecond duration as `"{ms}ms"` under a second, else
 /// `"{s:.2}s"`.
@@ -15,13 +16,20 @@ pub fn format_duration(ms: u128) -> String {
 }
 
 /// Maps a [`TodoPriority`] to the terminal color used to render it.
-pub fn priority_to_color(priority: TodoPriority) -> Color {
+pub fn priority_to_color(priority: TodoPriority) -> AnsiColors {
     match priority {
-        TodoPriority::Critical => Color::Red,
-        TodoPriority::High => Color::Yellow,
-        TodoPriority::Medium => Color::Cyan,
-        TodoPriority::Low => Color::Green,
+        TodoPriority::Critical => AnsiColors::Red,
+        TodoPriority::High => AnsiColors::Yellow,
+        TodoPriority::Medium => AnsiColors::Cyan,
+        TodoPriority::Low => AnsiColors::Green,
     }
+}
+
+/// Renders `text` with `style` when stdout supports color, honoring
+/// `NO_COLOR`, `CLICOLOR_FORCE`, and any [`owo_colors::set_override`].
+pub fn paint<T: Display>(text: T, style: Style) -> String {
+    text.if_supports_color(Stream::Stdout, |t| t.style(style))
+        .to_string()
 }
 
 /// Case-insensitive Levenshtein (edit) distance between two strings.
@@ -78,10 +86,10 @@ mod tests {
 
     #[test]
     fn priority_to_color_maps_every_priority() {
-        assert_eq!(priority_to_color(TodoPriority::Critical), Color::Red);
-        assert_eq!(priority_to_color(TodoPriority::High), Color::Yellow);
-        assert_eq!(priority_to_color(TodoPriority::Medium), Color::Cyan);
-        assert_eq!(priority_to_color(TodoPriority::Low), Color::Green);
+        assert_eq!(priority_to_color(TodoPriority::Critical), AnsiColors::Red);
+        assert_eq!(priority_to_color(TodoPriority::High), AnsiColors::Yellow);
+        assert_eq!(priority_to_color(TodoPriority::Medium), AnsiColors::Cyan);
+        assert_eq!(priority_to_color(TodoPriority::Low), AnsiColors::Green);
     }
 
     #[test]

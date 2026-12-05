@@ -1,11 +1,11 @@
 use super::{is_ci, scan_with_progress, show_progress};
 use crate::app::cli;
 use color_eyre::eyre::{Result, WrapErr};
-use colored::Colorize;
+use owo_colors::Style;
 use serde_json::json;
 use todo_tree::config::{CliOptions, Config};
 use todo_tree::core::TodoPriority;
-use todo_tree::display::{format_duration, priority_to_color};
+use todo_tree::display::{format_duration, paint, priority_to_color};
 use todo_tree::parser::TodoParser;
 use todo_tree::scanner::{ScanOptions, Scanner};
 
@@ -58,7 +58,7 @@ pub fn run(args: cli::StatsArgs, global: &cli::GlobalOptions) -> Result<()> {
 
     let plain = global.no_color || args.plain;
     if args.plain {
-        colored::control::set_override(false);
+        owo_colors::set_override(false);
     }
 
     if args.json || is_ci() {
@@ -76,7 +76,10 @@ pub fn run(args: cli::StatsArgs, global: &cli::GlobalOptions) -> Result<()> {
         });
         println!("{}", serde_json::to_string_pretty(&stats)?);
     } else {
-        println!("{}", "TODO Statistics".bold().underline());
+        println!(
+            "{}",
+            paint("TODO Statistics", Style::new().bold().underline())
+        );
         println!();
         println!("  Total items:        {}", result.summary.total_count);
         println!("  Files with TODOs:   {}", result.summary.files_with_todos);
@@ -92,7 +95,7 @@ pub fn run(args: cli::StatsArgs, global: &cli::GlobalOptions) -> Result<()> {
         }
 
         println!();
-        println!("{}", "By Tag:".bold());
+        println!("{}", paint("By Tag:", Style::new().bold()));
 
         let mut tags: Vec<_> = result.summary.tag_counts.iter().collect();
         tags.sort_by(|a, b| b.1.cmp(a.1));
@@ -114,10 +117,10 @@ pub fn run(args: cli::StatsArgs, global: &cli::GlobalOptions) -> Result<()> {
                 let color = priority_to_color(TodoPriority::from_tag(tag));
                 println!(
                     "  {:<8} {:>4} ({:>5.1}%) {}",
-                    tag.color(color),
+                    paint(tag, Style::new().color(color)),
                     count,
                     percentage,
-                    bar.dimmed()
+                    paint(&bar, Style::new().dimmed())
                 );
             }
         }

@@ -1,7 +1,8 @@
 use super::options::PrintOptions;
 use super::utils::{colorize_tag, format_path, make_clickable_link};
 use crate::core::{ScanResult, TodoItem};
-use colored::Colorize;
+use crate::display::paint;
+use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -13,7 +14,11 @@ pub fn print_flat<W: Write>(
     options: &PrintOptions,
 ) -> io::Result<()> {
     if result.is_empty() {
-        writeln!(writer, "{}", "No TODO items found.".dimmed())?;
+        writeln!(
+            writer,
+            "{}",
+            paint("No TODO items found.", Style::new().dimmed())
+        )?;
         return Ok(());
     }
 
@@ -38,7 +43,7 @@ fn print_flat_item<W: Write>(
 
     let path_str = link.unwrap_or_else(|| {
         if options.colored {
-            display_path.bold().to_string()
+            paint(&display_path, Style::new().bold())
         } else {
             display_path.to_string()
         }
@@ -46,7 +51,7 @@ fn print_flat_item<W: Write>(
 
     let line_col = format!(":{}:{}", item.line, item.column);
     let line_col_display = if options.colored {
-        line_col.cyan().to_string()
+        paint(&line_col, Style::new().cyan())
     } else {
         line_col
     };
