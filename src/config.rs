@@ -3,17 +3,18 @@
 
 use crate::core::tags::default_tag_names;
 use color_eyre::eyre::{Result, WrapErr};
+use directories::BaseDirs;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Resolves the global config directory, honoring `XDG_CONFIG_HOME` on all
-/// platforms (not just Linux, where `dirs::config_dir` already does this)
+/// platforms (not just Linux, where [`BaseDirs::config_dir`] already does this)
 /// before falling back to the platform default.
 fn config_home() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| !p.as_os_str().is_empty())
-        .or_else(dirs::config_dir)
+        .or_else(|| BaseDirs::new().map(|d| d.config_dir().to_path_buf()))
 }
 
 /// Reads `name` as a comma-separated list, trimming entries and dropping
@@ -413,7 +414,10 @@ mod tests {
             }
         }
 
-        assert_eq!(resolved, dirs::config_dir());
+        assert_eq!(
+            resolved,
+            BaseDirs::new().map(|d| d.config_dir().to_path_buf())
+        );
     }
 
     #[test]
@@ -431,7 +435,10 @@ mod tests {
             }
         }
 
-        assert_eq!(resolved, dirs::config_dir());
+        assert_eq!(
+            resolved,
+            BaseDirs::new().map(|d| d.config_dir().to_path_buf())
+        );
     }
 
     #[test]

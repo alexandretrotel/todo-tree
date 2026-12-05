@@ -2,7 +2,8 @@ use super::options::PrintOptions;
 use super::utils::colorize_tag;
 use crate::core::ScanResult;
 use crate::display::format_duration;
-use colored::Colorize;
+use crate::display::paint;
+use owo_colors::Style;
 use std::io::{self, Write};
 
 /// Renders the summary block: total/file/scan counts, duration, and a
@@ -21,7 +22,7 @@ pub fn print_summary<W: Write>(
     );
 
     if options.colored {
-        writeln!(writer, "{}", summary_line.bold())?;
+        writeln!(writer, "{}", paint(&summary_line, Style::new().bold()))?;
     } else {
         writeln!(writer, "{}", summary_line)?;
     }

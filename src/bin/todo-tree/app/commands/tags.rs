@@ -1,9 +1,10 @@
 use crate::app::cli;
 use color_eyre::eyre::Result;
+use owo_colors::Style;
 use todo_tree::config::Config;
 use todo_tree::core::TodoPriority;
 use todo_tree::core::tags::default_tag_names;
-use todo_tree::display::{closest_match, priority_to_color};
+use todo_tree::display::{closest_match, paint, priority_to_color};
 
 pub fn run(args: cli::TagsArgs, global: &cli::GlobalOptions) -> Result<()> {
     let current_dir = std::env::current_dir()?;
@@ -52,14 +53,13 @@ pub fn run(args: cli::TagsArgs, global: &cli::GlobalOptions) -> Result<()> {
         });
         println!("{}", serde_json::to_string_pretty(&json)?);
     } else {
-        use colored::Colorize;
-        println!("{}", "Configured tags:".bold());
+        println!("{}", paint("Configured tags:", Style::new().bold()));
         for tag in &config.tags {
             if global.no_color {
                 println!("  - {}", tag);
             } else {
                 let color = priority_to_color(TodoPriority::from_tag(tag));
-                println!("  - {}", tag.color(color));
+                println!("  - {}", paint(tag, Style::new().color(color)));
             }
         }
     }

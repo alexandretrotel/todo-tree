@@ -2,8 +2,8 @@
 
 use super::options::PrintOptions;
 use crate::core::TodoPriority;
-use crate::display::priority_to_color;
-use colored::Colorize;
+use crate::display::{paint, priority_to_color};
+use owo_colors::Style;
 use std::path::Path;
 
 /// Formats `path` per `options`: absolute if `options.full_paths`,
@@ -36,7 +36,7 @@ pub fn make_clickable_link(path: &Path, line: usize, options: &PrintOptions) -> 
         "\x1b]8;;{}\x1b\\{}\x1b]8;;\x1b\\",
         file_url,
         if options.colored {
-            display_path.bold().to_string()
+            paint(&display_path, Style::new().bold())
         } else {
             display_path
         }
@@ -61,7 +61,7 @@ pub fn make_line_link(path: &Path, line: usize, options: &PrintOptions) -> Optio
         "\x1b]8;;{}\x1b\\{}\x1b]8;;\x1b\\",
         file_url,
         if options.colored {
-            display.cyan().to_string()
+            paint(&display, Style::new().cyan())
         } else {
             display
         }
@@ -78,7 +78,7 @@ pub fn colorize_tag(tag: &str, options: &PrintOptions) -> String {
     }
 
     let color = priority_to_color(TodoPriority::from_tag(tag));
-    tag.color(color).bold().to_string()
+    paint(tag, Style::new().color(color).bold())
 }
 
 /// Whether `stdout` is a hyperlink-capable terminal: a TTY (or
