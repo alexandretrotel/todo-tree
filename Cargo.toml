@@ -5,7 +5,6 @@ edition = "2024"
 authors = ["Alexandre Trotel"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/alexandretrotel/todo-tree"
-homepage = "https://github.com/alexandretrotel/todo-tree"
 documentation = "https://docs.rs/todo-tree"
 description = "A CLI tool to find and display TODO-style comments in your codebase"
 readme = "README.md"
@@ -37,9 +36,9 @@ toml = "1"
 colored = "3.1"
 supports-hyperlinks = "3.2"
 color-eyre = "0.6"
-dirs = "6.0"
+dirs = "7.0"
 memchr = "2.8"
-notify-debouncer-mini = "0.7"
+notify-debouncer-mini = "0.8"
 
 [profile.release]
 lto = true
