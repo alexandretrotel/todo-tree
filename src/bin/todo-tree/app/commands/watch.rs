@@ -8,7 +8,7 @@ use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use ignore::overrides::{Override, OverrideBuilder};
 use notify_debouncer_mini::notify::RecursiveMode;
-use notify_debouncer_mini::{DebounceEventResult, new_debouncer};
+use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, new_debouncer};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -119,8 +119,15 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
 
     for result in rx {
         match result {
-            Ok(events) => {
-                if events.iter().any(|event| filter.is_relevant(&event.path)) {
+            Ok(batch) => {
+                let should_rescan = match batch {
+                    DebouncedEventBatch::Events(events) => {
+                        events.iter().any(|event| filter.is_relevant(&event.path))
+                    }
+                    DebouncedEventBatch::Rescan => true,
+                    _ => false,
+                };
+                if should_rescan {
                     rescan(&scanner, &path, scan_args.sort, &printer, false)?;
                 }
             }
