@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## todo-tree-3.0.0
+
+Consistency release: every command shares the same scan pipeline, flags, and output conventions.
+
+### Breaking Changes
+
+- `stats --json` uses the same field names as `scan --json`: `total_items` is now `total_count`.
+- `tags --remove` exits with code `1` when the tag doesn't exist.
+- Tags are case-insensitive identifiers: `--tags`, `.todorc`, and `TODO_TREE_TAGS` are uppercased, so `--tags todo` matches `TODO:` (lowercase `todo:` still needs `--ignore-case`).
+- `--group-by-tag` lines use the same `path:line:col` location as flat output.
+- The crate is CLI-only: the `todo_tree` library is no longer published (it had no known dependents). Use todo-tree 2.x if you depend on the library. docs.rs no longer builds API docs.
+- All code comments, including doc comments, were removed.
+
+### Added
+
+- `list` accepts every `scan` flag (`--since`, `--blame`, `--baseline`, `--format`, `--sort`, `--depth`, `--hidden`, ...).
+- `stats` accepts `--since`, `--baseline`, `--depth`, `--hidden`, `--follow-links`, and `--fail-on`.
+
+### Fixed
+
+- Flat output (`--flat`, `--plain`, `list`) honors `--sort`.
+- `--hidden` no longer scans `.git/`.
+- `list --filter` reported one extra file scanned per matching file.
+- `stats` columns are aligned when colored.
+- Tag counts are in the same order on every run (count, then name; JSON keys alphabetical), and `--group-by-tag` lists files in path order.
+- Flat and grouped output show the author (`(alice)`) like the tree.
+- `-q` also quiets `stats` headings and `init`/`tags` status messages.
+- `--verbose` errors keep the `error:` prefix.
+- Headings are bold without underline or trailing colon everywhere (`TODO statistics`, `By tag`, `Configured tags`).
+- Typo suggestions use the same `(did you mean 'X'?)` wording.
+- `--plain` help describes what it does with `--format`.
+
 ## todo-tree-2.0.0
 
 ### Added
