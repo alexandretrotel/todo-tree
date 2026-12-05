@@ -25,17 +25,41 @@ pub struct Cli {
     pub command: Option<Command>,
 }
 
+const GLOBAL: &str = "Global options";
+
 #[derive(Args, Debug, Clone)]
 pub struct GlobalOptions {
-    #[arg(long, global = true, env = "NO_COLOR", help = "Disable colored output")]
+    #[arg(
+        long,
+        global = true,
+        help_heading = GLOBAL,
+        help = "Disable colored output (also set by a non-empty NO_COLOR)"
+    )]
     pub no_color: bool,
 
-    #[arg(short, long, global = true, help = "Enable verbose logging")]
+    #[arg(
+        short,
+        long,
+        global = true,
+        help_heading = GLOBAL,
+        conflicts_with = "quiet",
+        help = "Show detailed errors, including source locations"
+    )]
     pub verbose: bool,
+
+    #[arg(
+        short,
+        long,
+        global = true,
+        help_heading = GLOBAL,
+        help = "Only print results: no summary, progress, or status messages"
+    )]
+    pub quiet: bool,
 
     #[arg(
         long,
         global = true,
+        help_heading = GLOBAL,
         value_hint = ValueHint::FilePath,
         help = "Path to config file"
     )]
@@ -44,6 +68,7 @@ pub struct GlobalOptions {
     #[arg(
         long,
         global = true,
+        help_heading = GLOBAL,
         help = "Never prompt interactively; fail instead of asking for confirmation"
     )]
     pub no_input: bool,
@@ -52,7 +77,7 @@ pub struct GlobalOptions {
 #[derive(Subcommand, Debug, Clone)]
 pub enum Command {
     #[command(visible_alias = "s", about = "Scan files and print TODO matches")]
-    Scan(ScanArgs),
+    Scan(ScanCommand),
     #[command(visible_alias = "w", about = "Watch for file changes and re-scan")]
     Watch(WatchArgs),
     #[command(visible_alias = "l", visible_alias = "ls", about = "List TODO matches")]
@@ -112,10 +137,9 @@ pub struct ScanArgs {
     #[arg(
         short,
         long,
-        default_value = "0",
-        help = "Limit directory traversal depth"
+        help = "Maximum directory depth to scan [default: unlimited]"
     )]
-    pub depth: usize,
+    pub depth: Option<usize>,
     #[arg(long, help = "Follow symlinks when scanning")]
     pub follow_links: bool,
     #[arg(long, help = "Include hidden files and directories")]
@@ -140,7 +164,7 @@ impl Default for ScanArgs {
             json: false,
             flat: false,
             plain: false,
-            depth: 0,
+            depth: None,
             follow_links: false,
             hidden: false,
             ignore_case: false,
@@ -149,6 +173,19 @@ impl Default for ScanArgs {
             group_by_tag: false,
         }
     }
+}
+
+#[derive(Args, Debug, Clone, Default)]
+pub struct ScanCommand {
+    #[command(flatten)]
+    pub scan: ScanArgs,
+    #[arg(
+        long,
+        value_delimiter = ',',
+        value_name = "TAGS",
+        help = "Exit with code 5 if any of these tags are found (comma-separated)"
+    )]
+    pub fail_on: Option<Vec<String>>,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -194,6 +231,13 @@ pub struct ListArgs {
     pub plain: bool,
     #[arg(long, help = "Filter results by a specific tag")]
     pub filter: Option<String>,
+    #[arg(
+        long,
+        value_delimiter = ',',
+        value_name = "TAGS",
+        help = "Exit with code 5 if any of these tags are found (comma-separated)"
+    )]
+    pub fail_on: Option<Vec<String>>,
     #[arg(long, help = "Ignore case when matching tags")]
     pub ignore_case: bool,
     #[arg(long, help = "Allow tags without a trailing colon")]
@@ -293,7 +337,7 @@ impl Cli {
     pub fn get_command(&self) -> Command {
         self.command
             .clone()
-            .unwrap_or_else(|| Command::Scan(ScanArgs::default()))
+            .unwrap_or_else(|| Command::Scan(ScanCommand::default()))
     }
 }
 
@@ -307,6 +351,7 @@ impl From<ScanArgs> for ListArgs {
             json: scan.json,
             plain: scan.plain,
             filter: None,
+            fail_on: None,
             ignore_case: scan.ignore_case,
             no_require_colon: scan.no_require_colon,
         }

@@ -1,4 +1,4 @@
-use super::{is_ci, scan_with_progress, show_progress};
+use super::{check_fail_on, is_ci, print_result, scan_with_progress, show_progress};
 use crate::app::cli;
 use color_eyre::eyre::{Result, WrapErr};
 use std::path::PathBuf;
@@ -7,7 +7,11 @@ use todo_tree::parser::TodoParser;
 use todo_tree::printer::{OutputFormat, PrintOptions, Printer};
 use todo_tree::scanner::{ScanOptions, Scanner};
 
-pub fn run(args: cli::ScanArgs, global: &cli::GlobalOptions) -> Result<()> {
+pub fn run(cmd: cli::ScanCommand, global: &cli::GlobalOptions) -> Result<()> {
+    let cli::ScanCommand {
+        scan: args,
+        fail_on,
+    } = cmd;
     let path = args.path.clone().unwrap_or_else(|| PathBuf::from("."));
     let path = path.canonicalize().wrap_err_with(|| {
         format!(
@@ -45,7 +49,7 @@ pub fn run(args: cli::ScanArgs, global: &cli::GlobalOptions) -> Result<()> {
     let scan_options = ScanOptions {
         include: config.include.clone(),
         exclude: config.exclude.clone(),
-        max_depth: args.depth,
+        max_depth: args.depth.unwrap_or(0),
         follow_links: args.follow_links,
         hidden: args.hidden,
         threads: 0,
@@ -53,7 +57,7 @@ pub fn run(args: cli::ScanArgs, global: &cli::GlobalOptions) -> Result<()> {
     };
 
     let scanner = Scanner::new(parser, scan_options);
-    let mut result = scan_with_progress(&scanner, &path, show_progress())?;
+    let mut result = scan_with_progress(&scanner, &path, show_progress(global.quiet))?;
 
     result.sort_by(args.sort.into());
 
@@ -75,12 +79,12 @@ pub fn run(args: cli::ScanArgs, global: &cli::GlobalOptions) -> Result<()> {
         full_paths: false,
         clickable_links: colored,
         base_path: Some(path),
-        show_summary: format != OutputFormat::Json,
+        show_summary: !global.quiet && format != OutputFormat::Json,
         group_by_tag: args.group_by_tag,
     };
 
     let printer = Printer::new(print_options);
-    printer.print(&result)?;
+    print_result(&printer, &result, format, global.quiet)?;
 
-    Ok(())
+    check_fail_on(&result, fail_on.as_deref())
 }

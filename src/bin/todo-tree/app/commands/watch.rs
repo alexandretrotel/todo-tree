@@ -1,7 +1,7 @@
 //! `tt watch`: scans once, then re-scans and reprints on relevant file
 //! changes until interrupted.
 
-use super::{is_ci, scan_with_progress, show_progress};
+use super::{is_ci, print_result, scan_with_progress, show_progress};
 use crate::app::cli;
 use color_eyre::eyre::{Result, WrapErr};
 use ignore::Match;
@@ -60,7 +60,7 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
     let scan_options = ScanOptions {
         include: config.include.clone(),
         exclude: config.exclude.clone(),
-        max_depth: scan_args.depth,
+        max_depth: scan_args.depth.unwrap_or(0),
         follow_links: scan_args.follow_links,
         hidden: scan_args.hidden,
         threads: 0,
@@ -91,12 +91,19 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
         full_paths: false,
         clickable_links: colored,
         base_path: Some(path.clone()),
-        show_summary: format != OutputFormat::Json,
+        show_summary: !global.quiet && format != OutputFormat::Json,
         group_by_tag: scan_args.group_by_tag,
     };
     let printer = Printer::new(print_options);
 
-    rescan(&scanner, &path, scan_args.sort, &printer, show_progress())?;
+    rescan(
+        &scanner,
+        &path,
+        scan_args.sort,
+        &printer,
+        format,
+        global.quiet,
+    )?;
 
     let (tx, rx) = mpsc::channel::<DebounceEventResult>();
     let mut debouncer = new_debouncer(Duration::from_millis(args.debounce_ms), tx)
@@ -106,10 +113,12 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
         .watch(&path, RecursiveMode::Recursive)
         .wrap_err_with(|| format!("Failed to watch {}", path.display()))?;
 
-    eprintln!(
-        "Watching {} for changes (Ctrl+C to stop)...",
-        path.display()
-    );
+    if !global.quiet {
+        eprintln!(
+            "Watching {} for changes (Ctrl+C to stop)...",
+            path.display()
+        );
+    }
 
     // Consecutive identical watch errors (e.g. a permission error firing on
     // every debounced event from the same directory) are collapsed into one
@@ -128,7 +137,14 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
                     _ => false,
                 };
                 if should_rescan {
-                    rescan(&scanner, &path, scan_args.sort, &printer, false)?;
+                    rescan(
+                        &scanner,
+                        &path,
+                        scan_args.sort,
+                        &printer,
+                        format,
+                        global.quiet,
+                    )?;
                 }
             }
             Err(err) => {
@@ -163,12 +179,12 @@ fn rescan(
     path: &Path,
     sort: cli::SortOrder,
     printer: &Printer,
-    progress: bool,
+    format: OutputFormat,
+    quiet: bool,
 ) -> Result<()> {
-    let mut result = scan_with_progress(scanner, path, progress)?;
+    let mut result = scan_with_progress(scanner, path, show_progress(quiet))?;
     result.sort_by(sort.into());
-    printer.print(&result)?;
-    Ok(())
+    print_result(printer, &result, format, quiet)
 }
 
 /// Filters raw filesystem-change paths through the same `.gitignore` and

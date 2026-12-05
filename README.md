@@ -21,13 +21,14 @@ tt                              # scan the current directory
 tt scan ./src --tags TODO,FIXME # scan a directory for specific tags
 tt watch ./src                  # re-scan on file changes
 tt list                         # flat list
+tt scan --fail-on FIXME,BUG     # exit with code 5 if any are found
 tt stats                        # statistics
 tt init                         # create a .todorc.json (--format toml)
 tt completions zsh              # shell completions
 tt man                          # man page
 ```
 
-Scans respect `.gitignore`. Use `--json`, `--flat`, or `--plain` to change the output, and `--no-color` or `NO_COLOR` to disable colors. When `CI` is set, output defaults to JSON.
+Scans respect `.gitignore`. Use `--json`, `--flat`, or `--plain` to change the output, `--no-color` or `NO_COLOR` to disable colors, and `-q` to print only results. When `CI` is set, output defaults to JSON.
 
 By default a tag must be uppercase and followed by a colon (`TODO:` or `TODO(john):`). Relax this with `--ignore-case` and `--no-require-colon`.
 

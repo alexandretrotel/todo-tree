@@ -20,6 +20,9 @@ pub fn run(args: cli::InitArgs, global: &cli::GlobalOptions) -> Result<()> {
     config.save(&path)?;
 
     println!("Created configuration file: {}", filename);
+    if global.quiet {
+        return Ok(());
+    }
     println!("\nYou can customize the following settings:");
     println!("  - tags: List of tags to search for");
     println!("  - include: File patterns to include");

@@ -1,4 +1,4 @@
-use super::{is_ci, scan_with_progress, show_progress};
+use super::{check_fail_on, is_ci, print_result, scan_with_progress, show_progress};
 use crate::app::cli;
 use color_eyre::eyre::{Result, WrapErr};
 use std::path::PathBuf;
@@ -9,6 +9,7 @@ use todo_tree::printer::{OutputFormat, PrintOptions, Printer};
 use todo_tree::scanner::{ScanOptions, Scanner};
 
 pub fn run(args: cli::ListArgs, global: &cli::GlobalOptions) -> Result<()> {
+    let fail_on = args.fail_on.clone();
     let path = args.path.clone().unwrap_or_else(|| PathBuf::from("."));
     let path = path.canonicalize().wrap_err_with(|| {
         format!(
@@ -50,7 +51,7 @@ pub fn run(args: cli::ListArgs, global: &cli::GlobalOptions) -> Result<()> {
     };
 
     let scanner = Scanner::new(parser, scan_options);
-    let mut result = scan_with_progress(&scanner, &path, show_progress())?;
+    let mut result = scan_with_progress(&scanner, &path, show_progress(global.quiet))?;
 
     if let Some(filter_tag) = &args.filter {
         result = result.filter_by_tag(filter_tag);
@@ -81,12 +82,12 @@ pub fn run(args: cli::ListArgs, global: &cli::GlobalOptions) -> Result<()> {
         full_paths: false,
         clickable_links: colored,
         base_path: Some(path),
-        show_summary: format != OutputFormat::Json,
+        show_summary: !global.quiet && format != OutputFormat::Json,
         group_by_tag: false,
     };
 
     let printer = Printer::new(print_options);
-    printer.print(&result)?;
+    print_result(&printer, &result, format, global.quiet)?;
 
-    Ok(())
+    check_fail_on(&result, fail_on.as_deref())
 }

@@ -8,11 +8,73 @@ pub mod tags;
 pub mod watch;
 
 use color_eyre::eyre::Result;
+use std::fmt;
 use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 use std::time::{Duration, Instant};
 use todo_tree::core::ScanResult;
+use todo_tree::printer::{OutputFormat, Printer};
 use todo_tree::scanner::Scanner;
+
+/// Returned when `--fail-on` matched at least one item; maps to exit code 5.
+#[derive(Debug)]
+pub struct FailOnMatched {
+    pub count: usize,
+    pub tags: Vec<String>,
+}
+
+impl fmt::Display for FailOnMatched {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "found {} {} matching --fail-on {}",
+            self.count,
+            if self.count == 1 { "item" } else { "items" },
+            self.tags.join(",")
+        )
+    }
+}
+
+impl std::error::Error for FailOnMatched {}
+
+/// Fails with [`FailOnMatched`] if `result` contains any item whose tag is
+/// in `fail_on` (case-insensitive).
+pub(crate) fn check_fail_on(result: &ScanResult, fail_on: Option<&[String]>) -> Result<()> {
+    let Some(tags) = fail_on else {
+        return Ok(());
+    };
+
+    let count = result
+        .all_items()
+        .iter()
+        .filter(|(_, item)| tags.iter().any(|t| t.eq_ignore_ascii_case(&item.tag)))
+        .count();
+
+    if count > 0 {
+        return Err(FailOnMatched {
+            count,
+            tags: tags.to_vec(),
+        }
+        .into());
+    }
+
+    Ok(())
+}
+
+/// Prints `result`, except that `--quiet` suppresses the "No TODO items
+/// found." line for non-JSON output.
+pub(crate) fn print_result(
+    printer: &Printer,
+    result: &ScanResult,
+    format: OutputFormat,
+    quiet: bool,
+) -> Result<()> {
+    if quiet && result.is_empty() && format != OutputFormat::Json {
+        return Ok(());
+    }
+    printer.print(result)?;
+    Ok(())
+}
 
 /// Detects a CI environment via the conventional `CI` env var, set by
 /// GitHub Actions, GitLab CI, CircleCI, Travis CI, and most other
@@ -29,8 +91,8 @@ pub(crate) fn is_ci() -> bool {
 /// Whether a progress indicator should be shown for the current invocation:
 /// stderr must be a TTY (so it doesn't land in redirected/piped output) and
 /// this must not be a CI run (which wants quiet, log-friendly output).
-pub(crate) fn show_progress() -> bool {
-    !is_ci() && io::stderr().is_terminal()
+pub(crate) fn show_progress(quiet: bool) -> bool {
+    !quiet && !is_ci() && io::stderr().is_terminal()
 }
 
 /// Runs `scanner.scan(path)`, printing a "Scanning..." indicator to stderr

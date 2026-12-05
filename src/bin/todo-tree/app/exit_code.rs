@@ -2,6 +2,7 @@
 //! can distinguish failure modes without parsing stderr (clap itself already
 //! exits with code 2 on argument-parsing errors, before `run()` is called).
 
+use super::commands::FailOnMatched;
 use color_eyre::eyre::Result;
 
 /// Success.
@@ -13,6 +14,8 @@ pub const CONFIG: i32 = 3;
 /// A filesystem operation (resolving a path, reading/writing a file,
 /// watching a directory) failed.
 pub const IO: i32 = 4;
+/// `--fail-on` matched at least one item.
+pub const FAIL_ON: i32 = 5;
 
 /// Picks an exit code for `result` by inspecting the error chain's root
 /// cause, falling back to [`GENERAL`] for anything unrecognized.
@@ -20,6 +23,10 @@ pub fn exit_code_for(result: &Result<()>) -> i32 {
     let Err(report) = result else {
         return OK;
     };
+
+    if report.downcast_ref::<FailOnMatched>().is_some() {
+        return FAIL_ON;
+    }
 
     let mut chain = report.chain();
     if chain.any(|cause| {
@@ -43,6 +50,16 @@ pub fn exit_code_for(result: &Result<()>) -> i32 {
 mod tests {
     use super::*;
     use color_eyre::eyre::{Report, eyre};
+
+    #[test]
+    fn fail_on_match_exits_with_fail_on_code() {
+        let err = FailOnMatched {
+            count: 2,
+            tags: vec!["FIXME".into()],
+        };
+        let result: Result<()> = Err(Report::new(err));
+        assert_eq!(exit_code_for(&result), FAIL_ON);
+    }
 
     #[test]
     fn ok_result_exits_zero() {

@@ -102,7 +102,7 @@ mod tests {
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("a.rs"));
-        assert!(output.contains("Found 1 TODO items"));
+        assert!(output.contains("Found 1 TODO item in"));
     }
 
     #[test]

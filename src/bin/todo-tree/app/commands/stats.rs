@@ -54,7 +54,7 @@ pub fn run(args: cli::StatsArgs, global: &cli::GlobalOptions) -> Result<()> {
     };
 
     let scanner = Scanner::new(parser, scan_options);
-    let result = scan_with_progress(&scanner, &path, show_progress())?;
+    let result = scan_with_progress(&scanner, &path, show_progress(global.quiet))?;
 
     let plain = global.no_color || args.plain;
     if args.plain {
