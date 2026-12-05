@@ -3,7 +3,7 @@
 //! exits with code 2 on argument-parsing errors, before `run()` is called).
 
 use super::commands::FailOnMatched;
-use color_eyre::eyre::Result;
+use anyhow::Result;
 
 /// Success.
 pub const OK: i32 = 0;
@@ -17,8 +17,8 @@ pub const IO: i32 = 4;
 /// `--fail-on` matched at least one item.
 pub const FAIL_ON: i32 = 5;
 
-/// Picks an exit code for `result` by inspecting the error chain's root
-/// cause, falling back to [`GENERAL`] for anything unrecognized.
+/// Picks an exit code for `result` from the library's typed errors (or a
+/// plain I/O error) in its chain, falling back to [`GENERAL`].
 pub fn exit_code_for(result: &Result<()>) -> i32 {
     let Err(report) = result else {
         return OK;
@@ -28,12 +28,12 @@ pub fn exit_code_for(result: &Result<()>) -> i32 {
         return FAIL_ON;
     }
 
-    let mut chain = report.chain();
-    if chain.any(|cause| {
-        cause.downcast_ref::<toml::de::Error>().is_some()
-            || cause.downcast_ref::<serde_json::Error>().is_some()
-    }) {
-        return CONFIG;
+    for cause in report.chain() {
+        match cause.downcast_ref::<todo_tree::Error>() {
+            Some(todo_tree::Error::Config { .. } | todo_tree::Error::Env(_)) => return CONFIG,
+            Some(todo_tree::Error::Read { .. } | todo_tree::Error::Write { .. }) => return IO,
+            _ => {}
+        }
     }
 
     if report
@@ -49,7 +49,7 @@ pub fn exit_code_for(result: &Result<()>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use color_eyre::eyre::{Report, eyre};
+    use anyhow::{Error as Report, anyhow};
 
     #[test]
     fn fail_on_match_exits_with_fail_on_code() {
@@ -75,14 +75,17 @@ mod tests {
 
     #[test]
     fn config_parse_error_exits_with_config_code() {
-        let err = toml::from_str::<toml::Value>("not valid { toml").unwrap_err();
-        let result: Result<()> = Err(Report::new(err));
+        let err = todo_tree::Error::Config {
+            path: ".todorc".into(),
+            source: Box::new(figment::Error::from("bad value".to_string())),
+        };
+        let result: Result<()> = Err(Report::new(err).context("Failed to load config"));
         assert_eq!(exit_code_for(&result), CONFIG);
     }
 
     #[test]
     fn unrecognized_error_exits_with_general_code() {
-        let result: Result<()> = Err(eyre!("something went wrong"));
+        let result: Result<()> = Err(anyhow!("something went wrong"));
         assert_eq!(exit_code_for(&result), GENERAL);
     }
 }

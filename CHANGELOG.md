@@ -26,13 +26,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Global flags are listed under a "Global options" heading in `--help`.
 - Scanning a single file shows its file name instead of an empty path.
 - Piping into a command that exits early (e.g. `| head`) no longer panics.
-- Switched from `colored` to `owo-colors` and from `dirs` to `directories`.
+- `json`, `flat`, and `no_color` from `.todorc` and `TODO_TREE_*` variables now take effect (they were read but ignored).
+- Invalid config values name the expected type (e.g. "expected a list of strings or a comma-separated string for key tags").
+- The scan progress indicator is a spinner with elapsed time, and `init`'s overwrite prompt uses a standard `[y/N]` confirm on stderr.
+- Replaced custom code with crates: `figment` (config and environment layering), `strsim` (tag suggestions), `indicatif` (progress), `dialoguer` (prompt), `serde-sarif` (typed SARIF), `anyhow` in the CLI in place of `color-eyre`. Also `owo-colors` in place of `colored` and `directories` in place of `dirs`.
 
 ### Breaking Changes (library)
 
 - `TodoItem` has a new `blame` field.
 - `OutputFormat` has a new `Sarif` variant and `SortOrder` a new `Age` variant.
 - `display::priority_to_color` returns `owo_colors::AnsiColors` instead of `colored::Color`.
+- Library functions return `todo_tree::Error` (a `thiserror` enum) instead of `color_eyre::Report`.
+- `baseline::Baseline::parse` returns `serde_json::Result`.
 
 ## todo-tree-1.1.1
 

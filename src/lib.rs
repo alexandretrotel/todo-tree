@@ -19,6 +19,8 @@ pub mod core;
 /// Terminal display helpers (priority-to-color mapping) shared by the
 /// library's printers and the CLI binaries.
 pub mod display;
+/// Errors returned by the library.
+pub mod error;
 /// Git integration: lines added since a ref, and per-line blame.
 pub mod git;
 /// Regex-based parsing of TODO-style comments out of file content.
@@ -29,3 +31,4 @@ pub mod printer;
 pub mod scanner;
 
 pub use crate::core::{ScanResult, ScanSummary, TodoItem, TodoPriority};
+pub use crate::error::{Error, Result};

@@ -3,7 +3,7 @@
 //! configuration exactly.
 
 use crate::core::{Blame, ScanResult};
-use color_eyre::eyre::{Result, WrapErr, eyre};
+use crate::error::{Error, Result};
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
@@ -19,11 +19,13 @@ fn git(dir: &Path, args: &[&str]) -> Result<String> {
         .args(["-c", "core.quotePath=false"])
         .args(args)
         .output()
-        .wrap_err("Failed to run git. Is it installed and on PATH?")?;
+        .map_err(Error::GitUnavailable)?;
 
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(eyre!("git {} failed: {}", args.join(" "), stderr.trim()));
+        return Err(Error::Git {
+            command: args.join(" "),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        });
     }
 
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
@@ -49,15 +51,14 @@ pub fn toplevel(path: &Path) -> Option<PathBuf> {
 /// uncommitted changes and untracked files (counted as entirely added).
 pub fn added_lines(path: &Path, since: &str) -> Result<AddedLines> {
     let dir = work_dir(path);
-    let root = toplevel(path).ok_or_else(|| {
-        eyre!(
-            "--since requires a git repository, but {} is not inside one",
-            path.display()
-        )
+    let root = toplevel(path).ok_or_else(|| Error::NotARepository {
+        path: path.to_path_buf(),
     })?;
 
-    let base = git(dir, &["merge-base", since, "HEAD"])
-        .wrap_err_with(|| format!("Could not find a common ancestor of '{since}' and HEAD. Check that the ref exists (in CI, fetch it with enough history)."))?;
+    let base = git(dir, &["merge-base", since, "HEAD"]).map_err(|source| Error::NoMergeBase {
+        reference: since.to_string(),
+        source: Box::new(source),
+    })?;
     let base = base.trim();
 
     let diff = git(

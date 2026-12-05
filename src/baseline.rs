@@ -2,9 +2,9 @@
 //! output, so only TODO items that weren't there before are reported.
 
 use crate::core::ScanResult;
+use crate::error::{Error, Result};
 use crate::printer::PrintOptions;
 use crate::printer::utils::format_path;
-use color_eyre::eyre::{Result, WrapErr};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
@@ -38,14 +38,18 @@ pub struct Baseline {
 impl Baseline {
     /// Loads a baseline from a JSON file written by `todo-tree scan --json`.
     pub fn load(path: &Path) -> Result<Self> {
-        let content = std::fs::read_to_string(path)
-            .wrap_err_with(|| format!("Failed to read baseline {}", path.display()))?;
-        Self::parse(&content)
-            .wrap_err_with(|| format!("Failed to parse baseline {}", path.display()))
+        let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        Self::parse(&content).map_err(|source| Error::Baseline {
+            path: path.to_path_buf(),
+            source,
+        })
     }
 
     /// Parses baseline JSON (the `todo-tree scan --json` format).
-    pub fn parse(content: &str) -> Result<Self> {
+    pub fn parse(content: &str) -> serde_json::Result<Self> {
         let file: BaselineFile = serde_json::from_str(content)?;
         let mut counts = HashMap::new();
         for entry in file.files {

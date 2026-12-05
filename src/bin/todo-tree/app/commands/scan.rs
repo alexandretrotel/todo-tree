@@ -3,7 +3,7 @@ use super::{
     show_progress,
 };
 use crate::app::cli;
-use color_eyre::eyre::{Result, WrapErr};
+use anyhow::{Context, Result};
 use std::path::PathBuf;
 use todo_tree::config::{CliOptions, Config};
 use todo_tree::parser::TodoParser;
@@ -16,7 +16,7 @@ pub fn run(cmd: cli::ScanCommand, global: &cli::GlobalOptions) -> Result<()> {
         fail_on,
     } = cmd;
     let path = args.path.clone().unwrap_or_else(|| PathBuf::from("."));
-    let path = path.canonicalize().wrap_err_with(|| {
+    let path = path.canonicalize().with_context(|| {
         format!(
             "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
             path.display()
@@ -66,9 +66,9 @@ pub fn run(cmd: cli::ScanCommand, global: &cli::GlobalOptions) -> Result<()> {
     refinements.apply(&mut result)?;
     result.sort_by(args.sort.into());
 
-    let format = resolve_format(&args);
+    let format = resolve_format(&args, &config);
 
-    let colored = !global.no_color && !args.plain;
+    let colored = !config.no_color && !args.plain;
     let print_options = PrintOptions {
         format,
         colored,

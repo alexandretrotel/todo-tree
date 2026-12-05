@@ -4,13 +4,11 @@ pub(crate) mod cli;
 pub(crate) mod commands;
 pub(crate) mod exit_code;
 
+use anyhow::{Error, Result};
 use clap::Parser;
 use cli::{Cli, Command};
-use color_eyre::config::{HookBuilder, Theme};
-use color_eyre::eyre::{Report, Result};
 pub use exit_code::exit_code_for;
 use owo_colors::{OwoColorize, Stream, Style};
-use std::io::{self, IsTerminal};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static VERBOSE: AtomicBool = AtomicBool::new(false);
@@ -35,15 +33,6 @@ pub fn run() -> Result<()> {
     }
     VERBOSE.store(cli.global.verbose, Ordering::Relaxed);
 
-    let stderr_color = !cli.global.no_color && io::stderr().is_terminal();
-    HookBuilder::default()
-        .theme(if stderr_color {
-            Theme::dark()
-        } else {
-            Theme::new()
-        })
-        .install()?;
-
     match cli.get_command() {
         Command::Scan(cmd) => commands::scan::run(cmd, &cli.global),
         Command::Watch(args) => commands::watch::run(args, &cli.global),
@@ -57,9 +46,9 @@ pub fn run() -> Result<()> {
 }
 
 /// Prints `report` to stderr: a short `error:` line plus its causes by
-/// default, or the full report (locations, backtrace hints) with
+/// default, or the full report (causes, and a backtrace when captured) with
 /// `--verbose` or `RUST_BACKTRACE` set.
-pub fn report_error(report: &Report) {
+pub fn report_error(report: &Error) {
     let backtrace = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
     if VERBOSE.load(Ordering::Relaxed) || backtrace {
         eprintln!("{report:?}");

@@ -1,8 +1,8 @@
 //! Directory walking and file parsing orchestration.
 
 use crate::core::{ScanResult, TodoItem};
+use crate::error::{Error, Result};
 use crate::parser::TodoParser;
-use color_eyre::eyre::{Result, WrapErr};
 use ignore::overrides::{Override, OverrideBuilder};
 use ignore::{WalkBuilder, WalkState};
 use std::path::{Path, PathBuf};
@@ -71,9 +71,10 @@ impl Scanner {
     /// [`ScanOptions::threads`] workers.
     pub fn scan(&self, root: &Path) -> Result<ScanResult> {
         let start = Instant::now();
-        let root = root
-            .canonicalize()
-            .wrap_err_with(|| format!("Failed to resolve path: {}", root.display()))?;
+        let root = root.canonicalize().map_err(|source| Error::Read {
+            path: root.to_path_buf(),
+            source,
+        })?;
 
         let mut result = ScanResult::new(root.clone());
         let mut builder = WalkBuilder::new(&root);
@@ -155,17 +156,23 @@ impl Scanner {
         for pattern in &self.options.include {
             override_builder
                 .add(pattern)
-                .wrap_err_with(|| format!("Invalid include pattern: {}", pattern))?;
+                .map_err(|source| Error::Pattern {
+                    pattern: pattern.clone(),
+                    source,
+                })?;
         }
 
         for pattern in &self.options.exclude {
             let exclude_pattern = format!("!{}", pattern);
             override_builder
                 .add(&exclude_pattern)
-                .wrap_err_with(|| format!("Invalid exclude pattern: {}", pattern))?;
+                .map_err(|source| Error::Pattern {
+                    pattern: pattern.clone(),
+                    source,
+                })?;
         }
 
-        let overrides = override_builder.build()?;
+        let overrides = override_builder.build().map_err(Error::Overrides)?;
         // Best-effort: if another thread raced us to set it, keep theirs.
         let _ = self.overrides.set(overrides.clone());
 

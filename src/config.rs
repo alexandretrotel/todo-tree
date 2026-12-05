@@ -2,10 +2,16 @@
 //! overrides.
 
 use crate::core::tags::default_tag_names;
-use color_eyre::eyre::{Result, WrapErr};
+use crate::error::{Error, Result};
 use directories::BaseDirs;
-use serde::{Deserialize, Serialize};
+use figment::Figment;
+use figment::providers::{Env, Format, Json, Serialized, Toml};
+use serde::de::{self, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
+use std::fmt;
 use std::path::{Path, PathBuf};
+
+const ENV_PREFIX: &str = "TODO_TREE_";
 
 /// Resolves the global config directory, honoring `XDG_CONFIG_HOME` on all
 /// platforms (not just Linux, where [`BaseDirs::config_dir`] already does this)
@@ -17,27 +23,74 @@ fn config_home() -> Option<PathBuf> {
         .or_else(|| BaseDirs::new().map(|d| d.config_dir().to_path_buf()))
 }
 
-/// Reads `name` as a comma-separated list, trimming entries and dropping
-/// empty ones. Returns `None` if the variable is unset or resolves to an
-/// empty list (so it doesn't clobber the config file's value with nothing).
-fn env_list(name: &str) -> Option<Vec<String>> {
-    let value = std::env::var(name).ok()?;
-    let items: Vec<String> = value
+/// Splits a comma-separated list, trimming entries and dropping empty ones.
+fn split_list(value: &str) -> Vec<String> {
+    value
         .split(',')
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(String::from)
-        .collect();
-
-    if items.is_empty() { None } else { Some(items) }
+        .collect()
 }
 
-/// Reads `name` as a boolean: unset, empty, `0`, or `false` (case-insensitive)
-/// is `false`; any other value is `true`. Returns `None` if unset, so the
-/// config file's value is left alone rather than forced off.
-fn env_bool(name: &str) -> Option<bool> {
-    let value = std::env::var(name).ok()?;
-    Some(!value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"))
+/// Accepts a list, or a comma-separated string (as environment variables
+/// provide).
+fn list<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Error> {
+    struct ListVisitor;
+
+    impl<'de> Visitor<'de> for ListVisitor {
+        type Value = Vec<String>;
+
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("a list of strings or a comma-separated string")
+        }
+
+        fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+            Ok(split_list(value))
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+            let mut items = Vec::new();
+            while let Some(item) = seq.next_element::<String>()? {
+                items.push(item);
+            }
+            Ok(items)
+        }
+    }
+
+    deserializer.deserialize_any(ListVisitor)
+}
+
+/// Accepts a boolean, a number (non-zero is `true`), or a string (empty,
+/// `0`, and `false` are `false`; anything else is `true`).
+fn flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    struct FlagVisitor;
+
+    impl Visitor<'_> for FlagVisitor {
+        type Value = bool;
+
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("true or false")
+        }
+
+        fn visit_bool<E: de::Error>(self, value: bool) -> Result<bool, E> {
+            Ok(value)
+        }
+
+        fn visit_i64<E: de::Error>(self, value: i64) -> Result<bool, E> {
+            Ok(value != 0)
+        }
+
+        fn visit_u64<E: de::Error>(self, value: u64) -> Result<bool, E> {
+            Ok(value != 0)
+        }
+
+        fn visit_str<E: de::Error>(self, value: &str) -> Result<bool, E> {
+            Ok(!value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"))
+        }
+    }
+
+    deserializer.deserialize_any(FlagVisitor)
 }
 
 /// CLI-provided overrides to merge into a loaded [`Config`].
@@ -66,23 +119,31 @@ pub struct CliOptions {
 #[serde(default)]
 pub struct Config {
     /// Tags to search for.
+    #[serde(deserialize_with = "list")]
     pub tags: Vec<String>,
     /// Glob patterns to include.
+    #[serde(deserialize_with = "list")]
     pub include: Vec<String>,
     /// Glob patterns to exclude.
+    #[serde(deserialize_with = "list")]
     pub exclude: Vec<String>,
     /// Whether to default to JSON output.
+    #[serde(deserialize_with = "flag")]
     pub json: bool,
     /// Whether to default to flat output.
+    #[serde(deserialize_with = "flag")]
     pub flat: bool,
     /// Whether to default to uncolored output.
+    #[serde(deserialize_with = "flag")]
     pub no_color: bool,
     /// An optional custom tag-matching regex, in place of
     /// [`crate::parser::DEFAULT_REGEX`].
     pub custom_pattern: Option<String>,
     /// Whether tag matching is case-insensitive.
+    #[serde(deserialize_with = "flag")]
     pub ignore_case: bool,
     /// Whether a trailing colon is required after the tag.
+    #[serde(deserialize_with = "flag")]
     pub require_colon: bool,
 }
 
@@ -151,30 +212,27 @@ impl Config {
 
     /// Loads and parses a specific config file, auto-detecting JSON vs.
     /// TOML from its extension (falling back to JSON-then-TOML for
-    /// extensionless files like `.todorc`).
+    /// extensionless files like `.todorc`). Unset keys take their defaults.
     pub fn load_from_file(path: &Path) -> Result<Self> {
-        let content = std::fs::read_to_string(path).wrap_err_with(|| {
-            format!(
-                "Failed to read config file: {}. Check that it exists and you have permission to read it.",
-                path.display()
-            )
+        let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
+            path: path.to_path_buf(),
+            source,
         })?;
 
         let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        let parse_result: Result<Self> = if extension == "toml" {
-            toml::from_str(&content).map_err(|e| color_eyre::eyre::eyre!(e))
+        let is_json = extension == "json"
+            || (extension != "toml" && serde_json::from_str::<serde_json::Value>(&content).is_ok());
+
+        let figment = Figment::from(Serialized::defaults(Self::new()));
+        let figment = if is_json {
+            figment.merge(Json::string(&content))
         } else {
-            serde_json::from_str(&content)
-                .map_err(|e| color_eyre::eyre::eyre!(e))
-                .or_else(|_| toml::from_str(&content).map_err(|e| color_eyre::eyre::eyre!(e)))
+            figment.merge(Toml::string(&content))
         };
 
-        parse_result.wrap_err_with(|| {
-            format!(
-                "Failed to parse config: {}. Check that it's valid {} and that its keys match the documented .todorc options.",
-                path.display(),
-                if extension == "toml" { "TOML" } else { "JSON (or TOML)" }
-            )
+        figment.extract().map_err(|source| Error::Config {
+            path: path.to_path_buf(),
+            source: Box::new(source),
         })
     }
 
@@ -236,47 +294,44 @@ impl Config {
             }
         };
 
-        config.apply_env_overrides();
+        config.apply_env_overrides()?;
         Ok(config)
     }
 
-    /// Applies `TODO_TREE_*` environment variable overrides in place, sitting
-    /// between the config file and CLI flags in precedence. Recognizes
-    /// `TODO_TREE_TAGS`/`_INCLUDE`/`_EXCLUDE` (comma-separated lists) and
-    /// `TODO_TREE_JSON`/`_FLAT`/`_NO_COLOR`/`_IGNORE_CASE`/`_REQUIRE_COLON`
-    /// (booleans: unset/empty/`0`/`false` is off, anything else is on).
-    fn apply_env_overrides(&mut self) {
-        if let Some(tags) = env_list("TODO_TREE_TAGS") {
-            self.tags = tags;
+    /// Applies `TODO_TREE_*` environment variables on top of this config.
+    /// Lists are comma-separated, and `TODO_TREE_EXCLUDE` adds to the
+    /// existing excludes instead of replacing them. Empty variables are
+    /// ignored.
+    fn apply_env_overrides(&mut self) -> Result<()> {
+        let set = |key: &str| {
+            std::env::var_os(format!("{ENV_PREFIX}{}", key.to_ascii_uppercase()))
+                .is_some_and(|value| !value.is_empty())
+        };
+        let env = Env::prefixed(ENV_PREFIX)
+            .ignore(&["exclude"])
+            .filter(move |key| set(key.as_str()));
+
+        let mut config: Self = Figment::from(Serialized::defaults(&*self))
+            .merge(env)
+            .extract()
+            .map_err(|source| Error::Env(Box::new(source)))?;
+
+        if let Ok(extra) = std::env::var(format!("{ENV_PREFIX}EXCLUDE")) {
+            config.exclude.extend(split_list(&extra));
         }
-        if let Some(include) = env_list("TODO_TREE_INCLUDE") {
-            self.include = include;
-        }
-        if let Some(exclude) = env_list("TODO_TREE_EXCLUDE") {
-            self.exclude.extend(exclude);
-        }
-        if let Some(value) = env_bool("TODO_TREE_JSON") {
-            self.json = value;
-        }
-        if let Some(value) = env_bool("TODO_TREE_FLAT") {
-            self.flat = value;
-        }
-        if let Some(value) = env_bool("TODO_TREE_NO_COLOR") {
-            self.no_color = value;
-        }
-        if let Some(value) = env_bool("TODO_TREE_IGNORE_CASE") {
-            self.ignore_case = value;
-        }
-        if let Some(value) = env_bool("TODO_TREE_REQUIRE_COLON") {
-            self.require_colon = value;
-        }
+
+        *self = config;
+        Ok(())
     }
 
     /// Saves this config to whichever `.todorc`/`.todorc.json`/`.todorc.toml`
     /// already exists in the current directory, or `.todorc.json` if none
     /// do.
     pub fn save_in_cwd(&self) -> Result<()> {
-        let current_dir = std::env::current_dir()?;
+        let current_dir = std::env::current_dir().map_err(|source| Error::Read {
+            path: PathBuf::from("."),
+            source,
+        })?;
         let config_files = [
             current_dir.join(".todorc"),
             current_dir.join(".todorc.json"),
@@ -298,15 +353,15 @@ impl Config {
     pub fn save(&self, path: &Path) -> Result<()> {
         let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         let content = if extension == "toml" {
-            toml::to_string_pretty(self)?
+            toml::to_string_pretty(self).map_err(|e| Error::SerializeConfig(e.to_string()))?
         } else {
-            serde_json::to_string_pretty(self)?
+            serde_json::to_string_pretty(self).map_err(|e| Error::SerializeConfig(e.to_string()))?
         };
 
-        std::fs::write(path, content)
-            .wrap_err_with(|| format!("Failed to write config file: {}", path.display()))?;
-
-        Ok(())
+        std::fs::write(path, content).map_err(|source| Error::Write {
+            path: path.to_path_buf(),
+            source,
+        })
     }
 }
 
@@ -656,7 +711,7 @@ mod tests {
             std::env::set_var("TODO_TREE_IGNORE_CASE", "true");
             std::env::set_var("TODO_TREE_REQUIRE_COLON", "false");
         }
-        config.apply_env_overrides();
+        config.apply_env_overrides().unwrap();
         clear_todo_tree_env();
 
         assert_eq!(config.tags, vec!["CUSTOM".to_string(), "OTHER".to_string()]);
@@ -679,7 +734,7 @@ mod tests {
 
         let before = Config::new();
         let mut config = Config::new();
-        config.apply_env_overrides();
+        config.apply_env_overrides().unwrap();
 
         assert_eq!(config.tags, before.tags);
         assert_eq!(config.include, before.include);

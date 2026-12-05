@@ -4,8 +4,12 @@
 use super::options::PrintOptions;
 use super::utils::format_path;
 use crate::core::{ScanResult, TodoPriority};
-use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use serde_sarif::sarif::{
+    ArtifactLocation, Location, Message, MultiformatMessageString, PhysicalLocation, Region,
+    ReportingConfiguration, ReportingDescriptor, Result as SarifResult, ResultLevel, Run,
+    SCHEMA_URL, Sarif, Tool, ToolComponent,
+};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 
 /// Renders `result` as a SARIF 2.1.0 log with one rule per tag. Paths are
@@ -21,7 +25,7 @@ pub fn print_sarif<W: Write>(
     writeln!(writer, "{text}")
 }
 
-fn sarif_log(result: &ScanResult, options: &PrintOptions) -> Value {
+fn sarif_log(result: &ScanResult, options: &PrintOptions) -> Sarif {
     let mut tags = BTreeSet::new();
     let mut results = Vec::new();
 
@@ -29,57 +33,80 @@ fn sarif_log(result: &ScanResult, options: &PrintOptions) -> Value {
         let uri = encode_uri(&format_path(path, options).replace('\\', "/"));
         for item in items {
             tags.insert(item.tag.clone());
-            results.push(json!({
-                "ruleId": item.tag,
-                "level": level(item.priority),
-                "message": { "text": format!("{}: {}", item.tag, item.message) },
-                "locations": [{
-                    "physicalLocation": {
-                        "artifactLocation": { "uri": uri },
-                        "region": { "startLine": item.line, "startColumn": item.column }
-                    }
-                }],
-                "partialFingerprints": {
-                    "todoTree/v1": fingerprint(&uri, &item.tag, &item.message)
-                }
-            }));
+            let region = Region::builder()
+                .start_line(item.line as i64)
+                .start_column(item.column as i64)
+                .build();
+            let location = Location::builder()
+                .physical_location(
+                    PhysicalLocation::builder()
+                        .artifact_location(ArtifactLocation::builder().uri(uri.clone()).build())
+                        .region(region)
+                        .build(),
+                )
+                .build();
+            let fingerprints = BTreeMap::from([(
+                "todoTree/v1".to_string(),
+                fingerprint(&uri, &item.tag, &item.message),
+            )]);
+            results.push(
+                SarifResult::builder()
+                    .rule_id(item.tag.clone())
+                    .level(level(item.priority))
+                    .message(
+                        Message::builder()
+                            .text(format!("{}: {}", item.tag, item.message))
+                            .build(),
+                    )
+                    .locations(vec![location])
+                    .partial_fingerprints(fingerprints)
+                    .build(),
+            );
         }
     }
 
-    let rules: Vec<Value> = tags
+    let rules: Vec<ReportingDescriptor> = tags
         .iter()
         .map(|tag| {
-            json!({
-                "id": tag,
-                "name": tag,
-                "shortDescription": { "text": format!("{tag} comment") },
-                "defaultConfiguration": { "level": level(TodoPriority::from_tag(tag)) }
-            })
+            let level = serde_json::to_value(level(TodoPriority::from_tag(tag)))
+                .unwrap_or(serde_json::Value::Null);
+            ReportingDescriptor::builder()
+                .id(tag.clone())
+                .name(tag.clone())
+                .short_description(
+                    MultiformatMessageString::builder()
+                        .text(format!("{tag} comment"))
+                        .build(),
+                )
+                .default_configuration(ReportingConfiguration::builder().level(level).build())
+                .build()
         })
         .collect();
 
-    json!({
-        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-        "version": "2.1.0",
-        "runs": [{
-            "tool": {
-                "driver": {
-                    "name": "todo-tree",
-                    "version": env!("CARGO_PKG_VERSION"),
-                    "informationUri": "https://github.com/alexandretrotel/todo-tree",
-                    "rules": rules
-                }
-            },
-            "results": results
-        }]
-    })
+    let driver = ToolComponent::builder()
+        .name("todo-tree")
+        .version(env!("CARGO_PKG_VERSION"))
+        .information_uri("https://github.com/alexandretrotel/todo-tree")
+        .rules(rules)
+        .build();
+
+    Sarif::builder()
+        .schema(SCHEMA_URL)
+        .version(serde_json::json!("2.1.0"))
+        .runs(vec![
+            Run::builder()
+                .tool(Tool::builder().driver(driver).build())
+                .results(results)
+                .build(),
+        ])
+        .build()
 }
 
-fn level(priority: TodoPriority) -> &'static str {
+fn level(priority: TodoPriority) -> ResultLevel {
     match priority {
-        TodoPriority::Critical => "error",
-        TodoPriority::High => "warning",
-        TodoPriority::Medium | TodoPriority::Low => "note",
+        TodoPriority::Critical => ResultLevel::Error,
+        TodoPriority::High => ResultLevel::Warning,
+        TodoPriority::Medium | TodoPriority::Low => ResultLevel::Note,
     }
 }
 
@@ -136,13 +163,20 @@ mod tests {
             ..PrintOptions::default()
         };
 
-        let log = sarif_log(&result, &options);
+        let log = serde_json::to_value(sarif_log(&result, &options)).unwrap();
         let run = &log["runs"][0];
         assert_eq!(log["version"], "2.1.0");
         assert_eq!(run["tool"]["driver"]["rules"][0]["id"], "FIXME");
         let res = &run["results"][0];
         assert_eq!(res["ruleId"], "FIXME");
-        assert_eq!(res["level"], level(TodoPriority::from_tag("FIXME")));
+        assert_eq!(res["level"], "error");
+        assert_eq!(
+            res["partialFingerprints"]["todoTree/v1"]
+                .as_str()
+                .unwrap()
+                .len(),
+            16
+        );
         let loc = &res["locations"][0]["physicalLocation"];
         assert_eq!(loc["artifactLocation"]["uri"], "src/my%20file.rs");
         assert_eq!(loc["region"]["startLine"], 3);

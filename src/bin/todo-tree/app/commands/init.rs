@@ -1,6 +1,7 @@
 use crate::app::cli::{self, ConfigFormat};
-use color_eyre::eyre::{Result, eyre};
-use std::io::{IsTerminal, Write};
+use anyhow::{Result, bail};
+use dialoguer::Confirm;
+use std::io::IsTerminal;
 use std::path::PathBuf;
 use todo_tree::config::Config;
 
@@ -39,22 +40,16 @@ pub fn run(args: cli::InitArgs, global: &cli::GlobalOptions) -> Result<()> {
 /// that will never get input (e.g. in CI or a pipeline).
 fn confirm_overwrite(filename: &str, no_input: bool) -> Result<bool> {
     if no_input || !std::io::stdin().is_terminal() {
-        return Err(eyre!(
-            "Config file {} already exists. Use --force to overwrite.",
-            filename
-        ));
+        bail!("Config file {filename} already exists. Use --force to overwrite.");
     }
 
-    print!("Config file {} already exists. Overwrite? [y/N] ", filename);
-    std::io::stdout().flush()?;
+    let overwrite = Confirm::new()
+        .with_prompt(format!("Config file {filename} already exists. Overwrite?"))
+        .default(false)
+        .interact()?;
 
-    let mut input = String::new();
-    std::io::stdin().read_line(&mut input)?;
-
-    if input.trim().eq_ignore_ascii_case("y") {
-        Ok(true)
-    } else {
+    if !overwrite {
         println!("Aborted.");
-        Ok(false)
     }
+    Ok(overwrite)
 }

@@ -8,13 +8,15 @@ pub mod tags;
 pub mod watch;
 
 use crate::app::cli::{ScanArgs, SortOrder};
-use color_eyre::eyre::Result;
+use anyhow::Result;
+use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::fmt;
-use std::io::{self, IsTerminal, Write};
+use std::io::{self, IsTerminal};
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use todo_tree::baseline::Baseline;
+use todo_tree::config::Config;
 use todo_tree::core::ScanResult;
 use todo_tree::git;
 use todo_tree::printer::{OutputFormat, PrintOptions, Printer};
@@ -65,13 +67,14 @@ pub(crate) fn check_fail_on(result: &ScanResult, fail_on: Option<&[String]>) -> 
     Ok(())
 }
 
-/// Output format for a scan: an explicit `--format` wins, then `--json`,
-/// then `--flat`/`--plain`, then JSON under CI, else a tree.
-pub(crate) fn resolve_format(args: &ScanArgs) -> OutputFormat {
+/// Output format for a scan: an explicit `--format` wins, then JSON, then
+/// flat (from flags, `.todorc`, or `TODO_TREE_*`, already merged into
+/// `config`), then JSON under CI, else a tree.
+pub(crate) fn resolve_format(args: &ScanArgs, config: &Config) -> OutputFormat {
     match args.format {
         Some(format) => format.into(),
-        None if args.json => OutputFormat::Json,
-        None if args.flat || args.plain => OutputFormat::Flat,
+        None if config.json => OutputFormat::Json,
+        None if config.flat || args.plain => OutputFormat::Flat,
         None if is_ci() => OutputFormat::Json,
         None => OutputFormat::Tree,
     }
@@ -104,6 +107,7 @@ impl Refinements {
             .as_deref()
             .map(|since| git::added_lines(&self.root, since))
             .transpose()
+            .map_err(Into::into)
     }
 
     /// Applies the refinements to a fresh scan result. Lines added since
@@ -175,8 +179,8 @@ pub(crate) fn show_progress(quiet: bool) -> bool {
     !quiet && !is_ci() && io::stderr().is_terminal()
 }
 
-/// Runs `scanner.scan(path)`, printing a "Scanning..." indicator to stderr
-/// (cleared before returning) if the scan is still running after a second.
+/// Runs `scanner.scan(path)`, showing a spinner on stderr (cleared before
+/// returning) if the scan is still running after a second.
 /// A silent multi-second scan on a large tree is otherwise indistinguishable
 /// from a hang, which the guide calls out directly: print within 100ms or
 /// show progress for anything that can take over a second.
@@ -186,29 +190,28 @@ pub(crate) fn scan_with_progress(
     enabled: bool,
 ) -> Result<ScanResult> {
     if !enabled {
-        return scanner.scan(path);
+        return Ok(scanner.scan(path)?);
     }
 
     std::thread::scope(|scope| {
         let handle = scope.spawn(|| scanner.scan(path));
         let start = Instant::now();
-        let message = format!("Scanning {}...", path.display());
-        let mut shown = false;
+        let spinner = ProgressBar::hidden();
 
         while !handle.is_finished() {
             std::thread::sleep(Duration::from_millis(50));
-            if !shown && start.elapsed() >= Duration::from_secs(1) {
-                eprint!("{message}\r");
-                let _ = io::stderr().flush();
-                shown = true;
+            if spinner.is_hidden() && start.elapsed() >= Duration::from_secs(1) {
+                spinner.set_draw_target(ProgressDrawTarget::stderr());
+                spinner.set_style(
+                    ProgressStyle::with_template("{spinner} Scanning {msg}... {elapsed}")
+                        .expect("valid progress template"),
+                );
+                spinner.set_message(path.display().to_string());
+                spinner.enable_steady_tick(Duration::from_millis(100));
             }
         }
 
-        if shown {
-            eprint!("\r{}\r", " ".repeat(message.len()));
-            let _ = io::stderr().flush();
-        }
-
-        handle.join().expect("scan thread panicked")
+        spinner.finish_and_clear();
+        Ok(handle.join().expect("scan thread panicked")?)
     })
 }

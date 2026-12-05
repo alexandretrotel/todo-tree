@@ -65,26 +65,6 @@ pub fn paint<T: Display>(text: T, style: Style) -> String {
         .to_string()
 }
 
-/// Case-insensitive Levenshtein (edit) distance between two strings.
-fn edit_distance(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.to_lowercase().chars().collect();
-    let b: Vec<char> = b.to_lowercase().chars().collect();
-
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut curr = vec![0usize; b.len() + 1];
-
-    for (i, &ca) in a.iter().enumerate() {
-        curr[0] = i + 1;
-        for (j, &cb) in b.iter().enumerate() {
-            let cost = if ca == cb { 0 } else { 1 };
-            curr[j + 1] = (curr[j] + 1).min(prev[j + 1] + 1).min(prev[j] + cost);
-        }
-        std::mem::swap(&mut prev, &mut curr);
-    }
-
-    prev[b.len()]
-}
-
 /// Finds the closest string in `candidates` to `input` by edit distance,
 /// for "did you mean?" suggestions on likely typos. Returns `None` if
 /// nothing is close enough (distance more than a third of the input's
@@ -97,7 +77,10 @@ where
 
     candidates
         .into_iter()
-        .map(|candidate| (candidate, edit_distance(input, candidate)))
+        .map(|candidate| {
+            let distance = strsim::levenshtein(&input.to_lowercase(), &candidate.to_lowercase());
+            (candidate, distance)
+        })
         .filter(|(_, distance)| *distance <= max_distance)
         .min_by_key(|(_, distance)| *distance)
         .map(|(candidate, _)| candidate)
