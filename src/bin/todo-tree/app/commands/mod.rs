@@ -16,6 +16,7 @@ use todo_tree::core::ScanResult;
 use todo_tree::printer::{OutputFormat, Printer};
 use todo_tree::scanner::Scanner;
 
+/// Returned when `--fail-on` matched at least one item; maps to exit code 5.
 #[derive(Debug)]
 pub struct FailOnMatched {
     pub count: usize,
@@ -36,6 +37,8 @@ impl fmt::Display for FailOnMatched {
 
 impl std::error::Error for FailOnMatched {}
 
+/// Fails with [`FailOnMatched`] if `result` contains any item whose tag is
+/// in `fail_on` (case-insensitive).
 pub(crate) fn check_fail_on(result: &ScanResult, fail_on: Option<&[String]>) -> Result<()> {
     let Some(tags) = fail_on else {
         return Ok(());
@@ -58,6 +61,8 @@ pub(crate) fn check_fail_on(result: &ScanResult, fail_on: Option<&[String]>) -> 
     Ok(())
 }
 
+/// Prints `result`, except that `--quiet` suppresses the "No TODO items
+/// found." line for non-JSON output.
 pub(crate) fn print_result(
     printer: &Printer,
     result: &ScanResult,

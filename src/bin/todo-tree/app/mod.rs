@@ -20,6 +20,7 @@ static VERBOSE: AtomicBool = AtomicBool::new(false);
 pub fn run() -> Result<()> {
     let mut cli = Cli::parse();
 
+    // NO_COLOR disables color when set to any non-empty value (no-color.org).
     if std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()) {
         cli.global.no_color = true;
     }
@@ -49,6 +50,9 @@ pub fn run() -> Result<()> {
     }
 }
 
+/// Prints `report` to stderr: a short `error:` line plus its causes by
+/// default, or the full report (locations, backtrace hints) with
+/// `--verbose` or `RUST_BACKTRACE` set.
 pub fn report_error(report: &Report) {
     let backtrace = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
     if VERBOSE.load(Ordering::Relaxed) || backtrace {
