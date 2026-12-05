@@ -1,5 +1,6 @@
 //! A single matched TODO-style comment.
 
+use super::blame::Blame;
 use super::todo_priority::TodoPriority;
 use serde::{Deserialize, Serialize};
 
@@ -22,6 +23,9 @@ pub struct TodoItem {
     pub author: Option<String>,
     /// The priority derived from the tag.
     pub priority: TodoPriority,
+    /// Who last changed the line, when requested via git blame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blame: Option<Blame>,
 }
 
 impl TodoItem {
@@ -48,6 +52,7 @@ mod tests {
             line_content: None,
             author: author.map(str::to_string),
             priority: TodoPriority::Medium,
+            blame: None,
         }
     }
 

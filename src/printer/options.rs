@@ -12,6 +12,16 @@ pub enum OutputFormat {
     Flat,
     /// Machine-readable JSON.
     Json,
+    /// SARIF 2.1.0, for code scanning tools.
+    Sarif,
+}
+
+impl OutputFormat {
+    /// Whether this format is meant for people (tree or flat) rather than
+    /// machines (JSON or SARIF).
+    pub fn is_human(self) -> bool {
+        matches!(self, Self::Tree | Self::Flat)
+    }
 }
 
 /// Options controlling how a scan result is rendered.

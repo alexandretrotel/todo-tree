@@ -7,13 +7,17 @@ pub mod stats;
 pub mod tags;
 pub mod watch;
 
+use crate::app::cli::{ScanArgs, SortOrder};
 use color_eyre::eyre::Result;
 use std::fmt;
 use std::io::{self, IsTerminal, Write};
 use std::path::Path;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
+use todo_tree::baseline::Baseline;
 use todo_tree::core::ScanResult;
-use todo_tree::printer::{OutputFormat, Printer};
+use todo_tree::git;
+use todo_tree::printer::{OutputFormat, PrintOptions, Printer};
 use todo_tree::scanner::Scanner;
 
 /// Returned when `--fail-on` matched at least one item; maps to exit code 5.
@@ -61,6 +65,82 @@ pub(crate) fn check_fail_on(result: &ScanResult, fail_on: Option<&[String]>) -> 
     Ok(())
 }
 
+/// Output format for a scan: an explicit `--format` wins, then `--json`,
+/// then `--flat`/`--plain`, then JSON under CI, else a tree.
+pub(crate) fn resolve_format(args: &ScanArgs) -> OutputFormat {
+    match args.format {
+        Some(format) => format.into(),
+        None if args.json => OutputFormat::Json,
+        None if args.flat || args.plain => OutputFormat::Flat,
+        None if is_ci() => OutputFormat::Json,
+        None => OutputFormat::Tree,
+    }
+}
+
+/// Post-scan steps driven by `--since`, `--baseline`, and `--blame`.
+pub(crate) struct Refinements {
+    root: PathBuf,
+    since: Option<String>,
+    baseline: Option<Baseline>,
+    blame: bool,
+}
+
+impl Refinements {
+    /// Validates and loads what `args` asks for (e.g. reads the baseline).
+    pub(crate) fn new(args: &ScanArgs, root: &Path) -> Result<Self> {
+        let baseline = args.baseline.as_deref().map(Baseline::load).transpose()?;
+        let refinements = Self {
+            root: root.to_path_buf(),
+            since: args.since.clone(),
+            baseline,
+            blame: args.blame || args.sort == SortOrder::Age,
+        };
+        refinements.added_lines()?;
+        Ok(refinements)
+    }
+
+    fn added_lines(&self) -> Result<Option<git::AddedLines>> {
+        self.since
+            .as_deref()
+            .map(|since| git::added_lines(&self.root, since))
+            .transpose()
+    }
+
+    /// Applies the refinements to a fresh scan result. Lines added since
+    /// the ref are recomputed each time, so `watch` sees new edits.
+    pub(crate) fn apply(&self, result: &mut ScanResult) -> Result<()> {
+        if let Some(added) = self.added_lines()? {
+            result.retain(|path, item| git::is_added(&added, path, item.line));
+        }
+        if let Some(baseline) = &self.baseline {
+            let options = PrintOptions {
+                base_path: Some(self.root.clone()),
+                ..PrintOptions::default()
+            };
+            baseline.subtract(result, &options);
+        }
+        if self.blame {
+            git::blame_result(result);
+        }
+        Ok(())
+    }
+}
+
+/// The base path printed paths are relative to: the git repository root
+/// for SARIF (so code scanning can place results), else the scanned path.
+pub(crate) fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
+    let base = if root.is_file() {
+        root.parent().unwrap_or(root)
+    } else {
+        root
+    };
+    if format == OutputFormat::Sarif {
+        git::toplevel(root).unwrap_or_else(|| base.to_path_buf())
+    } else {
+        root.to_path_buf()
+    }
+}
+
 /// Prints `result`, except that `--quiet` suppresses the "No TODO items
 /// found." line for non-JSON output.
 pub(crate) fn print_result(
@@ -69,7 +149,7 @@ pub(crate) fn print_result(
     format: OutputFormat,
     quiet: bool,
 ) -> Result<()> {
-    if quiet && result.is_empty() && format != OutputFormat::Json {
+    if quiet && result.is_empty() && format.is_human() {
         return Ok(());
     }
     printer.print(result)?;

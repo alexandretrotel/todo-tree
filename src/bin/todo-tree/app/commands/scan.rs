@@ -1,10 +1,13 @@
-use super::{check_fail_on, is_ci, print_result, scan_with_progress, show_progress};
+use super::{
+    Refinements, check_fail_on, output_base, print_result, resolve_format, scan_with_progress,
+    show_progress,
+};
 use crate::app::cli;
 use color_eyre::eyre::{Result, WrapErr};
 use std::path::PathBuf;
 use todo_tree::config::{CliOptions, Config};
 use todo_tree::parser::TodoParser;
-use todo_tree::printer::{OutputFormat, PrintOptions, Printer};
+use todo_tree::printer::{PrintOptions, Printer};
 use todo_tree::scanner::{ScanOptions, Scanner};
 
 pub fn run(cmd: cli::ScanCommand, global: &cli::GlobalOptions) -> Result<()> {
@@ -56,20 +59,14 @@ pub fn run(cmd: cli::ScanCommand, global: &cli::GlobalOptions) -> Result<()> {
         respect_gitignore: true,
     };
 
+    let refinements = Refinements::new(&args, &path)?;
     let scanner = Scanner::new(parser, scan_options);
     let mut result = scan_with_progress(&scanner, &path, show_progress(global.quiet))?;
 
+    refinements.apply(&mut result)?;
     result.sort_by(args.sort.into());
 
-    let format = if args.json {
-        OutputFormat::Json
-    } else if args.flat || args.plain {
-        OutputFormat::Flat
-    } else if is_ci() {
-        OutputFormat::Json
-    } else {
-        OutputFormat::Tree
-    };
+    let format = resolve_format(&args);
 
     let colored = !global.no_color && !args.plain;
     let print_options = PrintOptions {
@@ -78,8 +75,8 @@ pub fn run(cmd: cli::ScanCommand, global: &cli::GlobalOptions) -> Result<()> {
         show_line_numbers: true,
         full_paths: false,
         clickable_links: colored,
-        base_path: Some(path),
-        show_summary: !global.quiet && format != OutputFormat::Json,
+        base_path: Some(output_base(format, &path)),
+        show_summary: !global.quiet && format.is_human(),
         group_by_tag: args.group_by_tag,
     };
 

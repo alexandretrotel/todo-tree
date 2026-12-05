@@ -1,8 +1,8 @@
 //! Path formatting, terminal hyperlink, and tag-coloring helpers.
 
 use super::options::PrintOptions;
-use crate::core::TodoPriority;
-use crate::display::{paint, priority_to_color};
+use crate::core::{TodoItem, TodoPriority};
+use crate::display::{format_blame, now_unix, paint, priority_to_color};
 use owo_colors::Style;
 use std::path::Path;
 
@@ -84,6 +84,20 @@ pub fn colorize_tag(tag: &str, options: &PrintOptions) -> String {
 
     let color = priority_to_color(TodoPriority::from_tag(tag));
     paint(tag, Style::new().color(color).bold())
+}
+
+/// Formats `item`'s blame as a suffix like `" · alice, 3d ago"` (dimmed
+/// when colored), or an empty string when the item has no blame info.
+pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
+    let Some(blame) = &item.blame else {
+        return String::new();
+    };
+    let text = format!(" · {}", format_blame(blame, now_unix()));
+    if options.colored {
+        paint(&text, Style::new().dimmed())
+    } else {
+        text
+    }
 }
 
 /// Whether `stdout` is a hyperlink-capable terminal: a TTY (or

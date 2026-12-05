@@ -6,7 +6,7 @@ use super::sort_order::SortOrder;
 use super::todo_item::TodoItem;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The result of scanning a directory tree for TODO items.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -155,7 +155,34 @@ impl ScanResult {
                     items.sort_by_key(|item| std::cmp::Reverse(item.priority));
                 }
             }
+            SortOrder::Age => {
+                for items in self.files_map.values_mut() {
+                    items.sort_by_key(|item| {
+                        item.blame
+                            .as_ref()
+                            .and_then(|b| b.timestamp)
+                            .unwrap_or(i64::MAX)
+                    });
+                }
+            }
         }
+    }
+
+    /// Keeps only the items for which `keep` returns `true`, recomputing
+    /// the summary counts (files scanned and duration are preserved).
+    pub fn retain<F: FnMut(&Path, &TodoItem) -> bool>(&mut self, mut keep: F) {
+        let files = std::mem::take(&mut self.files_map);
+        let files_scanned = self.summary.files_scanned;
+        self.summary.total_count = 0;
+        self.summary.files_with_todos = 0;
+        self.summary.tag_counts.clear();
+
+        for (path, items) in files {
+            let kept: Vec<TodoItem> = items.into_iter().filter(|i| keep(&path, i)).collect();
+            self.add_file(path, kept);
+        }
+
+        self.summary.files_scanned = files_scanned;
     }
 
     /// The scan's files, regardless of which internal form they're
@@ -183,6 +210,7 @@ mod tests {
             line_content: None,
             author: None,
             priority: TodoPriority::from_tag(tag),
+            blame: None,
         }
     }
 

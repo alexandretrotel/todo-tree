@@ -6,6 +6,8 @@ pub mod flat;
 pub mod json;
 /// [`OutputFormat`] and [`PrintOptions`].
 pub mod options;
+/// SARIF 2.1.0 rendering.
+pub mod sarif;
 /// Summary-block rendering.
 pub mod summary;
 /// Tree (file- or tag-grouped) rendering.
@@ -17,6 +19,7 @@ use crate::core::ScanResult;
 use flat::print_flat;
 use json::print_json;
 pub use options::{OutputFormat, PrintOptions};
+use sarif::print_sarif;
 use std::io::{self, Write};
 use summary::print_summary;
 use tree::print_tree;
@@ -50,9 +53,10 @@ impl Printer {
             OutputFormat::Tree => print_tree(writer, result, &self.options)?,
             OutputFormat::Flat => print_flat(writer, result, &self.options)?,
             OutputFormat::Json => print_json(writer, result, &self.options)?,
+            OutputFormat::Sarif => print_sarif(writer, result, &self.options)?,
         }
 
-        if self.options.show_summary && self.options.format != OutputFormat::Json {
+        if self.options.show_summary && self.options.format.is_human() {
             writeln!(writer)?;
             print_summary(writer, result, &self.options)?;
         }
@@ -79,6 +83,7 @@ mod tests {
                 line_content: None,
                 author: None,
                 priority: crate::core::TodoPriority::Medium,
+                blame: None,
             }],
         );
         result

@@ -1,7 +1,7 @@
 //! Terminal display helpers shared by the library's printers and the CLI
 //! binaries' own (non-`Printer`) output.
 
-use crate::core::TodoPriority;
+use crate::core::{Blame, TodoPriority};
 use owo_colors::{AnsiColors, OwoColorize, Stream, Style};
 use std::fmt::Display;
 
@@ -13,6 +13,39 @@ pub fn format_duration(ms: u128) -> String {
     } else {
         format!("{:.2}s", ms as f64 / 1000.0)
     }
+}
+
+/// Formats how long ago `timestamp` (Unix seconds) was, relative to `now`:
+/// `"today"`, `"3d ago"`, `"5mo ago"`, `"2y ago"`.
+pub fn format_age(timestamp: i64, now: i64) -> String {
+    let days = (now - timestamp).max(0) / 86_400;
+    match days {
+        0 => "today".to_string(),
+        1..=59 => format!("{days}d ago"),
+        60..=729 => format!("{}mo ago", days / 30),
+        _ => format!("{}y ago", days / 365),
+    }
+}
+
+/// Describes a [`Blame`] for display: `"alice, 3d ago"`, or
+/// `"uncommitted"`.
+pub fn format_blame(blame: &Blame, now: i64) -> String {
+    if blame.is_uncommitted() {
+        return "uncommitted".to_string();
+    }
+    let author = blame.author.as_deref().unwrap_or("unknown");
+    match blame.timestamp {
+        Some(ts) => format!("{author}, {}", format_age(ts, now)),
+        None => author.to_string(),
+    }
+}
+
+/// The current time in Unix seconds.
+pub fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 /// Maps a [`TodoPriority`] to the terminal color used to render it.

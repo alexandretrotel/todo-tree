@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## todo-tree-2.0.0
+
+### Added
+
+- `scan --since <ref>`: only report TODOs on lines added since the merge-base with `<ref>`, including uncommitted changes and untracked files. TODOs that only moved are not reported.
+- `scan --blame`: show who last changed each TODO line and when (`alice, 3y ago`, or `uncommitted`). Also included in JSON as `blame`.
+- `scan --sort age`: oldest TODOs first (implies `--blame`).
+- `scan --baseline <file>`: hide TODOs recorded in a saved `scan --json` output, matched by path, tag and message so moved items still match.
+- `scan --format tree|flat|json|sarif`. SARIF 2.1.0 output works with GitHub code scanning; paths are relative to the git repository root.
+- `scan --fail-on <tags>` and `list --fail-on <tags>`: exit with code `5` when a matching TODO is found.
+- `-q`/`--quiet` global flag: print only results.
+
+### Changed
+
+- Errors are a short `error:` line plus causes; the full report needs `--verbose` or `RUST_BACKTRACE`. Error output is uncolored when stderr isn't a terminal or color is disabled.
+- `NO_COLOR` disables color when set to any non-empty value (`NO_COLOR=1` used to fail).
+- `--depth` is optional and unlimited by default.
+- The summary line uses singular forms (`1 TODO item in 1 file`).
+- Global flags are listed under a "Global options" heading in `--help`.
+- Scanning a single file shows its file name instead of an empty path.
+- Piping into a command that exits early (e.g. `| head`) no longer panics.
+- Switched from `colored` to `owo-colors` and from `dirs` to `directories`.
+
+### Breaking Changes (library)
+
+- `TodoItem` has a new `blame` field.
+- `OutputFormat` has a new `Sarif` variant and `SortOrder` a new `Age` variant.
+- `display::priority_to_color` returns `owo_colors::AnsiColors` instead of `colored::Color`.
+
 ## todo-tree-1.1.1
 
 ### Changed

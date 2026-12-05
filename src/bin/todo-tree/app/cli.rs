@@ -125,15 +125,43 @@ pub struct ScanArgs {
         help = "File patterns to exclude (glob patterns, comma-separated)"
     )]
     pub exclude: Option<Vec<String>>,
-    #[arg(long, help = "Output results in JSON format")]
+    #[arg(long, help = "Output results in JSON format (same as --format json)")]
     pub json: bool,
-    #[arg(long, help = "Print flat output without grouping by file")]
+    #[arg(
+        long,
+        help = "Print flat output without grouping by file (same as --format flat)"
+    )]
     pub flat: bool,
     #[arg(
         long,
         help = "Plain output: no color, no symbols, no hyperlinks (implies --flat unless --json is set)"
     )]
     pub plain: bool,
+    #[arg(
+        long,
+        value_enum,
+        conflicts_with_all = ["json", "flat"],
+        help = "Output format [default: tree, or json when CI is set]"
+    )]
+    pub format: Option<FormatArg>,
+    #[arg(
+        long,
+        value_name = "REF",
+        help = "Only report TODOs on lines added since REF, e.g. main (includes uncommitted changes)"
+    )]
+    pub since: Option<String>,
+    #[arg(
+        long,
+        help = "Show who last changed each TODO line and when (git blame)"
+    )]
+    pub blame: bool,
+    #[arg(
+        long,
+        value_name = "FILE",
+        value_hint = ValueHint::FilePath,
+        help = "Hide TODOs already recorded in FILE, a saved `scan --json` output"
+    )]
+    pub baseline: Option<PathBuf>,
     #[arg(
         short,
         long,
@@ -164,6 +192,10 @@ impl Default for ScanArgs {
             json: false,
             flat: false,
             plain: false,
+            format: None,
+            since: None,
+            blame: false,
+            baseline: None,
             depth: None,
             follow_links: false,
             hidden: false,
@@ -312,6 +344,34 @@ pub enum SortOrder {
     Line,
     #[value(name = "priority", help = "Sort by tag priority")]
     Priority,
+    #[value(
+        name = "age",
+        help = "Sort by age from git blame, oldest first (implies --blame)"
+    )]
+    Age,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum FormatArg {
+    #[value(help = "File-grouped tree")]
+    Tree,
+    #[value(help = "One line per item")]
+    Flat,
+    #[value(help = "JSON")]
+    Json,
+    #[value(help = "SARIF 2.1.0, for GitHub code scanning")]
+    Sarif,
+}
+
+impl From<FormatArg> for todo_tree::printer::OutputFormat {
+    fn from(format: FormatArg) -> Self {
+        match format {
+            FormatArg::Tree => Self::Tree,
+            FormatArg::Flat => Self::Flat,
+            FormatArg::Json => Self::Json,
+            FormatArg::Sarif => Self::Sarif,
+        }
+    }
 }
 
 impl From<SortOrder> for todo_tree::core::SortOrder {
@@ -320,6 +380,7 @@ impl From<SortOrder> for todo_tree::core::SortOrder {
             SortOrder::File => Self::File,
             SortOrder::Line => Self::Line,
             SortOrder::Priority => Self::Priority,
+            SortOrder::Age => Self::Age,
         }
     }
 }

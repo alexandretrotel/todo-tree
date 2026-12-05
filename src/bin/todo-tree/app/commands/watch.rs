@@ -1,7 +1,9 @@
 //! `tt watch`: scans once, then re-scans and reprints on relevant file
 //! changes until interrupted.
 
-use super::{is_ci, print_result, scan_with_progress, show_progress};
+use super::{
+    Refinements, output_base, print_result, resolve_format, scan_with_progress, show_progress,
+};
 use crate::app::cli;
 use color_eyre::eyre::{Result, WrapErr};
 use ignore::Match;
@@ -72,16 +74,8 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
     // event would undo the point of caching them.
     let filter = EventFilter::build(&path, &scan_options)?;
     let scanner = Scanner::new(parser, scan_options);
-
-    let format = if scan_args.json {
-        OutputFormat::Json
-    } else if scan_args.flat || scan_args.plain {
-        OutputFormat::Flat
-    } else if is_ci() {
-        OutputFormat::Json
-    } else {
-        OutputFormat::Tree
-    };
+    let refinements = Refinements::new(&scan_args, &path)?;
+    let format = resolve_format(&scan_args);
 
     let colored = !global.no_color && !scan_args.plain;
     let print_options = PrintOptions {
@@ -90,20 +84,21 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
         show_line_numbers: true,
         full_paths: false,
         clickable_links: colored,
-        base_path: Some(path.clone()),
-        show_summary: !global.quiet && format != OutputFormat::Json,
+        base_path: Some(output_base(format, &path)),
+        show_summary: !global.quiet && format.is_human(),
         group_by_tag: scan_args.group_by_tag,
     };
-    let printer = Printer::new(print_options);
-
-    rescan(
-        &scanner,
-        &path,
-        scan_args.sort,
-        &printer,
+    let session = Session {
+        scanner,
+        path: path.clone(),
+        sort: scan_args.sort,
+        printer: Printer::new(print_options),
         format,
-        global.quiet,
-    )?;
+        quiet: global.quiet,
+        refinements,
+    };
+
+    session.rescan()?;
 
     let (tx, rx) = mpsc::channel::<DebounceEventResult>();
     let mut debouncer = new_debouncer(Duration::from_millis(args.debounce_ms), tx)
@@ -137,14 +132,7 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
                     _ => false,
                 };
                 if should_rescan {
-                    rescan(
-                        &scanner,
-                        &path,
-                        scan_args.sort,
-                        &printer,
-                        format,
-                        global.quiet,
-                    )?;
+                    session.rescan()?;
                 }
             }
             Err(err) => {
@@ -168,23 +156,25 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
     Ok(())
 }
 
-/// Scans `path` with `scanner`, sorts the result by `sort`, and prints it
-/// with `printer`. Called once up front (with `progress` typically enabled,
-/// since the first scan of a large tree has nothing else to show for it
-/// yet) and again after every relevant file-change event (with `progress`
-/// off, since those re-scans reuse cached overrides and are expected to be
-/// fast).
-fn rescan(
-    scanner: &Scanner,
-    path: &Path,
+/// Everything a re-scan needs, built once per `tt watch` session.
+struct Session {
+    scanner: Scanner,
+    path: PathBuf,
     sort: cli::SortOrder,
-    printer: &Printer,
+    printer: Printer,
     format: OutputFormat,
     quiet: bool,
-) -> Result<()> {
-    let mut result = scan_with_progress(scanner, path, show_progress(quiet))?;
-    result.sort_by(sort.into());
-    print_result(printer, &result, format, quiet)
+    refinements: Refinements,
+}
+
+impl Session {
+    /// Scans, applies `--since`/`--baseline`/`--blame`, sorts, and prints.
+    fn rescan(&self) -> Result<()> {
+        let mut result = scan_with_progress(&self.scanner, &self.path, show_progress(self.quiet))?;
+        self.refinements.apply(&mut result)?;
+        result.sort_by(self.sort.into());
+        print_result(&self.printer, &result, self.format, self.quiet)
+    }
 }
 
 /// Filters raw filesystem-change paths through the same `.gitignore` and

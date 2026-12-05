@@ -71,6 +71,7 @@ mod tests {
             line_content: None,
             author: None,
             priority: crate::core::TodoPriority::from_tag(tag),
+            blame: None,
         }
     }
 

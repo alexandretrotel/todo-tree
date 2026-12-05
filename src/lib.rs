@@ -8,6 +8,8 @@
 
 #![warn(missing_docs)]
 
+/// Filtering a scan against a previously saved JSON scan.
+pub mod baseline;
 /// `.todorc` configuration file discovery, parsing, and merging with CLI
 /// overrides.
 pub mod config;
@@ -17,9 +19,11 @@ pub mod core;
 /// Terminal display helpers (priority-to-color mapping) shared by the
 /// library's printers and the CLI binaries.
 pub mod display;
+/// Git integration: lines added since a ref, and per-line blame.
+pub mod git;
 /// Regex-based parsing of TODO-style comments out of file content.
 pub mod parser;
-/// Formatting a [`core::ScanResult`] as tree, flat, or JSON output.
+/// Formatting a [`core::ScanResult`] as tree, flat, JSON, or SARIF output.
 pub mod printer;
 /// Directory walking and file parsing orchestration.
 pub mod scanner;
