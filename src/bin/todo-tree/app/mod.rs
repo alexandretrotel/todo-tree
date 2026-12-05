@@ -18,6 +18,12 @@ static VERBOSE: AtomicBool = AtomicBool::new(false);
 /// Parse CLI args, install error reporting, and dispatch to the matching
 /// command handler.
 pub fn run() -> Result<()> {
+    // Exit quietly instead of panicking when stdout is closed early (e.g. `| head`).
+    #[cfg(unix)]
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+
     let mut cli = Cli::parse();
 
     // NO_COLOR disables color when set to any non-empty value (no-color.org).

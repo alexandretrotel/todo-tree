@@ -45,6 +45,9 @@ lto = true
 codegen-units = 1
 strip = true
 
+[target."cfg(unix)".dependencies]
+libc = "0.2"
+
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/todo-tree-{ target }.tar.gz"
 pkg-fmt = "tgz"

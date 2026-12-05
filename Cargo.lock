@@ -788,6 +788,7 @@ dependencies = [
  "color-eyre",
  "directories",
  "ignore",
+ "libc",
  "memchr",
  "notify-debouncer-mini",
  "owo-colors",
