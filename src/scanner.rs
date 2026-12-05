@@ -1,5 +1,3 @@
-//! Directory walking and file parsing orchestration.
-
 use crate::core::{ScanResult, TodoItem};
 use crate::error::{Error, Result};
 use crate::parser::TodoParser;
@@ -10,23 +8,14 @@ use std::sync::OnceLock;
 use std::sync::mpsc;
 use std::time::Instant;
 
-/// Options controlling how [`Scanner`] walks a directory tree.
 #[derive(Debug, Clone)]
 pub struct ScanOptions {
-    /// Glob patterns to include; empty means "include everything not
-    /// excluded".
     pub include: Vec<String>,
-    /// Glob patterns to exclude.
     pub exclude: Vec<String>,
-    /// Maximum directory depth to descend; `0` means unlimited.
     pub max_depth: usize,
-    /// Whether to follow symlinks.
     pub follow_links: bool,
-    /// Whether to include hidden files and directories.
     pub hidden: bool,
-    /// Number of worker threads to use; `0` lets the walker choose.
     pub threads: usize,
-    /// Whether to respect `.gitignore`/global/local git ignore rules.
     pub respect_gitignore: bool,
 }
 
@@ -44,12 +33,6 @@ impl Default for ScanOptions {
     }
 }
 
-/// Walks a directory tree, parsing every file with a [`TodoParser`].
-///
-/// A `Scanner` is cheap to reuse across repeated calls to [`Scanner::scan`]
-/// (e.g. `tt watch` re-scanning on every file change): the include/exclude
-/// [`Override`] set is built once, on the first call, and cached for the
-/// life of the `Scanner`.
 pub struct Scanner {
     parser: TodoParser,
     options: ScanOptions,
@@ -57,7 +40,6 @@ pub struct Scanner {
 }
 
 impl Scanner {
-    /// Creates a scanner using `parser` and `options`.
     pub fn new(parser: TodoParser, options: ScanOptions) -> Self {
         Self {
             parser,
@@ -66,9 +48,6 @@ impl Scanner {
         }
     }
 
-    /// Walks `root`, parsing every matching file and collecting the
-    /// results. Files are walked and parsed in parallel across
-    /// [`ScanOptions::threads`] workers.
     pub fn scan(&self, root: &Path) -> Result<ScanResult> {
         let start = Instant::now();
         let root = root.canonicalize().map_err(|source| Error::Read {
@@ -81,6 +60,7 @@ impl Scanner {
 
         builder
             .hidden(!self.options.hidden)
+            .filter_entry(|entry| entry.file_name() != ".git")
             .follow_links(self.options.follow_links)
             .git_ignore(self.options.respect_gitignore)
             .git_global(self.options.respect_gitignore)
@@ -124,8 +104,6 @@ impl Scanner {
                     return WalkState::Continue;
                 }
 
-                // A parse error is treated the same as zero matches: the
-                // file still counts as scanned, but nothing is stored.
                 let items = parser.parse_file(path).unwrap_or_default();
                 let _ = tx.send((path.to_path_buf(), items));
 
@@ -133,8 +111,6 @@ impl Scanner {
             })
         });
 
-        // Drop the original sender so the `rx` iterator below ends once
-        // every worker thread (and its cloned sender) has finished.
         drop(tx);
         for (path, items) in rx {
             result.add_file(path, items);
@@ -145,8 +121,6 @@ impl Scanner {
         Ok(result)
     }
 
-    /// Returns the cached include/exclude [`Override`] set, building and
-    /// caching it on first use.
     fn build_overrides(&self, root: &Path) -> Result<Override> {
         if let Some(overrides) = self.overrides.get() {
             return Ok(overrides.clone());
@@ -173,7 +147,6 @@ impl Scanner {
         }
 
         let overrides = override_builder.build().map_err(Error::Overrides)?;
-        // Best-effort: if another thread raced us to set it, keep theirs.
         let _ = self.overrides.set(overrides.clone());
 
         Ok(overrides)
@@ -381,9 +354,6 @@ mod tests {
         };
         let s = scanner(options);
 
-        // The `Override` set is built and cached on the first call; a
-        // second call on the same `Scanner` must reuse it and produce the
-        // same result rather than rebuilding (or erroring).
         let first = s.scan(&dir).unwrap();
         let second = s.scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);

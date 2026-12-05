@@ -1,6 +1,3 @@
-//! SARIF 2.1.0 rendering, for GitHub code scanning and other static
-//! analysis viewers.
-
 use super::options::PrintOptions;
 use super::utils::format_path;
 use crate::core::{ScanResult, TodoPriority};
@@ -12,9 +9,6 @@ use serde_sarif::sarif::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 
-/// Renders `result` as a SARIF 2.1.0 log with one rule per tag. Paths are
-/// formatted with `options`, so `options.base_path` should be the
-/// repository root for code scanning to place results correctly.
 pub fn print_sarif<W: Write>(
     writer: &mut W,
     result: &ScanResult,
@@ -110,8 +104,6 @@ fn level(priority: TodoPriority) -> ResultLevel {
     }
 }
 
-/// Percent-encodes the characters that can't appear literally in a URI
-/// path reference.
 fn encode_uri(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for byte in path.bytes() {
@@ -125,8 +117,6 @@ fn encode_uri(path: &str) -> String {
     out
 }
 
-/// A stable FNV-1a hash of the item's identity, independent of its line,
-/// so code scanning keeps tracking an item when surrounding lines move.
 fn fingerprint(uri: &str, tag: &str, message: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in [uri, tag, message].join("\0").bytes() {

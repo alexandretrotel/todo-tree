@@ -1,18 +1,9 @@
-//! Formatting a [`crate::core::ScanResult`] as tree, flat, or JSON output.
-
-/// Flat (one-line-per-item) rendering.
 pub mod flat;
-/// JSON rendering.
 pub mod json;
-/// [`OutputFormat`] and [`PrintOptions`].
 pub mod options;
-/// SARIF 2.1.0 rendering.
 pub mod sarif;
-/// Summary-block rendering.
 pub mod summary;
-/// Tree (file- or tag-grouped) rendering.
 pub mod tree;
-/// Path formatting, terminal hyperlink, and tag-coloring helpers.
 pub mod utils;
 
 use crate::core::ScanResult;
@@ -24,15 +15,11 @@ use std::io::{self, Write};
 use summary::print_summary;
 use tree::print_tree;
 
-/// Renders a [`ScanResult`] according to a fixed set of [`PrintOptions`].
 pub struct Printer {
     options: PrintOptions,
 }
 
 impl Printer {
-    /// Creates a printer with the given options. If `options.colored` is
-    /// `false`, this also disables color process-wide via
-    /// [`owo_colors::set_override`].
     pub fn new(options: PrintOptions) -> Self {
         if !options.colored {
             owo_colors::set_override(false);
@@ -40,14 +27,12 @@ impl Printer {
         Self { options }
     }
 
-    /// Renders `result` to stdout.
     pub fn print(&self, result: &ScanResult) -> io::Result<()> {
         let stdout = io::stdout();
         let mut handle = stdout.lock();
         self.print_to(&mut handle, result)
     }
 
-    /// Renders `result` to `writer`.
     pub fn print_to<W: Write>(&self, writer: &mut W, result: &ScanResult) -> io::Result<()> {
         match self.options.format {
             OutputFormat::Tree => print_tree(writer, result, &self.options)?,

@@ -1,5 +1,3 @@
-//! CLI entry point: parses arguments and dispatches to command handlers.
-
 pub(crate) mod cli;
 pub(crate) mod commands;
 pub(crate) mod exit_code;
@@ -13,10 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static VERBOSE: AtomicBool = AtomicBool::new(false);
 
-/// Parse CLI args, install error reporting, and dispatch to the matching
-/// command handler.
 pub fn run() -> Result<()> {
-    // Exit quietly instead of panicking when stdout is closed early (e.g. `| head`).
     #[cfg(unix)]
     unsafe {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
@@ -24,7 +19,6 @@ pub fn run() -> Result<()> {
 
     let mut cli = Cli::parse();
 
-    // NO_COLOR disables color when set to any non-empty value (no-color.org).
     if std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()) {
         cli.global.no_color = true;
     }
@@ -45,21 +39,15 @@ pub fn run() -> Result<()> {
     }
 }
 
-/// Prints `report` to stderr: a short `error:` line plus its causes by
-/// default, or the full report (causes, and a backtrace when captured) with
-/// `--verbose` or `RUST_BACKTRACE` set.
 pub fn report_error(report: &Error) {
     let backtrace = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
+    let label = "error:".if_supports_color(Stream::Stderr, |t| t.style(Style::new().red().bold()));
     if VERBOSE.load(Ordering::Relaxed) || backtrace {
-        eprintln!("{report:?}");
+        eprintln!("{label} {report:?}");
         return;
     }
 
-    let label = "error:";
-    eprintln!(
-        "{} {report}",
-        label.if_supports_color(Stream::Stderr, |t| t.style(Style::new().red().bold()))
-    );
+    eprintln!("{label} {report}");
     for cause in report.chain().skip(1) {
         eprintln!("  caused by: {cause}");
     }

@@ -1,13 +1,9 @@
-//! Path formatting, terminal hyperlink, and tag-coloring helpers.
-
 use super::options::PrintOptions;
 use crate::core::{TodoItem, TodoPriority};
 use crate::display::{format_blame, now_unix, paint, priority_to_color};
 use owo_colors::Style;
 use std::path::Path;
 
-/// Formats `path` per `options`: absolute if `options.full_paths`,
-/// relative to `options.base_path` if set, else as-is.
 pub fn format_path(path: &Path, options: &PrintOptions) -> String {
     if options.full_paths {
         path.display().to_string()
@@ -25,9 +21,6 @@ pub fn format_path(path: &Path, options: &PrintOptions) -> String {
     }
 }
 
-/// Builds an OSC 8 terminal hyperlink to `path` at `line`, showing the
-/// formatted path as link text. Returns `None` if `options.clickable_links`
-/// is off or the terminal doesn't advertise hyperlink support.
 pub fn make_clickable_link(path: &Path, line: usize, options: &PrintOptions) -> Option<String> {
     if !options.clickable_links || !hyperlinks_supported() {
         return None;
@@ -50,9 +43,6 @@ pub fn make_clickable_link(path: &Path, line: usize, options: &PrintOptions) -> 
     Some(link)
 }
 
-/// Builds an OSC 8 terminal hyperlink to `path` at `line`, showing
-/// `"L{line}"` as link text. Returns `None` under the same conditions as
-/// [`make_clickable_link`].
 pub fn make_line_link(path: &Path, line: usize, options: &PrintOptions) -> Option<String> {
     if !options.clickable_links || !hyperlinks_supported() {
         return None;
@@ -75,8 +65,6 @@ pub fn make_line_link(path: &Path, line: usize, options: &PrintOptions) -> Optio
     Some(link)
 }
 
-/// Colors `tag` by its derived [`TodoPriority`], or returns it unchanged if
-/// `options.colored` is off.
 pub fn colorize_tag(tag: &str, options: &PrintOptions) -> String {
     if !options.colored {
         return tag.to_string();
@@ -86,8 +74,18 @@ pub fn colorize_tag(tag: &str, options: &PrintOptions) -> String {
     paint(tag, Style::new().color(color).bold())
 }
 
-/// Formats `item`'s blame as a suffix like `" · alice, 3d ago"` (dimmed
-/// when colored), or an empty string when the item has no blame info.
+pub fn author_prefix(item: &TodoItem, options: &PrintOptions) -> String {
+    let Some(author) = &item.author else {
+        return String::new();
+    };
+    let text = format!("({author})");
+    if options.colored {
+        format!("{} ", paint(&text, Style::new().yellow()))
+    } else {
+        format!("{text} ")
+    }
+}
+
 pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
     let Some(blame) = &item.blame else {
         return String::new();
@@ -100,8 +98,6 @@ pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
     }
 }
 
-/// Whether `stdout` is a hyperlink-capable terminal: a TTY (or
-/// `FORCE_HYPERLINK` set) whose type is known to render OSC 8 links.
 fn hyperlinks_supported() -> bool {
     supports_hyperlinks::on(supports_hyperlinks::Stream::Stdout)
 }
@@ -109,9 +105,6 @@ fn hyperlinks_supported() -> bool {
 #[cfg(test)]
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// Forces [`hyperlinks_supported`]'s result via `FORCE_HYPERLINK`
-/// (bypassing the TTY check, which is always false under `cargo test`'s
-/// captured stdout), restoring the prior value on drop.
 #[cfg(test)]
 struct ForceHyperlinkGuard(Option<std::ffi::OsString>);
 

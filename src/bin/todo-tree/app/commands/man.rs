@@ -1,6 +1,3 @@
-//! `tt man`: prints a roff man page to stdout, e.g. for
-//! `tt man > /usr/local/share/man/man1/tt.1`.
-
 use crate::app::cli::Cli;
 use anyhow::{Context, Result};
 use clap::CommandFactory;

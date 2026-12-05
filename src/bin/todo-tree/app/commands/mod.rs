@@ -7,22 +7,21 @@ pub mod stats;
 pub mod tags;
 pub mod watch;
 
-use crate::app::cli::{ScanArgs, SortOrder};
-use anyhow::Result;
+use crate::app::cli::{GlobalOptions, OutputArgs, SelectArgs};
+use anyhow::{Context, Result};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::fmt;
 use std::io::{self, IsTerminal};
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use todo_tree::baseline::Baseline;
-use todo_tree::config::Config;
+use todo_tree::config::{CliOptions, Config};
 use todo_tree::core::ScanResult;
 use todo_tree::git;
+use todo_tree::parser::TodoParser;
 use todo_tree::printer::{OutputFormat, PrintOptions, Printer};
-use todo_tree::scanner::Scanner;
+use todo_tree::scanner::{ScanOptions, Scanner};
 
-/// Returned when `--fail-on` matched at least one item; maps to exit code 5.
 #[derive(Debug)]
 pub struct FailOnMatched {
     pub count: usize,
@@ -43,8 +42,6 @@ impl fmt::Display for FailOnMatched {
 
 impl std::error::Error for FailOnMatched {}
 
-/// Fails with [`FailOnMatched`] if `result` contains any item whose tag is
-/// in `fail_on` (case-insensitive).
 pub(crate) fn check_fail_on(result: &ScanResult, fail_on: Option<&[String]>) -> Result<()> {
     let Some(tags) = fail_on else {
         return Ok(());
@@ -67,21 +64,118 @@ pub(crate) fn check_fail_on(result: &ScanResult, fail_on: Option<&[String]>) -> 
     Ok(())
 }
 
-/// Output format for a scan: an explicit `--format` wins, then JSON, then
-/// flat (from flags, `.todorc`, or `TODO_TREE_*`, already merged into
-/// `config`), then JSON under CI, else a tree.
-pub(crate) fn resolve_format(args: &ScanArgs, config: &Config) -> OutputFormat {
-    match args.format {
-        Some(format) => format.into(),
-        None if config.json => OutputFormat::Json,
-        None if config.flat || args.plain => OutputFormat::Flat,
-        None if is_ci() => OutputFormat::Json,
-        None => OutputFormat::Tree,
+pub(crate) struct Pipeline {
+    pub path: PathBuf,
+    pub config: Config,
+    pub scan_options: ScanOptions,
+    scanner: Scanner,
+    refinements: Refinements,
+}
+
+impl Pipeline {
+    pub(crate) fn new(
+        select: &SelectArgs,
+        global: &GlobalOptions,
+        json: bool,
+        flat: bool,
+        blame: bool,
+    ) -> Result<Self> {
+        let path = select.path.clone().unwrap_or_else(|| PathBuf::from("."));
+        let path = path.canonicalize().with_context(|| {
+            format!(
+                "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
+                path.display()
+            )
+        })?;
+
+        let mut config = Config::load_or_default(&path, global.config.as_deref())?;
+        config.merge_with_cli(CliOptions {
+            tags: select.tags.clone(),
+            include: select.include.clone(),
+            exclude: select.exclude.clone(),
+            json,
+            flat,
+            no_color: global.no_color,
+            ignore_case: select.ignore_case,
+            no_require_colon: select.no_require_colon,
+        });
+        config.tags = normalize_tags(&config.tags);
+
+        let parser = TodoParser::with_options(
+            &config.tags,
+            !config.ignore_case,
+            config.require_colon,
+            config.custom_pattern.as_deref(),
+        );
+        let scan_options = ScanOptions {
+            include: config.include.clone(),
+            exclude: config.exclude.clone(),
+            max_depth: select.depth.unwrap_or(0),
+            follow_links: select.follow_links,
+            hidden: select.hidden,
+            threads: 0,
+            respect_gitignore: true,
+        };
+        let refinements = Refinements::new(select, blame, &path)?;
+
+        Ok(Self {
+            scanner: Scanner::new(parser, scan_options.clone()),
+            scan_options,
+            path,
+            config,
+            refinements,
+        })
+    }
+
+    pub(crate) fn run(&self, quiet: bool) -> Result<ScanResult> {
+        let mut result = scan_with_progress(&self.scanner, &self.path, show_progress(quiet))?;
+        self.refinements.apply(&mut result)?;
+        Ok(result)
     }
 }
 
-/// Post-scan steps driven by `--since`, `--baseline`, and `--blame`.
-pub(crate) struct Refinements {
+fn normalize_tags(tags: &[String]) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    tags.iter()
+        .map(|tag| tag.trim().to_uppercase())
+        .filter(|tag| !tag.is_empty() && seen.insert(tag.clone()))
+        .collect()
+}
+
+pub(crate) fn resolve_format(
+    output: &OutputArgs,
+    config: &Config,
+    default: OutputFormat,
+) -> OutputFormat {
+    match output.format {
+        Some(format) => format.into(),
+        None if config.json => OutputFormat::Json,
+        None if config.flat || output.plain => OutputFormat::Flat,
+        None if is_ci() => OutputFormat::Json,
+        None => default,
+    }
+}
+
+pub(crate) fn print_options(
+    output: &OutputArgs,
+    pipeline: &Pipeline,
+    format: OutputFormat,
+    quiet: bool,
+) -> PrintOptions {
+    let colored = !pipeline.config.no_color && !output.plain;
+    PrintOptions {
+        format,
+        colored,
+        show_line_numbers: true,
+        full_paths: false,
+        clickable_links: colored,
+        base_path: Some(output_base(format, &pipeline.path)),
+        show_summary: !quiet && format.is_human(),
+        group_by_tag: output.group_by_tag,
+    }
+}
+
+struct Refinements {
     root: PathBuf,
     since: Option<String>,
     baseline: Option<Baseline>,
@@ -89,14 +183,13 @@ pub(crate) struct Refinements {
 }
 
 impl Refinements {
-    /// Validates and loads what `args` asks for (e.g. reads the baseline).
-    pub(crate) fn new(args: &ScanArgs, root: &Path) -> Result<Self> {
-        let baseline = args.baseline.as_deref().map(Baseline::load).transpose()?;
+    fn new(select: &SelectArgs, blame: bool, root: &Path) -> Result<Self> {
+        let baseline = select.baseline.as_deref().map(Baseline::load).transpose()?;
         let refinements = Self {
             root: root.to_path_buf(),
-            since: args.since.clone(),
+            since: select.since.clone(),
             baseline,
-            blame: args.blame || args.sort == SortOrder::Age,
+            blame,
         };
         refinements.added_lines()?;
         Ok(refinements)
@@ -110,9 +203,7 @@ impl Refinements {
             .map_err(Into::into)
     }
 
-    /// Applies the refinements to a fresh scan result. Lines added since
-    /// the ref are recomputed each time, so `watch` sees new edits.
-    pub(crate) fn apply(&self, result: &mut ScanResult) -> Result<()> {
+    fn apply(&self, result: &mut ScanResult) -> Result<()> {
         if let Some(added) = self.added_lines()? {
             result.retain(|path, item| git::is_added(&added, path, item.line));
         }
@@ -130,9 +221,7 @@ impl Refinements {
     }
 }
 
-/// The base path printed paths are relative to: the git repository root
-/// for SARIF (so code scanning can place results), else the scanned path.
-pub(crate) fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
+fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
     let base = if root.is_file() {
         root.parent().unwrap_or(root)
     } else {
@@ -145,8 +234,6 @@ pub(crate) fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
     }
 }
 
-/// Prints `result`, except that `--quiet` suppresses the "No TODO items
-/// found." line for non-JSON output.
 pub(crate) fn print_result(
     printer: &Printer,
     result: &ScanResult,
@@ -160,11 +247,6 @@ pub(crate) fn print_result(
     Ok(())
 }
 
-/// Detects a CI environment via the conventional `CI` env var, set by
-/// GitHub Actions, GitLab CI, CircleCI, Travis CI, and most other
-/// providers. An explicit `--json`/`--flat` flag always takes precedence
-/// over this; it only decides the *default* output format when the user
-/// hasn't picked one, so CI logs come out machine-readable by default.
 pub(crate) fn is_ci() -> bool {
     match std::env::var("CI") {
         Ok(value) => !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"),
@@ -172,18 +254,10 @@ pub(crate) fn is_ci() -> bool {
     }
 }
 
-/// Whether a progress indicator should be shown for the current invocation:
-/// stderr must be a TTY (so it doesn't land in redirected/piped output) and
-/// this must not be a CI run (which wants quiet, log-friendly output).
 pub(crate) fn show_progress(quiet: bool) -> bool {
     !quiet && !is_ci() && io::stderr().is_terminal()
 }
 
-/// Runs `scanner.scan(path)`, showing a spinner on stderr (cleared before
-/// returning) if the scan is still running after a second.
-/// A silent multi-second scan on a large tree is otherwise indistinguishable
-/// from a hang, which the guide calls out directly: print within 100ms or
-/// show progress for anything that can take over a second.
 pub(crate) fn scan_with_progress(
     scanner: &Scanner,
     path: &Path,

@@ -1,6 +1,6 @@
 [package]
 name = "todo-tree"
-version = "2.0.0"
+version = "3.0.0"
 edition = "2024"
 authors = ["Alexandre Trotel"]
 license = "GPL-3.0-or-later"

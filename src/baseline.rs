@@ -1,6 +1,3 @@
-//! Filtering a scan against a previously saved `todo-tree scan --json`
-//! output, so only TODO items that weren't there before are reported.
-
 use crate::core::ScanResult;
 use crate::error::{Error, Result};
 use crate::printer::PrintOptions;
@@ -28,15 +25,12 @@ struct BaselineItem {
     message: String,
 }
 
-/// TODO items recorded in a baseline, counted by (path, tag, message).
-/// Line numbers are ignored so items that only moved still match.
 #[derive(Debug, Default)]
 pub struct Baseline {
     counts: HashMap<(String, String, String), usize>,
 }
 
 impl Baseline {
-    /// Loads a baseline from a JSON file written by `todo-tree scan --json`.
     pub fn load(path: &Path) -> Result<Self> {
         let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
             path: path.to_path_buf(),
@@ -48,7 +42,6 @@ impl Baseline {
         })
     }
 
-    /// Parses baseline JSON (the `todo-tree scan --json` format).
     pub fn parse(content: &str) -> serde_json::Result<Self> {
         let file: BaselineFile = serde_json::from_str(content)?;
         let mut counts = HashMap::new();
@@ -62,9 +55,6 @@ impl Baseline {
         Ok(Self { counts })
     }
 
-    /// Removes items present in the baseline from `result`. Paths are
-    /// compared after formatting with `options` (as the JSON output does),
-    /// so the baseline must have been written from the same scan root.
     pub fn subtract(&self, result: &mut ScanResult, options: &PrintOptions) {
         let mut remaining = self.counts.clone();
         let mut files: Vec<_> = result.files_map.keys().cloned().collect();

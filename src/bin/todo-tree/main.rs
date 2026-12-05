@@ -1,5 +1,3 @@
-//! `todo-tree` binary entry point.
-
 mod app;
 
 fn main() {

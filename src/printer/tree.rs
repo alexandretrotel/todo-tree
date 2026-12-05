@@ -1,5 +1,7 @@
 use super::options::PrintOptions;
-use super::utils::{blame_suffix, colorize_tag, format_path, make_clickable_link, make_line_link};
+use super::utils::{
+    author_prefix, blame_suffix, colorize_tag, format_path, make_clickable_link, make_line_link,
+};
 use crate::core::{ScanResult, TodoItem};
 use crate::display::paint;
 use owo_colors::Style;
@@ -8,8 +10,6 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::path::PathBuf;
 
-/// Renders `result` as a hierarchical tree, grouped by file or (if
-/// `options.group_by_tag`) by tag.
 pub fn print_tree<W: Write>(
     writer: &mut W,
     result: &ScanResult,
@@ -71,6 +71,10 @@ fn print_tree_by_tag<W: Write>(
         }
     }
 
+    for items in by_tag.values_mut() {
+        items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.line.cmp(&b.1.line)));
+    }
+
     let mut tags: Vec<_> = by_tag.keys().collect();
     tags.sort();
 
@@ -99,16 +103,30 @@ fn print_tree_by_tag<W: Write>(
             };
 
             let display_path = format_path(path, options);
-            let link = make_clickable_link(path, item.line, options);
+            let path_str = make_clickable_link(path, item.line, options).unwrap_or_else(|| {
+                if options.colored {
+                    paint(&display_path, Style::new().bold())
+                } else {
+                    display_path
+                }
+            });
+            let location = format!(":{}:{}", item.line, item.column);
+            let location = if options.colored {
+                paint(&location, Style::new().cyan())
+            } else {
+                location
+            };
 
             writeln!(
                 writer,
-                "{}{} {}:{} - {}",
+                "{}{} {}{} {}{}{}",
                 tree_prefix,
                 item_prefix,
-                link.unwrap_or_else(|| display_path.to_string()),
-                paint(item.line, Style::new().cyan()),
-                paint(&item.message, Style::new().dimmed())
+                path_str,
+                location,
+                author_prefix(item, options),
+                item.message,
+                blame_suffix(item, options)
             )?;
         }
     }
@@ -348,8 +366,6 @@ mod tests {
         print_tree(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
-        // One tag (header uses "└──" since it's the only/last tag), with two
-        // items: the first is not-last ("├──"), the second is last ("└──").
         assert_eq!(output.matches("├──").count(), 1);
         assert_eq!(output.matches("└──").count(), 2);
     }

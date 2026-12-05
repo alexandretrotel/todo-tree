@@ -1,12 +1,14 @@
-//! Terminal display helpers shared by the library's printers and the CLI
-//! binaries' own (non-`Printer`) output.
-
 use crate::core::{Blame, TodoPriority};
 use owo_colors::{AnsiColors, OwoColorize, Stream, Style};
+use std::collections::HashMap;
 use std::fmt::Display;
 
-/// Formats a millisecond duration as `"{ms}ms"` under a second, else
-/// `"{s:.2}s"`.
+pub fn sorted_tag_counts(counts: &HashMap<String, usize>) -> Vec<(&str, usize)> {
+    let mut tags: Vec<(&str, usize)> = counts.iter().map(|(t, c)| (t.as_str(), *c)).collect();
+    tags.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    tags
+}
+
 pub fn format_duration(ms: u128) -> String {
     if ms < 1000 {
         format!("{}ms", ms)
@@ -15,8 +17,6 @@ pub fn format_duration(ms: u128) -> String {
     }
 }
 
-/// Formats how long ago `timestamp` (Unix seconds) was, relative to `now`:
-/// `"today"`, `"3d ago"`, `"5mo ago"`, `"2y ago"`.
 pub fn format_age(timestamp: i64, now: i64) -> String {
     let days = (now - timestamp).max(0) / 86_400;
     match days {
@@ -27,8 +27,6 @@ pub fn format_age(timestamp: i64, now: i64) -> String {
     }
 }
 
-/// Describes a [`Blame`] for display: `"alice, 3d ago"`, or
-/// `"uncommitted"`.
 pub fn format_blame(blame: &Blame, now: i64) -> String {
     if blame.is_uncommitted() {
         return "uncommitted".to_string();
@@ -40,7 +38,6 @@ pub fn format_blame(blame: &Blame, now: i64) -> String {
     }
 }
 
-/// The current time in Unix seconds.
 pub fn now_unix() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -48,7 +45,6 @@ pub fn now_unix() -> i64 {
         .unwrap_or(0)
 }
 
-/// Maps a [`TodoPriority`] to the terminal color used to render it.
 pub fn priority_to_color(priority: TodoPriority) -> AnsiColors {
     match priority {
         TodoPriority::Critical => AnsiColors::Red,
@@ -58,17 +54,11 @@ pub fn priority_to_color(priority: TodoPriority) -> AnsiColors {
     }
 }
 
-/// Renders `text` with `style` when stdout supports color, honoring
-/// `NO_COLOR`, `CLICOLOR_FORCE`, and any [`owo_colors::set_override`].
 pub fn paint<T: Display>(text: T, style: Style) -> String {
     text.if_supports_color(Stream::Stdout, |t| t.style(style))
         .to_string()
 }
 
-/// Finds the closest string in `candidates` to `input` by edit distance,
-/// for "did you mean?" suggestions on likely typos. Returns `None` if
-/// nothing is close enough (distance more than a third of the input's
-/// length) to be a plausible typo rather than an unrelated value.
 pub fn closest_match<'a, I>(input: &str, candidates: I) -> Option<&'a str>
 where
     I: IntoIterator<Item = &'a str>,

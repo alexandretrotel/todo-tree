@@ -100,15 +100,15 @@ pub struct CompletionsArgs {
     pub shell: Shell,
 }
 
-#[derive(Args, Debug, Clone)]
-pub struct ScanArgs {
+#[derive(Args, Debug, Clone, Default)]
+pub struct SelectArgs {
     #[arg(value_hint = ValueHint::AnyPath, help = "Path to scan (defaults to current directory)")]
     pub path: Option<PathBuf>,
     #[arg(
         short,
         long,
         value_delimiter = ',',
-        help = "Tags to search for (comma-separated)"
+        help = "Tags to search for (comma-separated, case-insensitive)"
     )]
     pub tags: Option<Vec<String>>,
     #[arg(
@@ -125,36 +125,12 @@ pub struct ScanArgs {
         help = "File patterns to exclude (glob patterns, comma-separated)"
     )]
     pub exclude: Option<Vec<String>>,
-    #[arg(long, help = "Output results in JSON format (same as --format json)")]
-    pub json: bool,
-    #[arg(
-        long,
-        help = "Print flat output without grouping by file (same as --format flat)"
-    )]
-    pub flat: bool,
-    #[arg(
-        long,
-        help = "Plain output: no color, no symbols, no hyperlinks (implies --flat unless --json is set)"
-    )]
-    pub plain: bool,
-    #[arg(
-        long,
-        value_enum,
-        conflicts_with_all = ["json", "flat"],
-        help = "Output format [default: tree, or json when CI is set]"
-    )]
-    pub format: Option<FormatArg>,
     #[arg(
         long,
         value_name = "REF",
         help = "Only report TODOs on lines added since REF, e.g. main (includes uncommitted changes)"
     )]
     pub since: Option<String>,
-    #[arg(
-        long,
-        help = "Show who last changed each TODO line and when (git blame)"
-    )]
-    pub blame: bool,
     #[arg(
         long,
         value_name = "FILE",
@@ -170,47 +146,58 @@ pub struct ScanArgs {
     pub depth: Option<usize>,
     #[arg(long, help = "Follow symlinks when scanning")]
     pub follow_links: bool,
-    #[arg(long, help = "Include hidden files and directories")]
+    #[arg(
+        long,
+        help = "Include hidden files and directories (.git is always skipped)"
+    )]
     pub hidden: bool,
     #[arg(long, help = "Ignore case when matching tags")]
     pub ignore_case: bool,
     #[arg(long, help = "Allow tags without a trailing colon")]
     pub no_require_colon: bool,
+}
+
+#[derive(Args, Debug, Clone, Default)]
+pub struct OutputArgs {
+    #[arg(long, help = "Output results in JSON format (same as --format json)")]
+    pub json: bool,
+    #[arg(long, help = "Print one line per item (same as --format flat)")]
+    pub flat: bool,
+    #[arg(
+        long,
+        help = "No color or hyperlinks; defaults to flat output unless --format or --json is set"
+    )]
+    pub plain: bool,
+    #[arg(
+        long,
+        value_enum,
+        conflicts_with_all = ["json", "flat"],
+        help = "Output format [default: tree for scan and watch, flat for list; json when CI is set]"
+    )]
+    pub format: Option<FormatArg>,
+    #[arg(
+        long,
+        help = "Show who last changed each TODO line and when (git blame)"
+    )]
+    pub blame: bool,
     #[arg(long, default_value = "file", help = "Sort order for results")]
     pub sort: SortOrder,
     #[arg(long, help = "Group output by tag")]
     pub group_by_tag: bool,
 }
 
-impl Default for ScanArgs {
-    fn default() -> Self {
-        Self {
-            path: None,
-            tags: None,
-            include: None,
-            exclude: None,
-            json: false,
-            flat: false,
-            plain: false,
-            format: None,
-            since: None,
-            blame: false,
-            baseline: None,
-            depth: None,
-            follow_links: false,
-            hidden: false,
-            ignore_case: false,
-            no_require_colon: false,
-            sort: SortOrder::File,
-            group_by_tag: false,
-        }
+impl OutputArgs {
+    pub fn wants_blame(&self) -> bool {
+        self.blame || self.sort == SortOrder::Age
     }
 }
 
 #[derive(Args, Debug, Clone, Default)]
 pub struct ScanCommand {
     #[command(flatten)]
-    pub scan: ScanArgs,
+    pub select: SelectArgs,
+    #[command(flatten)]
+    pub output: OutputArgs,
     #[arg(
         long,
         value_delimiter = ',',
@@ -223,7 +210,9 @@ pub struct ScanCommand {
 #[derive(Args, Debug, Clone)]
 pub struct WatchArgs {
     #[command(flatten)]
-    pub scan: ScanArgs,
+    pub select: SelectArgs,
+    #[command(flatten)]
+    pub output: OutputArgs,
     #[arg(
         long,
         default_value = "250",
@@ -234,34 +223,11 @@ pub struct WatchArgs {
 
 #[derive(Args, Debug, Clone, Default)]
 pub struct ListArgs {
-    #[arg(value_hint = ValueHint::AnyPath, help = "Path to scan (defaults to current directory)")]
-    pub path: Option<PathBuf>,
-    #[arg(
-        short,
-        long,
-        value_delimiter = ',',
-        help = "Tags to search for (comma-separated)"
-    )]
-    pub tags: Option<Vec<String>>,
-    #[arg(
-        short,
-        long,
-        value_delimiter = ',',
-        help = "File patterns to include (glob patterns, comma-separated)"
-    )]
-    pub include: Option<Vec<String>>,
-    #[arg(
-        short,
-        long,
-        value_delimiter = ',',
-        help = "File patterns to exclude (glob patterns, comma-separated)"
-    )]
-    pub exclude: Option<Vec<String>>,
-    #[arg(long, help = "Output results in JSON format")]
-    pub json: bool,
-    #[arg(long, help = "Plain output: no color, no symbols, no hyperlinks")]
-    pub plain: bool,
-    #[arg(long, help = "Filter results by a specific tag")]
+    #[command(flatten)]
+    pub select: SelectArgs,
+    #[command(flatten)]
+    pub output: OutputArgs,
+    #[arg(long, value_name = "TAG", help = "Only show items with this tag")]
     pub filter: Option<String>,
     #[arg(
         long,
@@ -270,10 +236,6 @@ pub struct ListArgs {
         help = "Exit with code 5 if any of these tags are found (comma-separated)"
     )]
     pub fail_on: Option<Vec<String>>,
-    #[arg(long, help = "Ignore case when matching tags")]
-    pub ignore_case: bool,
-    #[arg(long, help = "Allow tags without a trailing colon")]
-    pub no_require_colon: bool,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -302,37 +264,19 @@ pub struct InitArgs {
 
 #[derive(Args, Debug, Clone)]
 pub struct StatsArgs {
-    #[arg(value_hint = ValueHint::AnyPath, help = "Path to scan (defaults to current directory)")]
-    pub path: Option<PathBuf>,
-    #[arg(
-        short,
-        long,
-        value_delimiter = ',',
-        help = "Tags to search for (comma-separated)"
-    )]
-    pub tags: Option<Vec<String>>,
-    #[arg(
-        short,
-        long,
-        value_delimiter = ',',
-        help = "File patterns to include (glob patterns, comma-separated)"
-    )]
-    pub include: Option<Vec<String>>,
-    #[arg(
-        short,
-        long,
-        value_delimiter = ',',
-        help = "File patterns to exclude (glob patterns, comma-separated)"
-    )]
-    pub exclude: Option<Vec<String>>,
+    #[command(flatten)]
+    pub select: SelectArgs,
     #[arg(long, help = "Output results in JSON format")]
     pub json: bool,
-    #[arg(long, help = "Plain output: no color, no symbols, no hyperlinks")]
+    #[arg(long, help = "No color")]
     pub plain: bool,
-    #[arg(long, help = "Ignore case when matching tags")]
-    pub ignore_case: bool,
-    #[arg(long, help = "Allow tags without a trailing colon")]
-    pub no_require_colon: bool,
+    #[arg(
+        long,
+        value_delimiter = ',',
+        value_name = "TAGS",
+        help = "Exit with code 5 if any of these tags are found (comma-separated)"
+    )]
+    pub fail_on: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
@@ -399,22 +343,5 @@ impl Cli {
         self.command
             .clone()
             .unwrap_or_else(|| Command::Scan(ScanCommand::default()))
-    }
-}
-
-impl From<ScanArgs> for ListArgs {
-    fn from(scan: ScanArgs) -> Self {
-        Self {
-            path: scan.path,
-            tags: scan.tags,
-            include: scan.include,
-            exclude: scan.exclude,
-            json: scan.json,
-            plain: scan.plain,
-            filter: None,
-            fail_on: None,
-            ignore_case: scan.ignore_case,
-            no_require_colon: scan.no_require_colon,
-        }
     }
 }

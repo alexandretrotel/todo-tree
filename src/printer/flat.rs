@@ -1,13 +1,11 @@
 use super::options::PrintOptions;
-use super::utils::{blame_suffix, colorize_tag, format_path, make_clickable_link};
+use super::utils::{author_prefix, blame_suffix, colorize_tag, format_path, make_clickable_link};
 use crate::core::{ScanResult, TodoItem};
 use crate::display::paint;
 use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;
 
-/// Renders `result` as a flat, one-line-per-item list sorted by file then
-/// line number.
 pub fn print_flat<W: Write>(
     writer: &mut W,
     result: &ScanResult,
@@ -22,11 +20,10 @@ pub fn print_flat<W: Write>(
         return Ok(());
     }
 
-    let mut all_items = result.all_items();
-    all_items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.line.cmp(&b.1.line)));
-
-    for (path, item) in all_items {
-        print_flat_item(writer, &path, &item, options)?;
+    for (path, items) in result.sorted_files() {
+        for item in items {
+            print_flat_item(writer, path, item, options)?;
+        }
     }
 
     Ok(())
@@ -60,10 +57,11 @@ fn print_flat_item<W: Write>(
 
     writeln!(
         writer,
-        "{}{} [{}] {}{}",
+        "{}{} [{}] {}{}{}",
         path_str,
         line_col_display,
         tag,
+        author_prefix(item, options),
         item.message,
         blame_suffix(item, options)
     )?;
@@ -110,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn print_flat_sorts_by_file_then_line() {
+    fn print_flat_sorts_files_and_keeps_item_order() {
         let mut result = ScanResult::new(PathBuf::from("."));
         result.add_file(PathBuf::from("b.rs"), vec![item("TODO", 5, "second file")]);
         result.add_file(
@@ -127,8 +125,8 @@ mod tests {
         let lines: Vec<&str> = output.lines().collect();
 
         assert_eq!(lines.len(), 3);
-        assert!(lines[0].contains("a.rs") && lines[0].contains("first line"));
-        assert!(lines[1].contains("a.rs") && lines[1].contains("later line"));
+        assert!(lines[0].contains("a.rs") && lines[0].contains("later line"));
+        assert!(lines[1].contains("a.rs") && lines[1].contains("first line"));
         assert!(lines[2].contains("b.rs") && lines[2].contains("second file"));
     }
 

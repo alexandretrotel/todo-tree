@@ -1,9 +1,4 @@
-//! `tt watch`: scans once, then re-scans and reprints on relevant file
-//! changes until interrupted.
-
-use super::{
-    Refinements, output_base, print_result, resolve_format, scan_with_progress, show_progress,
-};
+use super::{Pipeline, print_options, print_result, resolve_format};
 use crate::app::cli;
 use anyhow::{Context, Result};
 use ignore::Match;
@@ -15,87 +10,29 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
-use todo_tree::config::{CliOptions, Config};
-use todo_tree::parser::TodoParser;
-use todo_tree::printer::{OutputFormat, PrintOptions, Printer};
-use todo_tree::scanner::{ScanOptions, Scanner};
+use todo_tree::printer::{OutputFormat, Printer};
+use todo_tree::scanner::ScanOptions;
 
-/// Runs `tt watch`: resolves config and scan options, performs an initial
-/// scan, then blocks watching `path` for file-system changes, re-scanning
-/// and reprinting whenever a change survives [`EventFilter`].
 pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
-    let scan_args = args.scan;
-    let path = scan_args.path.clone().unwrap_or_else(|| PathBuf::from("."));
-    let path = path.canonicalize().with_context(|| {
-        format!(
-            "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
-            path.display()
-        )
-    })?;
+    let output = &args.output;
+    let pipeline = Pipeline::new(
+        &args.select,
+        global,
+        output.json,
+        output.flat,
+        output.wants_blame(),
+    )?;
+    let path = pipeline.path.clone();
 
-    let mut config = Config::load_or_default(&path, global.config.as_deref())?;
-    config.merge_with_cli(CliOptions {
-        tags: scan_args.tags.clone(),
-        include: scan_args.include.clone(),
-        exclude: scan_args.exclude.clone(),
-        json: scan_args.json,
-        flat: scan_args.flat,
-        no_color: global.no_color,
-        ignore_case: scan_args.ignore_case,
-        no_require_colon: scan_args.no_require_colon,
-    });
-
-    let case_sensitive = !scan_args.ignore_case && !config.ignore_case;
-    let require_colon = if scan_args.no_require_colon {
-        false
-    } else {
-        config.require_colon
-    };
-
-    let parser = TodoParser::with_options(
-        &config.tags,
-        case_sensitive,
-        require_colon,
-        config.custom_pattern.as_deref(),
-    );
-
-    let scan_options = ScanOptions {
-        include: config.include.clone(),
-        exclude: config.exclude.clone(),
-        max_depth: scan_args.depth.unwrap_or(0),
-        follow_links: scan_args.follow_links,
-        hidden: scan_args.hidden,
-        threads: 0,
-        respect_gitignore: true,
-    };
-
-    // Built once and reused across every re-scan for this `tt watch`
-    // session: rebuilding the parser/overrides/matcher per file-change
-    // event would undo the point of caching them.
-    let filter = EventFilter::build(&path, &scan_options)?;
-    let scanner = Scanner::new(parser, scan_options);
-    let refinements = Refinements::new(&scan_args, &path)?;
-    let format = resolve_format(&scan_args, &config);
-
-    let colored = !config.no_color && !scan_args.plain;
-    let print_options = PrintOptions {
-        format,
-        colored,
-        show_line_numbers: true,
-        full_paths: false,
-        clickable_links: colored,
-        base_path: Some(output_base(format, &path)),
-        show_summary: !global.quiet && format.is_human(),
-        group_by_tag: scan_args.group_by_tag,
-    };
+    let filter = EventFilter::build(&path, &pipeline.scan_options)?;
+    let format = resolve_format(output, &pipeline.config, OutputFormat::Tree);
+    let printer = Printer::new(print_options(output, &pipeline, format, global.quiet));
     let session = Session {
-        scanner,
-        path: path.clone(),
-        sort: scan_args.sort,
-        printer: Printer::new(print_options),
+        pipeline,
+        sort: output.sort,
+        printer,
         format,
         quiet: global.quiet,
-        refinements,
     };
 
     session.rescan()?;
@@ -115,9 +52,6 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
         );
     }
 
-    // Consecutive identical watch errors (e.g. a permission error firing on
-    // every debounced event from the same directory) are collapsed into one
-    // line with a repeat count instead of spamming the same message.
     let mut last_watch_error: Option<String> = None;
     let mut repeat_count = 0u32;
 
@@ -156,49 +90,30 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
     Ok(())
 }
 
-/// Everything a re-scan needs, built once per `tt watch` session.
 struct Session {
-    scanner: Scanner,
-    path: PathBuf,
+    pipeline: Pipeline,
     sort: cli::SortOrder,
     printer: Printer,
     format: OutputFormat,
     quiet: bool,
-    refinements: Refinements,
 }
 
 impl Session {
-    /// Scans, applies `--since`/`--baseline`/`--blame`, sorts, and prints.
     fn rescan(&self) -> Result<()> {
-        let mut result = scan_with_progress(&self.scanner, &self.path, show_progress(self.quiet))?;
-        self.refinements.apply(&mut result)?;
+        let mut result = self.pipeline.run(self.quiet)?;
         result.sort_by(self.sort.into());
         print_result(&self.printer, &result, self.format, self.quiet)
     }
 }
 
-/// Filters raw filesystem-change paths through the same `.gitignore` and
-/// `--include`/`--exclude` rules [`Scanner`] uses, so a re-scan is only
-/// triggered for paths that could actually change scan output (`notify`
-/// itself has no concept of `.gitignore`).
 struct EventFilter {
-    /// The directory being watched; paths outside it are treated as
-    /// relevant unconditionally (see [`EventFilter::is_relevant`]).
     root: PathBuf,
-    /// `.gitignore` rules rooted at `root`, or an empty matcher if
-    /// `ScanOptions::respect_gitignore` was `false`.
     gitignore: Gitignore,
-    /// `--include`/`--exclude` matcher, or `None` if neither was set.
     overrides: Option<Override>,
-    /// Mirrors `ScanOptions::hidden`: whether dotfiles/dot-directories
-    /// should be treated as relevant despite being hidden.
     hidden: bool,
 }
 
 impl EventFilter {
-    /// Builds a filter from the same `.gitignore`/include/exclude/hidden
-    /// rules as `options`, so filesystem events are judged relevant by the
-    /// same criteria a scan would use to include or skip a path.
     fn build(root: &Path, options: &ScanOptions) -> Result<Self> {
         let gitignore = if options.respect_gitignore {
             let mut builder = GitignoreBuilder::new(root);
@@ -236,12 +151,7 @@ impl EventFilter {
         })
     }
 
-    /// Whether a change at `path` could affect scan output, and so should
-    /// trigger a re-scan.
     fn is_relevant(&self, path: &Path) -> bool {
-        // `matched_path_or_any_parents` panics on a path outside the
-        // matcher's root; fail open (treat as relevant) rather than crash
-        // the watch loop over one stray event.
         if !path.starts_with(&self.root) {
             return true;
         }
@@ -252,10 +162,6 @@ impl EventFilter {
 
         let is_dir = path.is_dir();
 
-        // `matched_path_or_any_parents` (not `matched`) so a change inside
-        // an ignored directory (e.g. `target/`) is caught even though the
-        // `.gitignore` rule ("target/") only names the directory itself,
-        // not the file changed within it.
         if self
             .gitignore
             .matched_path_or_any_parents(path, is_dir)
@@ -274,7 +180,6 @@ impl EventFilter {
     }
 }
 
-/// Whether any path component between `root` and `path` starts with `.`.
 fn is_hidden(root: &Path, path: &Path) -> bool {
     path.strip_prefix(root)
         .unwrap_or(path)

@@ -1,24 +1,12 @@
-//! Maps a top-level command [`Result`] to a process exit code, so scripts
-//! can distinguish failure modes without parsing stderr (clap itself already
-//! exits with code 2 on argument-parsing errors, before `run()` is called).
-
 use super::commands::FailOnMatched;
 use anyhow::Result;
 
-/// Success.
 pub const OK: i32 = 0;
-/// An unclassified application error.
 pub const GENERAL: i32 = 1;
-/// The `.todorc` config file exists but couldn't be parsed.
 pub const CONFIG: i32 = 3;
-/// A filesystem operation (resolving a path, reading/writing a file,
-/// watching a directory) failed.
 pub const IO: i32 = 4;
-/// `--fail-on` matched at least one item.
 pub const FAIL_ON: i32 = 5;
 
-/// Picks an exit code for `result` from the library's typed errors (or a
-/// plain I/O error) in its chain, falling back to [`GENERAL`].
 pub fn exit_code_for(result: &Result<()>) -> i32 {
     let Err(report) = result else {
         return OK;

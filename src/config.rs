@@ -1,6 +1,3 @@
-//! `.todorc` configuration file discovery, parsing, and merging with CLI
-//! overrides.
-
 use crate::core::tags::default_tag_names;
 use crate::error::{Error, Result};
 use directories::BaseDirs;
@@ -13,9 +10,6 @@ use std::path::{Path, PathBuf};
 
 const ENV_PREFIX: &str = "TODO_TREE_";
 
-/// Resolves the global config directory, honoring `XDG_CONFIG_HOME` on all
-/// platforms (not just Linux, where [`BaseDirs::config_dir`] already does this)
-/// before falling back to the platform default.
 fn config_home() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -23,7 +17,6 @@ fn config_home() -> Option<PathBuf> {
         .or_else(|| BaseDirs::new().map(|d| d.config_dir().to_path_buf()))
 }
 
-/// Splits a comma-separated list, trimming entries and dropping empty ones.
 fn split_list(value: &str) -> Vec<String> {
     value
         .split(',')
@@ -33,8 +26,6 @@ fn split_list(value: &str) -> Vec<String> {
         .collect()
 }
 
-/// Accepts a list, or a comma-separated string (as environment variables
-/// provide).
 fn list<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Error> {
     struct ListVisitor;
 
@@ -61,8 +52,6 @@ fn list<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Er
     deserializer.deserialize_any(ListVisitor)
 }
 
-/// Accepts a boolean, a number (non-zero is `true`), or a string (empty,
-/// `0`, and `false` are `false`; anything else is `true`).
 fn flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
     struct FlagVisitor;
 
@@ -93,63 +82,41 @@ fn flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
     deserializer.deserialize_any(FlagVisitor)
 }
 
-/// CLI-provided overrides to merge into a loaded [`Config`].
 #[derive(Debug, Clone, Default)]
 pub struct CliOptions {
-    /// Tags to search for, overriding the config file's list if present.
     pub tags: Option<Vec<String>>,
-    /// Include patterns, overriding the config file's list if present.
     pub include: Option<Vec<String>>,
-    /// Exclude patterns, appended to the config file's list if present.
     pub exclude: Option<Vec<String>>,
-    /// Forces JSON output on.
     pub json: bool,
-    /// Forces flat output on.
     pub flat: bool,
-    /// Forces colored output off.
     pub no_color: bool,
-    /// Forces case-insensitive tag matching on.
     pub ignore_case: bool,
-    /// Forces the trailing-colon requirement off.
     pub no_require_colon: bool,
 }
 
-/// A loaded (or default) `.todorc` configuration.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Config {
-    /// Tags to search for.
     #[serde(deserialize_with = "list")]
     pub tags: Vec<String>,
-    /// Glob patterns to include.
     #[serde(deserialize_with = "list")]
     pub include: Vec<String>,
-    /// Glob patterns to exclude.
     #[serde(deserialize_with = "list")]
     pub exclude: Vec<String>,
-    /// Whether to default to JSON output.
     #[serde(deserialize_with = "flag")]
     pub json: bool,
-    /// Whether to default to flat output.
     #[serde(deserialize_with = "flag")]
     pub flat: bool,
-    /// Whether to default to uncolored output.
     #[serde(deserialize_with = "flag")]
     pub no_color: bool,
-    /// An optional custom tag-matching regex, in place of
-    /// [`crate::parser::DEFAULT_REGEX`].
     pub custom_pattern: Option<String>,
-    /// Whether tag matching is case-insensitive.
     #[serde(deserialize_with = "flag")]
     pub ignore_case: bool,
-    /// Whether a trailing colon is required after the tag.
     #[serde(deserialize_with = "flag")]
     pub require_colon: bool,
 }
 
 impl Config {
-    /// Builds a config with the default tag set and strict matching
-    /// (case-sensitive, colon required).
     pub fn new() -> Self {
         Self {
             tags: default_tag_names(),
@@ -164,16 +131,6 @@ impl Config {
         }
     }
 
-    /// Load configuration from a .todorc file
-    ///
-    /// Searches for configuration files in the following order:
-    /// 1. .todorc in the current directory
-    /// 2. .todorc.json in the current directory
-    /// 3. .todorc.toml in the current directory
-    /// 4. Parent directories (recursive)
-    /// 5. `$XDG_CONFIG_HOME/todo-tree/config.json` or `config.toml`, falling
-    ///    back to the platform config directory if `XDG_CONFIG_HOME` isn't
-    ///    set (global config)
     pub fn load(start_path: &Path) -> Result<Option<Self>> {
         let local_configs = [
             start_path.join(".todorc"),
@@ -210,9 +167,6 @@ impl Config {
         Ok(None)
     }
 
-    /// Loads and parses a specific config file, auto-detecting JSON vs.
-    /// TOML from its extension (falling back to JSON-then-TOML for
-    /// extensionless files like `.todorc`). Unset keys take their defaults.
     pub fn load_from_file(path: &Path) -> Result<Self> {
         let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
             path: path.to_path_buf(),
@@ -236,7 +190,6 @@ impl Config {
         })
     }
 
-    /// Merges CLI-provided overrides into this config in place.
     pub fn merge_with_cli(&mut self, cli: CliOptions) {
         if let Some(tags) = cli.tags
             && !tags.is_empty()
@@ -277,13 +230,6 @@ impl Config {
         }
     }
 
-    /// Loads a config, honoring an explicit `config_path` override before
-    /// falling back to [`Config::load`]'s discovery starting at `path`, and
-    /// finally to [`Config::new`] if nothing is found anywhere. `TODO_TREE_*`
-    /// environment variables (see [`Config::apply_env_overrides`]) are then
-    /// layered on top, so the full precedence is: CLI flags (applied by the
-    /// caller via [`Config::merge_with_cli`]) > environment > project/user
-    /// config file > built-in defaults.
     pub fn load_or_default(path: &Path, config_path: Option<&Path>) -> Result<Self> {
         let mut config = if let Some(config_path) = config_path {
             Self::load_from_file(config_path)?
@@ -298,10 +244,6 @@ impl Config {
         Ok(config)
     }
 
-    /// Applies `TODO_TREE_*` environment variables on top of this config.
-    /// Lists are comma-separated, and `TODO_TREE_EXCLUDE` adds to the
-    /// existing excludes instead of replacing them. Empty variables are
-    /// ignored.
     fn apply_env_overrides(&mut self) -> Result<()> {
         let set = |key: &str| {
             std::env::var_os(format!("{ENV_PREFIX}{}", key.to_ascii_uppercase()))
@@ -324,9 +266,6 @@ impl Config {
         Ok(())
     }
 
-    /// Saves this config to whichever `.todorc`/`.todorc.json`/`.todorc.toml`
-    /// already exists in the current directory, or `.todorc.json` if none
-    /// do.
     pub fn save_in_cwd(&self) -> Result<()> {
         let current_dir = std::env::current_dir().map_err(|source| Error::Read {
             path: PathBuf::from("."),
@@ -348,8 +287,6 @@ impl Config {
         self.save(&path)
     }
 
-    /// Writes this config to `path`, choosing TOML or JSON based on its
-    /// extension (JSON if unrecognized).
     pub fn save(&self, path: &Path) -> Result<()> {
         let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         let content = if extension == "toml" {
@@ -371,8 +308,6 @@ mod tests {
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    // `XDG_CONFIG_HOME` is process-global; serialize every test that touches
-    // it so they don't race each other under parallel test execution.
     static XDG_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn temp_path(name: &str) -> std::path::PathBuf {
@@ -400,9 +335,6 @@ mod tests {
         let _lock = XDG_ENV_LOCK.lock().unwrap();
         let dir = temp_path("xdg");
 
-        // SAFETY: mutating process env is inherently racy under parallel
-        // test execution; the window is kept as narrow as possible and the
-        // var is always removed before returning.
         unsafe {
             std::env::set_var("XDG_CONFIG_HOME", &dir);
         }
@@ -513,9 +445,6 @@ mod tests {
     #[test]
     fn load_returns_none_when_nothing_found_anywhere() {
         let _lock = XDG_ENV_LOCK.lock().unwrap();
-        // Force `config_home()` to resolve to a guaranteed-empty directory so
-        // this test doesn't depend on whether the machine running it happens
-        // to have a real global todo-tree config.
         let empty_xdg = temp_path("empty_xdg");
         fs::create_dir_all(&empty_xdg).unwrap();
         let scan_dir = temp_path("no_config_anywhere");
@@ -669,11 +598,8 @@ mod tests {
         assert_eq!(config.require_colon, config_before.require_colon);
     }
 
-    // `TODO_TREE_*` vars are process-global; serialize tests that touch them.
     static TODO_TREE_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    /// Clears every `TODO_TREE_*` override var this module tests, so each
-    /// test starts from a known-empty environment regardless of test order.
     fn clear_todo_tree_env() {
         for var in [
             "TODO_TREE_TAGS",
@@ -685,7 +611,6 @@ mod tests {
             "TODO_TREE_IGNORE_CASE",
             "TODO_TREE_REQUIRE_COLON",
         ] {
-            // SAFETY: see XDG_ENV_LOCK above; same narrow-window rationale.
             unsafe {
                 std::env::remove_var(var);
             }
@@ -700,7 +625,6 @@ mod tests {
         let mut config = Config::new();
         config.exclude = vec!["existing/**".to_string()];
 
-        // SAFETY: see XDG_ENV_LOCK above; same narrow-window rationale.
         unsafe {
             std::env::set_var("TODO_TREE_TAGS", "CUSTOM, OTHER");
             std::env::set_var("TODO_TREE_INCLUDE", "*.rs");

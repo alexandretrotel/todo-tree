@@ -20,10 +20,10 @@ pub fn run(args: cli::InitArgs, global: &cli::GlobalOptions) -> Result<()> {
     let config = Config::new();
     config.save(&path)?;
 
-    println!("Created configuration file: {}", filename);
     if global.quiet {
         return Ok(());
     }
+    println!("Created configuration file: {filename}");
     println!("\nYou can customize the following settings:");
     println!("  - tags: List of tags to search for");
     println!("  - include: File patterns to include");
@@ -34,10 +34,6 @@ pub fn run(args: cli::InitArgs, global: &cli::GlobalOptions) -> Result<()> {
     Ok(())
 }
 
-/// Asks the user whether to overwrite `filename`, returning `Ok(true)` to
-/// proceed. Only prompts when stdin is a TTY and `--no-input` wasn't given;
-/// otherwise fails with an actionable error rather than hanging on a read
-/// that will never get input (e.g. in CI or a pipeline).
 fn confirm_overwrite(filename: &str, no_input: bool) -> Result<bool> {
     if no_input || !std::io::stdin().is_terminal() {
         bail!("Config file {filename} already exists. Use --force to overwrite.");

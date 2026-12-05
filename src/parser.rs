@@ -1,48 +1,11 @@
-//! Regex-based parsing of TODO-style comments out of file content.
-
 use crate::core::{TodoItem, TodoPriority};
 use memchr::{memchr2, memmem};
 use regex::{Regex, RegexBuilder};
 use std::path::Path;
 
-/// Default regex pattern for matching TODO-style tags in comments.
-///
-/// This pattern is inspired by the VSCode Todo Tree extension and matches tags
-/// that appear after common comment markers.
-///
-/// Pattern breakdown:
-/// - `(//|#|<!--|;|/\*|\*|--|(?:^|\s)::)`  - Comment markers for most languages
-/// - `\s*`                       - Optional whitespace after comment marker
-/// - `($TAGS)`                   - The tag to match (placeholder, replaced at runtime)
-/// - `(?:\(([^)]+)\))?`          - Optional author in parentheses
-/// - `:`                         - Required colon after tag
-/// - `(.*)`                      - The message
-///
-/// Supported comment syntaxes:
-/// ```text
-///   //    - C, C++, Java, JavaScript, TypeScript, Rust, Go, Swift, Kotlin
-///   #     - Python, Ruby, Shell, YAML, TOML
-///   /*    - C-style block comments
-///   *     - Block comment continuation lines
-///   <!--  - HTML, XML, Markdown comments
-///   --    - SQL, Lua, Haskell, Ada
-///   ;     - Lisp, Clojure, Assembly, INI files
-///   %     - LaTeX, Erlang, MATLAB, Prolog
-///   """   - Python docstrings
-///   '''   - Python docstrings
-///   REM   - Batch files
-///   ::    - Batch files, Lua block-comment idiom (line-start or after whitespace only)
-/// ```
-///
-/// `::` is only recognized as a marker when it's at the start of the line or
-/// preceded by whitespace (the `regex` crate has no lookbehind, so this is
-/// baked into the alternative itself rather than a separate assertion).
-/// `std::io::Error` never matches: every `::` in it is preceded by an
-/// identifier character, not whitespace or line-start.
 pub const DEFAULT_REGEX: &str =
     r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?:(.*)"#;
 
-/// Parses TODO-style tags out of file content using a configurable regex.
 #[derive(Debug, Clone)]
 pub struct TodoParser {
     pattern: Option<Regex>,
@@ -52,15 +15,10 @@ pub struct TodoParser {
 }
 
 impl TodoParser {
-    /// Creates a parser for `tags`, requiring an exact-case match and a
-    /// trailing colon, using the default comment-marker regex.
     pub fn new(tags: &[String], case_sensitive: bool) -> Self {
         Self::with_options(tags, case_sensitive, true, None)
     }
 
-    /// Creates a parser with full control over case sensitivity, whether a
-    /// trailing colon is required, and an optional custom regex (in place
-    /// of [`DEFAULT_REGEX`]).
     pub fn with_options(
         tags: &[String],
         case_sensitive: bool,
@@ -105,8 +63,6 @@ impl TodoParser {
         Some(regex)
     }
 
-    /// Parses a single line, returning the matched item if the line
-    /// contains one of the parser's tags.
     pub fn parse_line(&self, line: &str, line_number: usize) -> Option<TodoItem> {
         let pattern = self.pattern.as_ref()?;
         if let Some(captures) = pattern.captures(line) {
@@ -147,8 +103,6 @@ impl TodoParser {
         None
     }
 
-    /// Parses every line of `content`, returning all matched items in
-    /// order.
     pub fn parse_content(&self, content: &str) -> Vec<TodoItem> {
         content
             .lines()
@@ -157,12 +111,6 @@ impl TodoParser {
             .collect()
     }
 
-    /// Reads `path` and parses its contents.
-    ///
-    /// Before paying for UTF-8 validation and a regex pass, this does a
-    /// cheap `memchr`-based byte scan for any of the configured tags. Files
-    /// that can't possibly match (lockfiles, bundled JS, binaries) are
-    /// skipped without ever being validated as UTF-8.
     pub fn parse_file(&self, path: &Path) -> std::io::Result<Vec<TodoItem>> {
         let bytes = std::fs::read(path)?;
 
@@ -175,24 +123,16 @@ impl TodoParser {
         Ok(self.parse_content(&content))
     }
 
-    /// The tags this parser was configured with.
     pub fn tags(&self) -> &[String] {
         &self.tags
     }
 }
 
-/// Whether `haystack` contains any of `tags` as a byte substring.
 fn contains_any_tag_bytes(haystack: &[u8], tags: &[Vec<u8>], case_sensitive: bool) -> bool {
     tags.iter()
         .any(|tag| contains_tag_bytes(haystack, tag, case_sensitive))
 }
 
-/// Whether `haystack` contains `needle` as a byte substring.
-///
-/// In case-sensitive mode this is a direct [`memmem`] search. In
-/// case-insensitive mode, [`memchr2`] finds candidate positions matching
-/// either case of `needle`'s first byte (which `memmem` can't do), and each
-/// candidate is verified with an ASCII case-insensitive comparison.
 fn contains_tag_bytes(haystack: &[u8], needle: &[u8], case_sensitive: bool) -> bool {
     if needle.is_empty() || haystack.len() < needle.len() {
         return false;
@@ -231,11 +171,6 @@ mod tests {
     }
 
     fn custom_parser(tags: &[String], case_sensitive: bool) -> TodoParser {
-        // Capture layout must match parse_line():
-        // 1 = prefix
-        // 2 = tag
-        // 3 = author
-        // 4 = message
         TodoParser::with_options(
             tags,
             case_sensitive,
@@ -319,8 +254,6 @@ mod tests {
             .parse_line(" todo: lower-case tag", 1)
             .expect("expected TODO item");
 
-        // In case-insensitive mode, the tag should be normalized back
-        // to the configured spelling from self.tags.
         assert_eq!(item.tag, "TODO");
         assert_eq!(item.message, "lower-case tag");
         assert_eq!(item.priority, TodoPriority::from_tag("TODO"));
@@ -414,8 +347,6 @@ ignore
         let parser = TodoParser::new(&tags(), true);
         let path = temp_file_path("no_tag_invalid_utf8");
 
-        // No tag bytes anywhere in this buffer, so the fast-skip should
-        // return an empty result without ever validating it as UTF-8.
         fs::write(&path, [0xFF, 0xFE, 0xFD, b'x', b'y', b'z']).unwrap();
 
         let items = parser.parse_file(&path).unwrap();
@@ -429,8 +360,6 @@ ignore
         let parser = TodoParser::new(&tags(), true);
         let path = temp_file_path("tag_present_invalid_utf8");
 
-        // "TODO" is present, so the fast-skip can't rule this file out;
-        // the invalid UTF-8 must still surface as an error.
         let mut content = b"TODO".to_vec();
         content.extend_from_slice(&[0xFF, 0xFE, 0xFD]);
         fs::write(&path, content).unwrap();
@@ -523,11 +452,6 @@ ignore
             &tags,
             false,
             true,
-            // Matches e.g. "[TODO]{alice}: message"
-            // 1 = prefix
-            // 2 = tag
-            // 3 = author
-            // 4 = message
             Some(r"(^|\s)\[($TAGS)\](?:\{([^}]+)\})?:(.*)$"),
         );
 

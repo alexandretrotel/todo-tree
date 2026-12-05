@@ -1,5 +1,3 @@
-//! The result of scanning a directory tree.
-
 use super::file_result::FileResult;
 use super::scan_summary::ScanSummary;
 use super::sort_order::SortOrder;
@@ -8,25 +6,18 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// The result of scanning a directory tree for TODO items.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanResult {
-    /// Populated only for the JSON-deserialized form (see
-    /// [`ScanResult::to_json_format`]); `None` for a live in-memory scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub files: Option<Vec<FileResult>>,
-    /// The live in-memory form: TODO items keyed by file path.
     #[serde(skip)]
     pub files_map: HashMap<PathBuf, Vec<TodoItem>>,
-    /// Aggregate counts for this scan.
     pub summary: ScanSummary,
-    /// The root directory that was scanned.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub root: Option<PathBuf>,
 }
 
 impl ScanResult {
-    /// Creates an empty result rooted at `root`.
     pub fn new(root: PathBuf) -> Self {
         Self {
             files: None,
@@ -42,7 +33,6 @@ impl ScanResult {
         }
     }
 
-    /// Reconstructs a result from its JSON-deserialized form.
     pub fn from_json(files: Vec<FileResult>, summary: ScanSummary) -> Self {
         Self {
             files: Some(files),
@@ -52,7 +42,6 @@ impl ScanResult {
         }
     }
 
-    /// Whether the scan found no TODO items.
     pub fn is_empty(&self) -> bool {
         if let Some(files) = &self.files {
             files.is_empty()
@@ -61,8 +50,6 @@ impl ScanResult {
         }
     }
 
-    /// Records a scanned file's TODO items, updating the summary counts.
-    /// Files with no items are counted as scanned but not stored.
     pub fn add_file(&mut self, path: PathBuf, items: Vec<TodoItem>) {
         self.summary.files_scanned += 1;
 
@@ -78,7 +65,6 @@ impl ScanResult {
         }
     }
 
-    /// Flattens the result into `(file path, item)` pairs.
     pub fn all_items(&self) -> Vec<(PathBuf, TodoItem)> {
         let mut items = Vec::new();
         for (path, file_items) in &self.files_map {
@@ -89,38 +75,18 @@ impl ScanResult {
         items
     }
 
-    /// Files with their items, sorted by path.
     pub fn sorted_files(&self) -> Vec<(&PathBuf, &Vec<TodoItem>)> {
         let mut files: Vec<_> = self.files_map.iter().collect();
         files.sort_by(|a, b| a.0.cmp(b.0));
         files
     }
 
-    /// Returns a new result containing only items whose tag matches `tag`
-    /// (case-insensitive).
     pub fn filter_by_tag(&self, tag: &str) -> ScanResult {
-        let root = self.root.clone().unwrap_or_else(|| PathBuf::from("."));
-        let mut result = ScanResult::new(root);
-        result.summary.files_scanned = self.summary.files_scanned;
-        result.summary.duration_ms = self.summary.duration_ms;
-
-        for (path, items) in &self.files_map {
-            let filtered: Vec<TodoItem> = items
-                .iter()
-                .filter(|item| item.tag.eq_ignore_ascii_case(tag))
-                .cloned()
-                .collect();
-
-            if !filtered.is_empty() {
-                result.add_file(path.clone(), filtered);
-            }
-        }
-
+        let mut result = self.clone();
+        result.retain(|_, item| item.tag.eq_ignore_ascii_case(tag));
         result
     }
 
-    /// Converts to the JSON-serializable form (populates `files`, clears
-    /// `files_map`).
     pub fn to_json_format(&self) -> Self {
         let mut files: Vec<FileResult> = self
             .files_map
@@ -141,7 +107,6 @@ impl ScanResult {
         }
     }
 
-    /// Sorts each file's items in place according to `order`.
     pub fn sort_by(&mut self, order: SortOrder) {
         match order {
             SortOrder::File => {}
@@ -168,8 +133,6 @@ impl ScanResult {
         }
     }
 
-    /// Keeps only the items for which `keep` returns `true`, recomputing
-    /// the summary counts (files scanned and duration are preserved).
     pub fn retain<F: FnMut(&Path, &TodoItem) -> bool>(&mut self, mut keep: F) {
         let files = std::mem::take(&mut self.files_map);
         let files_scanned = self.summary.files_scanned;
@@ -185,8 +148,6 @@ impl ScanResult {
         self.summary.files_scanned = files_scanned;
     }
 
-    /// The scan's files, regardless of which internal form they're
-    /// currently stored in.
     pub fn get_files(&self) -> Vec<FileResult> {
         if let Some(files) = &self.files {
             files.clone()

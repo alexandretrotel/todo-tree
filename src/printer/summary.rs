@@ -1,13 +1,11 @@
 use super::options::PrintOptions;
 use super::utils::colorize_tag;
 use crate::core::ScanResult;
-use crate::display::format_duration;
 use crate::display::paint;
+use crate::display::{format_duration, sorted_tag_counts};
 use owo_colors::Style;
 use std::io::{self, Write};
 
-/// Renders the summary block: total/file/scan counts, duration, and a
-/// per-tag breakdown.
 pub fn print_summary<W: Write>(
     writer: &mut W,
     result: &ScanResult,
@@ -28,18 +26,9 @@ pub fn print_summary<W: Write>(
     }
 
     if !result.summary.tag_counts.is_empty() {
-        let mut tags: Vec<_> = result.summary.tag_counts.iter().collect();
-        tags.sort_by(|a, b| b.1.cmp(a.1));
-
-        let breakdown: Vec<String> = tags
-            .iter()
-            .map(|(tag, count)| {
-                if options.colored {
-                    format!("{}: {}", colorize_tag(tag, options), count)
-                } else {
-                    format!("{}: {}", tag, count)
-                }
-            })
+        let breakdown: Vec<String> = sorted_tag_counts(&result.summary.tag_counts)
+            .into_iter()
+            .map(|(tag, count)| format!("{}: {}", colorize_tag(tag, options), count))
             .collect();
 
         writeln!(writer, "  {}", breakdown.join(", "))?;

@@ -1,24 +1,14 @@
-//! Tag priority levels.
-
 use serde::{Deserialize, Serialize};
 
-/// Severity level derived from a tag, e.g. `BUG` maps to
-/// [`TodoPriority::Critical`].
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TodoPriority {
-    /// Lowest priority: notes, docs, ideas.
     Low,
-    /// Medium priority: general TODOs, work in progress.
     Medium,
-    /// High priority: hacks, warnings, quick fixes.
     High,
-    /// Highest priority: bugs and errors.
     Critical,
 }
 
 impl TodoPriority {
-    /// Maps a tag name (case-insensitive) to its priority; unrecognized
-    /// tags default to [`TodoPriority::Medium`].
     pub fn from_tag(tag: &str) -> Self {
         match tag.to_uppercase().as_str() {
             "BUG" | "FIXME" | "ERROR" => TodoPriority::Critical,
@@ -29,7 +19,6 @@ impl TodoPriority {
         }
     }
 
-    /// Human-readable name for the priority.
     pub fn display_name(&self) -> &'static str {
         match self {
             TodoPriority::Critical => "Critical",

@@ -1,130 +1,77 @@
-use super::{is_ci, scan_with_progress, show_progress};
+use super::{Pipeline, check_fail_on, is_ci};
 use crate::app::cli;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use owo_colors::Style;
 use serde_json::json;
-use todo_tree::config::{CliOptions, Config};
 use todo_tree::core::TodoPriority;
-use todo_tree::display::{format_duration, paint, priority_to_color};
-use todo_tree::parser::TodoParser;
-use todo_tree::scanner::{ScanOptions, Scanner};
+use todo_tree::display::{format_duration, paint, priority_to_color, sorted_tag_counts};
 
 pub fn run(args: cli::StatsArgs, global: &cli::GlobalOptions) -> Result<()> {
-    let path = args
-        .path
-        .clone()
-        .unwrap_or_else(|| std::path::PathBuf::from("."));
-    let path = path.canonicalize().with_context(|| {
-        format!(
-            "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
-            path.display()
-        )
-    })?;
+    let pipeline = Pipeline::new(&args.select, global, args.json, false, false)?;
+    let result = pipeline.run(global.quiet)?;
+    let summary = &result.summary;
+    let tags = sorted_tag_counts(&summary.tag_counts);
 
-    let mut config = Config::load_or_default(&path, global.config.as_deref())?;
-    config.merge_with_cli(CliOptions {
-        tags: args.tags.clone(),
-        include: args.include.clone(),
-        exclude: args.exclude.clone(),
-        json: args.json,
-        flat: false,
-        no_color: global.no_color,
-        ignore_case: args.ignore_case,
-        no_require_colon: args.no_require_colon,
-    });
-
-    let case_sensitive = !args.ignore_case && !config.ignore_case;
-    let require_colon = if args.no_require_colon {
-        false
-    } else {
-        config.require_colon
-    };
-
-    let parser = TodoParser::with_options(
-        &config.tags,
-        case_sensitive,
-        require_colon,
-        config.custom_pattern.as_deref(),
-    );
-
-    let scan_options = ScanOptions {
-        include: config.include.clone(),
-        exclude: config.exclude.clone(),
-        ..Default::default()
-    };
-
-    let scanner = Scanner::new(parser, scan_options);
-    let result = scan_with_progress(&scanner, &path, show_progress(global.quiet))?;
-
-    let plain = config.no_color || args.plain;
-    if args.plain {
+    let colored = !pipeline.config.no_color && !args.plain;
+    if !colored {
         owo_colors::set_override(false);
     }
 
-    if config.json || is_ci() {
+    if pipeline.config.json || is_ci() {
+        let tag_counts: serde_json::Map<String, serde_json::Value> = tags
+            .iter()
+            .map(|(tag, count)| (tag.to_string(), json!(count)))
+            .collect();
         let stats = json!({
-            "total_items": result.summary.total_count,
-            "files_with_todos": result.summary.files_with_todos,
-            "files_scanned": result.summary.files_scanned,
-            "tag_counts": result.summary.tag_counts,
-            "duration_ms": result.summary.duration_ms,
-            "items_per_file": if result.summary.files_with_todos > 0 {
-                result.summary.total_count as f64 / result.summary.files_with_todos as f64
-            } else {
-                0.0
-            },
+            "total_count": summary.total_count,
+            "files_with_todos": summary.files_with_todos,
+            "files_scanned": summary.files_scanned,
+            "tag_counts": tag_counts,
+            "duration_ms": summary.duration_ms,
+            "items_per_file": summary.avg_items_per_file(),
         });
         println!("{}", serde_json::to_string_pretty(&stats)?);
-    } else {
-        println!(
-            "{}",
-            paint("TODO Statistics", Style::new().bold().underline())
-        );
-        println!();
-        println!("  Total items:        {}", result.summary.total_count);
-        println!("  Files with TODOs:   {}", result.summary.files_with_todos);
-        println!("  Files scanned:      {}", result.summary.files_scanned);
-        println!(
-            "  Scan time:          {}",
-            format_duration(result.summary.duration_ms)
-        );
-
-        if result.summary.files_with_todos > 0 {
-            let avg = result.summary.total_count as f64 / result.summary.files_with_todos as f64;
-            println!("  Avg items per file: {:.2}", avg);
-        }
-
-        println!();
-        println!("{}", paint("By Tag:", Style::new().bold()));
-
-        let mut tags: Vec<_> = result.summary.tag_counts.iter().collect();
-        tags.sort_by(|a, b| b.1.cmp(a.1));
-
-        for (tag, count) in tags {
-            let percentage = if result.summary.total_count > 0 {
-                (*count as f64 / result.summary.total_count as f64) * 100.0
-            } else {
-                0.0
-            };
-
-            let bar_width = 20;
-            let filled = ((percentage / 100.0) * bar_width as f64) as usize;
-            let bar: String = "█".repeat(filled) + &"░".repeat(bar_width - filled);
-
-            if plain {
-                println!("  {:<8} {:>4} ({:>5.1}%) {}", tag, count, percentage, bar);
-            } else {
-                let color = priority_to_color(TodoPriority::from_tag(tag));
-                println!(
-                    "  {:<8} {:>4} ({:>5.1}%) {}",
-                    paint(tag, Style::new().color(color)),
-                    count,
-                    percentage,
-                    paint(&bar, Style::new().dimmed())
-                );
-            }
-        }
+        return check_fail_on(&result, args.fail_on.as_deref());
     }
 
-    Ok(())
+    let heading = |text: &str| {
+        if !global.quiet {
+            println!("{}", paint(text, Style::new().bold()));
+        }
+    };
+
+    heading("TODO statistics");
+    println!("  Total items:        {}", summary.total_count);
+    println!("  Files with TODOs:   {}", summary.files_with_todos);
+    println!("  Files scanned:      {}", summary.files_scanned);
+    println!(
+        "  Scan time:          {}",
+        format_duration(summary.duration_ms)
+    );
+    if summary.files_with_todos > 0 {
+        println!("  Avg items per file: {:.2}", summary.avg_items_per_file());
+    }
+
+    if !tags.is_empty() {
+        if !global.quiet {
+            println!();
+        }
+        heading("By tag");
+    }
+
+    const BAR_WIDTH: usize = 20;
+    for (tag, count) in tags {
+        let percentage = summary.tag_percentage(count);
+        let filled = ((percentage / 100.0) * BAR_WIDTH as f64) as usize;
+        let bar = "█".repeat(filled) + &"░".repeat(BAR_WIDTH - filled);
+        let label = format!("{tag:<8}");
+        let color = priority_to_color(TodoPriority::from_tag(tag));
+        println!(
+            "  {} {count:>4} ({percentage:>5.1}%) {}",
+            paint(&label, Style::new().color(color)),
+            paint(&bar, Style::new().dimmed())
+        );
+    }
+
+    check_fail_on(&result, args.fail_on.as_deref())
 }

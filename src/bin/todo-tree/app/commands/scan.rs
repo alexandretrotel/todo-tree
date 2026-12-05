@@ -1,87 +1,24 @@
-use super::{
-    Refinements, check_fail_on, output_base, print_result, resolve_format, scan_with_progress,
-    show_progress,
-};
+use super::{Pipeline, check_fail_on, print_options, print_result, resolve_format};
 use crate::app::cli;
-use anyhow::{Context, Result};
-use std::path::PathBuf;
-use todo_tree::config::{CliOptions, Config};
-use todo_tree::parser::TodoParser;
-use todo_tree::printer::{PrintOptions, Printer};
-use todo_tree::scanner::{ScanOptions, Scanner};
+use anyhow::Result;
+use todo_tree::printer::{OutputFormat, Printer};
 
 pub fn run(cmd: cli::ScanCommand, global: &cli::GlobalOptions) -> Result<()> {
-    let cli::ScanCommand {
-        scan: args,
-        fail_on,
-    } = cmd;
-    let path = args.path.clone().unwrap_or_else(|| PathBuf::from("."));
-    let path = path.canonicalize().with_context(|| {
-        format!(
-            "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
-            path.display()
-        )
-    })?;
+    let output = &cmd.output;
+    let pipeline = Pipeline::new(
+        &cmd.select,
+        global,
+        output.json,
+        output.flat,
+        output.wants_blame(),
+    )?;
 
-    let mut config = Config::load_or_default(&path, global.config.as_deref())?;
-    config.merge_with_cli(CliOptions {
-        tags: args.tags.clone(),
-        include: args.include.clone(),
-        exclude: args.exclude.clone(),
-        json: args.json,
-        flat: args.flat,
-        no_color: global.no_color,
-        ignore_case: args.ignore_case,
-        no_require_colon: args.no_require_colon,
-    });
+    let mut result = pipeline.run(global.quiet)?;
+    result.sort_by(output.sort.into());
 
-    let case_sensitive = !args.ignore_case && !config.ignore_case;
-    let require_colon = if args.no_require_colon {
-        false
-    } else {
-        config.require_colon
-    };
-
-    let parser = TodoParser::with_options(
-        &config.tags,
-        case_sensitive,
-        require_colon,
-        config.custom_pattern.as_deref(),
-    );
-
-    let scan_options = ScanOptions {
-        include: config.include.clone(),
-        exclude: config.exclude.clone(),
-        max_depth: args.depth.unwrap_or(0),
-        follow_links: args.follow_links,
-        hidden: args.hidden,
-        threads: 0,
-        respect_gitignore: true,
-    };
-
-    let refinements = Refinements::new(&args, &path)?;
-    let scanner = Scanner::new(parser, scan_options);
-    let mut result = scan_with_progress(&scanner, &path, show_progress(global.quiet))?;
-
-    refinements.apply(&mut result)?;
-    result.sort_by(args.sort.into());
-
-    let format = resolve_format(&args, &config);
-
-    let colored = !config.no_color && !args.plain;
-    let print_options = PrintOptions {
-        format,
-        colored,
-        show_line_numbers: true,
-        full_paths: false,
-        clickable_links: colored,
-        base_path: Some(output_base(format, &path)),
-        show_summary: !global.quiet && format.is_human(),
-        group_by_tag: args.group_by_tag,
-    };
-
-    let printer = Printer::new(print_options);
+    let format = resolve_format(output, &pipeline.config, OutputFormat::Tree);
+    let printer = Printer::new(print_options(output, &pipeline, format, global.quiet));
     print_result(&printer, &result, format, global.quiet)?;
 
-    check_fail_on(&result, fail_on.as_deref())
+    check_fail_on(&result, cmd.fail_on.as_deref())
 }

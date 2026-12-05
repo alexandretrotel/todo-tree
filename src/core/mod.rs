@@ -1,6 +1,3 @@
-//! Domain types: TODO items, scan results/summaries, priorities, and the
-//! built-in tag catalog.
-
 pub mod blame;
 pub mod file_result;
 pub mod scan_result;

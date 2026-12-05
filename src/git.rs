@@ -1,7 +1,3 @@
-//! Git integration: which lines changed since a ref, and who last touched a
-//! line. Shells out to the `git` binary so behavior matches the user's git
-//! configuration exactly.
-
 use crate::core::{Blame, ScanResult};
 use crate::error::{Error, Result};
 use std::collections::HashMap;
@@ -9,7 +5,6 @@ use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Lines added per file, keyed by absolute path.
 pub type AddedLines = HashMap<PathBuf, Vec<RangeInclusive<usize>>>;
 
 fn git(dir: &Path, args: &[&str]) -> Result<String> {
@@ -31,8 +26,6 @@ fn git(dir: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// The directory git commands should run in for `path` (its parent if
-/// `path` is a file).
 fn work_dir(path: &Path) -> &Path {
     if path.is_file() {
         path.parent().unwrap_or(path)
@@ -41,14 +34,11 @@ fn work_dir(path: &Path) -> &Path {
     }
 }
 
-/// The root of the git repository containing `path`, if any.
 pub fn toplevel(path: &Path) -> Option<PathBuf> {
     let out = git(work_dir(path), &["rev-parse", "--show-toplevel"]).ok()?;
     PathBuf::from(out.trim()).canonicalize().ok()
 }
 
-/// Lines added since the merge-base of `since` and `HEAD`, including
-/// uncommitted changes and untracked files (counted as entirely added).
 pub fn added_lines(path: &Path, since: &str) -> Result<AddedLines> {
     let dir = work_dir(path);
     let root = toplevel(path).ok_or_else(|| Error::NotARepository {
@@ -83,7 +73,6 @@ pub fn added_lines(path: &Path, since: &str) -> Result<AddedLines> {
     Ok(added)
 }
 
-/// Parses `git diff -U0` output into added line ranges per file.
 fn parse_unified_diff(diff: &str, root: &Path) -> AddedLines {
     let mut added: AddedLines = HashMap::new();
     let mut current: Option<PathBuf> = None;
@@ -109,8 +98,6 @@ fn parse_unified_diff(diff: &str, root: &Path) -> AddedLines {
     added
 }
 
-/// Extracts the added line range from a hunk header body like
-/// `-12,3 +14,5 @@ fn main()`; `None` if the hunk adds no lines.
 fn parse_hunk_added(hunk: &str) -> Option<RangeInclusive<usize>> {
     let plus = hunk.split_whitespace().find(|part| part.starts_with('+'))?;
     let mut parts = plus[1..].splitn(2, ',');
@@ -127,7 +114,6 @@ fn parse_hunk_added(hunk: &str) -> Option<RangeInclusive<usize>> {
     }
 }
 
-/// Undoes git's C-style quoting of unusual path names (`"a\tb"`).
 fn unquote(path: &str) -> String {
     let Some(inner) = path.strip_prefix('"').and_then(|p| p.strip_suffix('"')) else {
         return path.to_string();
@@ -150,15 +136,12 @@ fn unquote(path: &str) -> String {
     out
 }
 
-/// Whether `line` of `file` falls within `added`.
 pub fn is_added(added: &AddedLines, file: &Path, line: usize) -> bool {
     added
         .get(file)
         .is_some_and(|ranges| ranges.iter().any(|r| r.contains(&line)))
 }
 
-/// Attaches [`Blame`] info to every item in `result`, blaming files in
-/// parallel.
 pub fn blame_result(result: &mut ScanResult) {
     let files: Vec<(PathBuf, Vec<usize>)> = result
         .files_map
@@ -201,9 +184,6 @@ pub fn blame_result(result: &mut ScanResult) {
     }
 }
 
-/// Blames `lines` of `file`, returning who last changed each one. Lines
-/// that aren't committed yet (or files git doesn't track) map to
-/// [`Blame::uncommitted`].
 pub fn blame(file: &Path, lines: &[usize]) -> HashMap<usize, Blame> {
     let mut result: HashMap<usize, Blame> = lines
         .iter()
@@ -231,7 +211,6 @@ pub fn blame(file: &Path, lines: &[usize]) -> HashMap<usize, Blame> {
     result
 }
 
-/// Parses `git blame --porcelain` output into per-line blame info.
 fn parse_porcelain_blame(out: &str) -> HashMap<usize, Blame> {
     let mut commits: HashMap<String, (Option<String>, Option<i64>)> = HashMap::new();
     let mut result = HashMap::new();
