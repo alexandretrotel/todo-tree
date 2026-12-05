@@ -1,6 +1,6 @@
 use super::{is_ci, scan_with_progress, show_progress};
 use crate::app::cli;
-use color_eyre::eyre::{Result, WrapErr};
+use anyhow::{Context, Result};
 use owo_colors::Style;
 use serde_json::json;
 use todo_tree::config::{CliOptions, Config};
@@ -14,7 +14,7 @@ pub fn run(args: cli::StatsArgs, global: &cli::GlobalOptions) -> Result<()> {
         .path
         .clone()
         .unwrap_or_else(|| std::path::PathBuf::from("."));
-    let path = path.canonicalize().wrap_err_with(|| {
+    let path = path.canonicalize().with_context(|| {
         format!(
             "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
             path.display()
@@ -54,14 +54,14 @@ pub fn run(args: cli::StatsArgs, global: &cli::GlobalOptions) -> Result<()> {
     };
 
     let scanner = Scanner::new(parser, scan_options);
-    let result = scan_with_progress(&scanner, &path, show_progress())?;
+    let result = scan_with_progress(&scanner, &path, show_progress(global.quiet))?;
 
-    let plain = global.no_color || args.plain;
+    let plain = config.no_color || args.plain;
     if args.plain {
         owo_colors::set_override(false);
     }
 
-    if args.json || is_ci() {
+    if config.json || is_ci() {
         let stats = json!({
             "total_items": result.summary.total_count,
             "files_with_todos": result.summary.files_with_todos,

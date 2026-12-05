@@ -1,5 +1,5 @@
 use crate::app::cli;
-use color_eyre::eyre::Result;
+use anyhow::Result;
 use owo_colors::Style;
 use todo_tree::config::Config;
 use todo_tree::core::TodoPriority;

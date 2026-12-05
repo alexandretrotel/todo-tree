@@ -1,15 +1,22 @@
-use super::{is_ci, scan_with_progress, show_progress};
+use super::{
+    Refinements, check_fail_on, output_base, print_result, resolve_format, scan_with_progress,
+    show_progress,
+};
 use crate::app::cli;
-use color_eyre::eyre::{Result, WrapErr};
+use anyhow::{Context, Result};
 use std::path::PathBuf;
 use todo_tree::config::{CliOptions, Config};
 use todo_tree::parser::TodoParser;
-use todo_tree::printer::{OutputFormat, PrintOptions, Printer};
+use todo_tree::printer::{PrintOptions, Printer};
 use todo_tree::scanner::{ScanOptions, Scanner};
 
-pub fn run(args: cli::ScanArgs, global: &cli::GlobalOptions) -> Result<()> {
+pub fn run(cmd: cli::ScanCommand, global: &cli::GlobalOptions) -> Result<()> {
+    let cli::ScanCommand {
+        scan: args,
+        fail_on,
+    } = cmd;
     let path = args.path.clone().unwrap_or_else(|| PathBuf::from("."));
-    let path = path.canonicalize().wrap_err_with(|| {
+    let path = path.canonicalize().with_context(|| {
         format!(
             "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
             path.display()
@@ -45,42 +52,36 @@ pub fn run(args: cli::ScanArgs, global: &cli::GlobalOptions) -> Result<()> {
     let scan_options = ScanOptions {
         include: config.include.clone(),
         exclude: config.exclude.clone(),
-        max_depth: args.depth,
+        max_depth: args.depth.unwrap_or(0),
         follow_links: args.follow_links,
         hidden: args.hidden,
         threads: 0,
         respect_gitignore: true,
     };
 
+    let refinements = Refinements::new(&args, &path)?;
     let scanner = Scanner::new(parser, scan_options);
-    let mut result = scan_with_progress(&scanner, &path, show_progress())?;
+    let mut result = scan_with_progress(&scanner, &path, show_progress(global.quiet))?;
 
+    refinements.apply(&mut result)?;
     result.sort_by(args.sort.into());
 
-    let format = if args.json {
-        OutputFormat::Json
-    } else if args.flat || args.plain {
-        OutputFormat::Flat
-    } else if is_ci() {
-        OutputFormat::Json
-    } else {
-        OutputFormat::Tree
-    };
+    let format = resolve_format(&args, &config);
 
-    let colored = !global.no_color && !args.plain;
+    let colored = !config.no_color && !args.plain;
     let print_options = PrintOptions {
         format,
         colored,
         show_line_numbers: true,
         full_paths: false,
         clickable_links: colored,
-        base_path: Some(path),
-        show_summary: format != OutputFormat::Json,
+        base_path: Some(output_base(format, &path)),
+        show_summary: !global.quiet && format.is_human(),
         group_by_tag: args.group_by_tag,
     };
 
     let printer = Printer::new(print_options);
-    printer.print(&result)?;
+    print_result(&printer, &result, format, global.quiet)?;
 
-    Ok(())
+    check_fail_on(&result, fail_on.as_deref())
 }

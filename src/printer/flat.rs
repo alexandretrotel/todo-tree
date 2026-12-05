@@ -1,5 +1,5 @@
 use super::options::PrintOptions;
-use super::utils::{colorize_tag, format_path, make_clickable_link};
+use super::utils::{blame_suffix, colorize_tag, format_path, make_clickable_link};
 use crate::core::{ScanResult, TodoItem};
 use crate::display::paint;
 use owo_colors::Style;
@@ -60,8 +60,12 @@ fn print_flat_item<W: Write>(
 
     writeln!(
         writer,
-        "{}{} [{}] {}",
-        path_str, line_col_display, tag, item.message
+        "{}{} [{}] {}{}",
+        path_str,
+        line_col_display,
+        tag,
+        item.message,
+        blame_suffix(item, options)
     )?;
     Ok(())
 }
@@ -80,6 +84,7 @@ mod tests {
             line_content: None,
             author: None,
             priority: crate::core::TodoPriority::from_tag(tag),
+            blame: None,
         }
     }
 

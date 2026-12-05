@@ -140,6 +140,7 @@ impl TodoParser {
                 line_content: Some(line.to_string()),
                 author,
                 priority,
+                blame: None,
             });
         }
 

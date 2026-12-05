@@ -20,6 +20,9 @@ Installed as both `todo-tree` and `tt`.
 tt                              # scan the current directory
 tt scan ./src --tags TODO,FIXME # scan a directory for specific tags
 tt watch ./src                  # re-scan on file changes
+tt scan --since main            # only TODOs added since main
+tt scan --blame --sort age      # who added each TODO, oldest first
+tt scan --fail-on FIXME,BUG     # exit with code 5 if any are found
 tt list                         # flat list
 tt stats                        # statistics
 tt init                         # create a .todorc.json (--format toml)
@@ -27,7 +30,9 @@ tt completions zsh              # shell completions
 tt man                          # man page
 ```
 
-Scans respect `.gitignore`. Use `--json`, `--flat`, or `--plain` to change the output, and `--no-color` or `NO_COLOR` to disable colors. When `CI` is set, output defaults to JSON.
+Scans respect `.gitignore`. Use `--format tree|flat|json|sarif` (or `--json`, `--flat`, `--plain`) to change the output, `--no-color` or `NO_COLOR` to disable colors, and `-q` to print only results. When `CI` is set, output defaults to JSON.
+
+To stop TODOs from piling up in an existing codebase, save a baseline with `tt scan --json > todo-baseline.json` and run `tt scan --baseline todo-baseline.json --fail-on TODO,FIXME` in CI: only TODOs added after the baseline count.
 
 By default a tag must be uppercase and followed by a colon (`TODO:` or `TODO(john):`). Relax this with `--ignore-case` and `--no-require-colon`.
 

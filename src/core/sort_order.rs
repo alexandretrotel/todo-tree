@@ -10,4 +10,7 @@ pub enum SortOrder {
     Line,
     /// Sort by tag priority, highest first.
     Priority,
+    /// Sort by the age of the line from git blame, oldest first. Items
+    /// without blame info sort last.
+    Age,
 }

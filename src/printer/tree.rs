@@ -1,5 +1,5 @@
 use super::options::PrintOptions;
-use super::utils::{colorize_tag, format_path, make_clickable_link, make_line_link};
+use super::utils::{blame_suffix, colorize_tag, format_path, make_clickable_link, make_line_link};
 use crate::core::{ScanResult, TodoItem};
 use crate::display::paint;
 use owo_colors::Style;
@@ -183,8 +183,13 @@ fn print_tree_item<W: Write>(
     if author_str.is_empty() {
         writeln!(
             writer,
-            "{}{} [{}] {}: {}",
-            tree_prefix, item_prefix, line_display, tag, item.message
+            "{}{} [{}] {}: {}{}",
+            tree_prefix,
+            item_prefix,
+            line_display,
+            tag,
+            item.message,
+            blame_suffix(item, options)
         )?;
     } else {
         let author_display = if options.colored {
@@ -194,8 +199,14 @@ fn print_tree_item<W: Write>(
         };
         writeln!(
             writer,
-            "{}{} [{}] {} {}: {}",
-            tree_prefix, item_prefix, line_display, tag, author_display, item.message
+            "{}{} [{}] {} {}: {}{}",
+            tree_prefix,
+            item_prefix,
+            line_display,
+            tag,
+            author_display,
+            item.message,
+            blame_suffix(item, options)
         )?;
     }
 
@@ -215,6 +226,7 @@ mod tests {
             line_content: None,
             author: author.map(str::to_string),
             priority: crate::core::TodoPriority::from_tag(tag),
+            blame: None,
         }
     }
 

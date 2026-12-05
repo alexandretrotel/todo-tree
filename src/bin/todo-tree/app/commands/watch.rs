@@ -1,9 +1,11 @@
 //! `tt watch`: scans once, then re-scans and reprints on relevant file
 //! changes until interrupted.
 
-use super::{is_ci, scan_with_progress, show_progress};
+use super::{
+    Refinements, output_base, print_result, resolve_format, scan_with_progress, show_progress,
+};
 use crate::app::cli;
-use color_eyre::eyre::{Result, WrapErr};
+use anyhow::{Context, Result};
 use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use ignore::overrides::{Override, OverrideBuilder};
@@ -24,7 +26,7 @@ use todo_tree::scanner::{ScanOptions, Scanner};
 pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
     let scan_args = args.scan;
     let path = scan_args.path.clone().unwrap_or_else(|| PathBuf::from("."));
-    let path = path.canonicalize().wrap_err_with(|| {
+    let path = path.canonicalize().with_context(|| {
         format!(
             "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
             path.display()
@@ -60,7 +62,7 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
     let scan_options = ScanOptions {
         include: config.include.clone(),
         exclude: config.exclude.clone(),
-        max_depth: scan_args.depth,
+        max_depth: scan_args.depth.unwrap_or(0),
         follow_links: scan_args.follow_links,
         hidden: scan_args.hidden,
         threads: 0,
@@ -72,44 +74,46 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
     // event would undo the point of caching them.
     let filter = EventFilter::build(&path, &scan_options)?;
     let scanner = Scanner::new(parser, scan_options);
+    let refinements = Refinements::new(&scan_args, &path)?;
+    let format = resolve_format(&scan_args, &config);
 
-    let format = if scan_args.json {
-        OutputFormat::Json
-    } else if scan_args.flat || scan_args.plain {
-        OutputFormat::Flat
-    } else if is_ci() {
-        OutputFormat::Json
-    } else {
-        OutputFormat::Tree
-    };
-
-    let colored = !global.no_color && !scan_args.plain;
+    let colored = !config.no_color && !scan_args.plain;
     let print_options = PrintOptions {
         format,
         colored,
         show_line_numbers: true,
         full_paths: false,
         clickable_links: colored,
-        base_path: Some(path.clone()),
-        show_summary: format != OutputFormat::Json,
+        base_path: Some(output_base(format, &path)),
+        show_summary: !global.quiet && format.is_human(),
         group_by_tag: scan_args.group_by_tag,
     };
-    let printer = Printer::new(print_options);
+    let session = Session {
+        scanner,
+        path: path.clone(),
+        sort: scan_args.sort,
+        printer: Printer::new(print_options),
+        format,
+        quiet: global.quiet,
+        refinements,
+    };
 
-    rescan(&scanner, &path, scan_args.sort, &printer, show_progress())?;
+    session.rescan()?;
 
     let (tx, rx) = mpsc::channel::<DebounceEventResult>();
     let mut debouncer = new_debouncer(Duration::from_millis(args.debounce_ms), tx)
-        .wrap_err("Failed to start file watcher")?;
+        .context("Failed to start file watcher")?;
     debouncer
         .watcher()
         .watch(&path, RecursiveMode::Recursive)
-        .wrap_err_with(|| format!("Failed to watch {}", path.display()))?;
+        .with_context(|| format!("Failed to watch {}", path.display()))?;
 
-    eprintln!(
-        "Watching {} for changes (Ctrl+C to stop)...",
-        path.display()
-    );
+    if !global.quiet {
+        eprintln!(
+            "Watching {} for changes (Ctrl+C to stop)...",
+            path.display()
+        );
+    }
 
     // Consecutive identical watch errors (e.g. a permission error firing on
     // every debounced event from the same directory) are collapsed into one
@@ -128,7 +132,7 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
                     _ => false,
                 };
                 if should_rescan {
-                    rescan(&scanner, &path, scan_args.sort, &printer, false)?;
+                    session.rescan()?;
                 }
             }
             Err(err) => {
@@ -152,23 +156,25 @@ pub fn run(args: cli::WatchArgs, global: &cli::GlobalOptions) -> Result<()> {
     Ok(())
 }
 
-/// Scans `path` with `scanner`, sorts the result by `sort`, and prints it
-/// with `printer`. Called once up front (with `progress` typically enabled,
-/// since the first scan of a large tree has nothing else to show for it
-/// yet) and again after every relevant file-change event (with `progress`
-/// off, since those re-scans reuse cached overrides and are expected to be
-/// fast).
-fn rescan(
-    scanner: &Scanner,
-    path: &Path,
+/// Everything a re-scan needs, built once per `tt watch` session.
+struct Session {
+    scanner: Scanner,
+    path: PathBuf,
     sort: cli::SortOrder,
-    printer: &Printer,
-    progress: bool,
-) -> Result<()> {
-    let mut result = scan_with_progress(scanner, path, progress)?;
-    result.sort_by(sort.into());
-    printer.print(&result)?;
-    Ok(())
+    printer: Printer,
+    format: OutputFormat,
+    quiet: bool,
+    refinements: Refinements,
+}
+
+impl Session {
+    /// Scans, applies `--since`/`--baseline`/`--blame`, sorts, and prints.
+    fn rescan(&self) -> Result<()> {
+        let mut result = scan_with_progress(&self.scanner, &self.path, show_progress(self.quiet))?;
+        self.refinements.apply(&mut result)?;
+        result.sort_by(self.sort.into());
+        print_result(&self.printer, &result, self.format, self.quiet)
+    }
 }
 
 /// Filters raw filesystem-change paths through the same `.gitignore` and
@@ -199,7 +205,7 @@ impl EventFilter {
             builder.add(root.join(".gitignore"));
             builder
                 .build()
-                .wrap_err("Failed to build .gitignore matcher")?
+                .context("Failed to build .gitignore matcher")?
         } else {
             Gitignore::empty()
         };
@@ -209,13 +215,13 @@ impl EventFilter {
             for pattern in &options.include {
                 builder
                     .add(pattern)
-                    .wrap_err_with(|| format!("Invalid include pattern: {}", pattern))?;
+                    .with_context(|| format!("Invalid include pattern: {}", pattern))?;
             }
             for pattern in &options.exclude {
                 let exclude_pattern = format!("!{}", pattern);
                 builder
                     .add(&exclude_pattern)
-                    .wrap_err_with(|| format!("Invalid exclude pattern: {}", pattern))?;
+                    .with_context(|| format!("Invalid exclude pattern: {}", pattern))?;
             }
             Some(builder.build()?)
         } else {

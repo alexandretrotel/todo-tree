@@ -2,7 +2,7 @@
 
 use super::options::PrintOptions;
 use super::utils::format_path;
-use crate::core::ScanResult;
+use crate::core::{Blame, ScanResult};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{self, Write};
@@ -41,6 +41,9 @@ pub struct JsonTodoItem {
     pub author: Option<String>,
     /// The item's priority, formatted with `{:?}` (e.g. `"Critical"`).
     pub priority: String,
+    /// Who last changed the line, when requested via git blame.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blame: Option<Blame>,
 }
 
 /// Aggregate counts in the JSON output.
@@ -92,6 +95,7 @@ impl JsonOutput {
                             column: item.column,
                             author: item.author.clone(),
                             priority: format!("{:?}", item.priority),
+                            blame: item.blame.clone(),
                         })
                         .collect(),
                 }
@@ -127,6 +131,7 @@ mod tests {
             line_content: None,
             author: author.map(str::to_string),
             priority: TodoPriority::from_tag(tag),
+            blame: None,
         }
     }
 

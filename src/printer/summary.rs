@@ -14,10 +14,10 @@ pub fn print_summary<W: Write>(
     options: &PrintOptions,
 ) -> io::Result<()> {
     let summary_line = format!(
-        "Found {} TODO items in {} files ({} files scanned in {})",
-        result.summary.total_count,
-        result.summary.files_with_todos,
-        result.summary.files_scanned,
+        "Found {} in {} ({} scanned in {})",
+        plural(result.summary.total_count, "TODO item"),
+        plural(result.summary.files_with_todos, "file"),
+        plural(result.summary.files_scanned, "file"),
         format_duration(result.summary.duration_ms)
     );
 
@@ -48,6 +48,14 @@ pub fn print_summary<W: Write>(
     Ok(())
 }
 
+fn plural(count: usize, noun: &str) -> String {
+    if count == 1 {
+        format!("{count} {noun}")
+    } else {
+        format!("{count} {noun}s")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,7 +71,15 @@ mod tests {
             line_content: None,
             author: None,
             priority: crate::core::TodoPriority::from_tag(tag),
+            blame: None,
         }
+    }
+
+    #[test]
+    fn plural_uses_singular_only_for_one() {
+        assert_eq!(plural(0, "file"), "0 files");
+        assert_eq!(plural(1, "file"), "1 file");
+        assert_eq!(plural(2, "TODO item"), "2 TODO items");
     }
 
     #[test]
@@ -79,7 +95,7 @@ mod tests {
         print_summary(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
-        assert!(output.contains("Found 2 TODO items in 1 files"));
+        assert!(output.contains("Found 2 TODO items in 1 file ("));
         assert!(output.contains("TODO: 1"));
         assert!(output.contains("FIXME: 1"));
     }
@@ -97,7 +113,7 @@ mod tests {
         print_summary(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
-        assert!(output.contains("Found 1 TODO items"));
+        assert!(output.contains("Found 1 TODO item in"));
         assert!(output.contains("TODO"));
     }
 

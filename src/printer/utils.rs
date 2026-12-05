@@ -1,8 +1,8 @@
 //! Path formatting, terminal hyperlink, and tag-coloring helpers.
 
 use super::options::PrintOptions;
-use crate::core::TodoPriority;
-use crate::display::{paint, priority_to_color};
+use crate::core::{TodoItem, TodoPriority};
+use crate::display::{format_blame, now_unix, paint, priority_to_color};
 use owo_colors::Style;
 use std::path::Path;
 
@@ -12,9 +12,14 @@ pub fn format_path(path: &Path, options: &PrintOptions) -> String {
     if options.full_paths {
         path.display().to_string()
     } else if let Some(base) = &options.base_path {
-        path.strip_prefix(base)
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|_| path.display().to_string())
+        match path.strip_prefix(base) {
+            Ok(rel) if !rel.as_os_str().is_empty() => rel.display().to_string(),
+            Ok(_) => path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.display().to_string()),
+            Err(_) => path.display().to_string(),
+        }
     } else {
         path.display().to_string()
     }
@@ -79,6 +84,20 @@ pub fn colorize_tag(tag: &str, options: &PrintOptions) -> String {
 
     let color = priority_to_color(TodoPriority::from_tag(tag));
     paint(tag, Style::new().color(color).bold())
+}
+
+/// Formats `item`'s blame as a suffix like `" · alice, 3d ago"` (dimmed
+/// when colored), or an empty string when the item has no blame info.
+pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
+    let Some(blame) = &item.blame else {
+        return String::new();
+    };
+    let text = format!(" · {}", format_blame(blame, now_unix()));
+    if options.colored {
+        paint(&text, Style::new().dimmed())
+    } else {
+        text
+    }
 }
 
 /// Whether `stdout` is a hyperlink-capable terminal: a TTY (or
@@ -146,6 +165,16 @@ mod tests {
         };
         let path = PathBuf::from("/repo/src/main.rs");
         assert_eq!(format_path(&path, &opts), "src/main.rs");
+    }
+
+    #[test]
+    fn format_path_uses_file_name_when_base_is_the_file() {
+        let path = PathBuf::from("/repo/src/main.rs");
+        let opts = PrintOptions {
+            base_path: Some(path.clone()),
+            ..options()
+        };
+        assert_eq!(format_path(&path, &opts), "main.rs");
     }
 
     #[test]

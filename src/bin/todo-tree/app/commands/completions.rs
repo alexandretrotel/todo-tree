@@ -1,8 +1,8 @@
 //! `tt completions <shell>`: prints a shell completion script to stdout.
 
 use crate::app::cli::{self, Cli};
+use anyhow::Result;
 use clap::CommandFactory;
-use color_eyre::eyre::Result;
 
 pub fn run(args: cli::CompletionsArgs) -> Result<()> {
     let mut cmd = Cli::command();
