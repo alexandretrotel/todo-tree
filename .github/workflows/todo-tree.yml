@@ -6,6 +6,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  security-events: write
 
 jobs:
   todo-tree-action:
@@ -15,10 +16,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          submodules: true
           fetch-depth: 0
 
       - name: Run Todo Tree
+        id: todos
         uses: alexandretrotel/todo-tree-action@v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          new-only: true
+          sarif: true
+
+      - name: Upload SARIF to code scanning
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.todos.outputs.sarif-file }}
+          category: todo-tree
