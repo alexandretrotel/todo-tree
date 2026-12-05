@@ -89,6 +89,7 @@ fn parse_unified_diff(diff: &str, root: &Path) -> AddedLines {
 
     for line in diff.lines() {
         if let Some(target) = line.strip_prefix("+++ ") {
+            let target = target.strip_suffix('\t').unwrap_or(target);
             current = if target == "/dev/null" {
                 None
             } else {
@@ -303,6 +304,13 @@ diff --git a/old.rs b/old.rs\n\
         assert_eq!(added.len(), 1);
         assert!(is_added(&added, Path::new("/repo/src/a.rs"), 3));
         assert!(!is_added(&added, Path::new("/repo/src/a.rs"), 4));
+    }
+
+    #[test]
+    fn parse_unified_diff_strips_tab_after_names_with_spaces() {
+        let diff = "--- /dev/null\n+++ b/src/a b/c.rs\t\n@@ -0,0 +1 @@\n+// BUG: x\n";
+        let added = parse_unified_diff(diff, Path::new("/repo"));
+        assert!(is_added(&added, Path::new("/repo/src/a b/c.rs"), 1));
     }
 
     #[test]
