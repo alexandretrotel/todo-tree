@@ -5,7 +5,6 @@ edition = "2024"
 authors = ["Alexandre Trotel"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/alexandretrotel/todo-tree"
-documentation = "https://docs.rs/todo-tree"
 description = "A CLI tool to find and display TODO-style comments in your codebase"
 readme = "README.md"
 keywords = ["todo", "cli", "developer-tools", "productivity"]
@@ -13,12 +12,9 @@ categories = ["command-line-utilities", "development-tools"]
 default-run = "todo-tree"
 include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE", "CHANGELOG.md"]
 
-[lib]
-name = "todo_tree"
-
 [[bin]]
 name = "todo-tree"
-path = "src/bin/todo-tree/main.rs"
+path = "src/main.rs"
 
 [[bin]]
 name = "tt"

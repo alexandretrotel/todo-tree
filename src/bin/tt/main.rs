@@ -1,5 +1,8 @@
-#[path = "../todo-tree/app/mod.rs"]
+#[path = "../../app/mod.rs"]
 mod app;
+
+#[path = "../../todo_tree/mod.rs"]
+mod todo_tree;
 
 fn main() {
     let result = app::run();

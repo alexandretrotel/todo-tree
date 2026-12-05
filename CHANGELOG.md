@@ -15,7 +15,8 @@ Consistency release: every command shares the same scan pipeline, flags, and out
 - `tags --remove` exits with code `1` when the tag doesn't exist.
 - Tags are case-insensitive identifiers: `--tags`, `.todorc`, and `TODO_TREE_TAGS` are uppercased, so `--tags todo` matches `TODO:` (lowercase `todo:` still needs `--ignore-case`).
 - `--group-by-tag` lines use the same `path:line:col` location as flat output.
-- Library: doc comments were removed, so docs.rs no longer shows API descriptions.
+- The crate is CLI-only: the `todo_tree` library is no longer published (it had no known dependents). Use todo-tree 2.x if you depend on the library. docs.rs no longer builds API docs.
+- All code comments, including doc comments, were removed.
 
 ### Added
 
