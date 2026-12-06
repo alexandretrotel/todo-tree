@@ -4,7 +4,6 @@ use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Debug, Default)]
 pub struct AddedLines(HashMap<PathBuf, Vec<RangeInclusive<usize>>>);
@@ -148,22 +147,18 @@ pub fn blame_result(result: &mut ScanResult) {
         .into_iter()
         .map(|(path, items)| (path.to_path_buf(), items.iter().map(|i| i.line).collect()))
         .collect();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let chunk = files.len().div_ceil(threads).max(1);
 
-    let threads = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .min(files.len().max(1));
-    let next = AtomicUsize::new(0);
     let blamed: HashMap<&Path, HashMap<usize, Blame>> = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads)
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut done = Vec::new();
-                    while let Some((path, lines)) = files.get(next.fetch_add(1, Ordering::Relaxed))
-                    {
-                        done.push((path.as_path(), blame(path, lines)));
-                    }
-                    done
+        let workers: Vec<_> = files
+            .chunks(chunk)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|(path, lines)| (path.as_path(), blame(path, lines)))
+                        .collect::<Vec<_>>()
                 })
             })
             .collect();
@@ -174,81 +169,54 @@ pub fn blame_result(result: &mut ScanResult) {
     });
 
     for (path, item) in result.items_mut() {
-        if let Some(info) = blamed.get(path) {
-            item.blame = info.get(&item.line).cloned();
-        }
+        let blame = blamed.get(path).and_then(|lines| lines.get(&item.line));
+        item.blame = Some(blame.cloned().unwrap_or_default());
     }
 }
 
 fn blame(file: &Path, lines: &[usize]) -> HashMap<usize, Blame> {
-    let mut result: HashMap<usize, Blame> = lines
-        .iter()
-        .map(|&line| (line, Blame::uncommitted()))
-        .collect();
-
-    if lines.is_empty() {
-        return result;
-    }
-
     let Some(name) = file.file_name() else {
-        return result;
+        return HashMap::new();
     };
     let ranges: Vec<String> = lines.iter().map(|l| format!("-L{l},{l}")).collect();
-    let mut args: Vec<&str> = vec!["blame", "--porcelain"];
+    let mut args = vec!["blame", "--line-porcelain"];
     args.extend(ranges.iter().map(String::as_str));
-    args.push("--");
     let name = name.to_string_lossy();
-    args.push(&name);
-
-    if let Ok(out) = git(work_dir(file), &args) {
-        result.extend(parse_porcelain_blame(&out));
-    }
-
-    result
+    args.extend(["--", &name]);
+    git(work_dir(file), &args)
+        .map(|out| parse_line_porcelain(&out))
+        .unwrap_or_default()
 }
 
-fn parse_porcelain_blame(out: &str) -> HashMap<usize, Blame> {
-    let mut commits: HashMap<String, (Option<String>, Option<UnixTime>)> = HashMap::new();
+fn parse_line_porcelain(out: &str) -> HashMap<usize, Blame> {
     let mut result = HashMap::new();
-    let mut current: Option<(String, usize)> = None;
-
+    let mut current: Option<(usize, Blame)> = None;
     for line in out.lines() {
         if line.starts_with('\t') {
-            if let Some((sha, final_line)) = current.take() {
-                let (author, time) = commits.get(&sha).cloned().unwrap_or_default();
-                let committed = !sha.bytes().all(|b| b == b'0');
-                result.insert(
-                    final_line,
-                    if committed {
-                        Blame {
-                            commit: Some(sha),
-                            author,
-                            timestamp: time,
-                        }
-                    } else {
-                        Blame::uncommitted()
-                    },
-                );
+            result.extend(current.take());
+        } else if let Some((_, blame)) = &mut current {
+            if blame.commit.is_none() {
+                continue;
             }
-            continue;
-        }
-
-        let mut parts = line.split(' ');
-        let first = parts.next().unwrap_or_default();
-        if first.len() == 40 && first.bytes().all(|b| b.is_ascii_hexdigit()) {
-            let final_line = parts.nth(1).and_then(|n| n.parse().ok()).unwrap_or(0);
-            commits.entry(first.to_string()).or_default();
-            current = Some((first.to_string(), final_line));
-        } else if let Some((sha, _)) = &current {
-            let entry = commits.entry(sha.clone()).or_default();
             if let Some(author) = line.strip_prefix("author ") {
-                entry.0 = Some(author.to_string());
+                blame.author = Some(author.to_string());
             } else if let Some(time) = line.strip_prefix("author-time ") {
-                entry.1 = time.parse().ok().map(UnixTime);
+                blame.timestamp = time.parse().ok().map(UnixTime);
             }
+        } else {
+            let mut fields = line.split(' ');
+            let sha = fields.next().unwrap_or_default();
+            let line = fields.nth(1).and_then(|n| n.parse().ok()).unwrap_or(0);
+            let commit = sha.bytes().any(|b| b != b'0').then(|| sha.to_string());
+            current = Some((
+                line,
+                Blame {
+                    commit,
+                    ..Blame::default()
+                },
+            ));
         }
     }
-
     result
 }
 
@@ -296,18 +264,19 @@ diff --git old.rs old.rs\n\
     }
 
     #[test]
-    fn parse_porcelain_blame_reads_author_and_time() {
+    fn parse_line_porcelain_reads_author_and_time() {
         let sha = "a".repeat(40);
         let zero = "0".repeat(40);
         let out = format!(
-            "{sha} 1 1 1\nauthor Alice\nauthor-time 1700000000\n\t// TODO: x\n\
+            "{sha} 1 1 1\nauthor Alice\nauthor-mail <a@example.com>\nauthor-time 1700000000\n\t// TODO: x\n\
 {zero} 5 5 1\nauthor Not Committed Yet\nauthor-time 1800000000\n\t// TODO: y\n\
-{sha} 2 9 1\n\t// TODO: z\n"
+{sha} 2 9\nauthor Alice\nauthor-time 1700000000\n\t// TODO: z\n"
         );
-        let blame = parse_porcelain_blame(&out);
+        let blame = parse_line_porcelain(&out);
+        assert_eq!(blame[&1].commit.as_deref(), Some(sha.as_str()));
         assert_eq!(blame[&1].author.as_deref(), Some("Alice"));
         assert_eq!(blame[&1].timestamp, Some(UnixTime(1_700_000_000)));
-        assert_eq!(blame[&5], Blame::uncommitted());
+        assert_eq!(blame[&5], Blame::default());
         assert_eq!(blame[&9].author.as_deref(), Some("Alice"));
     }
 }

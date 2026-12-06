@@ -54,10 +54,7 @@ mod tests {
 
     #[test]
     fn format_blame_describes_uncommitted_lines() {
-        assert_eq!(
-            format_blame(&Blame::uncommitted(), UnixTime(0)),
-            "uncommitted"
-        );
+        assert_eq!(format_blame(&Blame::default(), UnixTime(0)), "uncommitted");
         let blame = Blame {
             commit: Some("abc".into()),
             author: Some("alice".into()),

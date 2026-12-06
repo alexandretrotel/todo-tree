@@ -134,10 +134,6 @@ pub struct Blame {
 }
 
 impl Blame {
-    pub fn uncommitted() -> Self {
-        Self::default()
-    }
-
     pub fn is_uncommitted(&self) -> bool {
         self.commit.is_none()
     }
