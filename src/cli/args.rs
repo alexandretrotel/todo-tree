@@ -15,7 +15,7 @@ use std::path::PathBuf;
   tt scan ./src --tags TODO,FIXME Scan for specific tags only\n\
   tt watch --json > todos.jsonl   Re-scan on save, streaming JSON\n\
   tt list --filter BUG            List only BUG items, flat\n\
-  tt stats --plain                Summary counts, no color"
+  tt stats --no-color             Summary counts, no color"
 )]
 pub struct Cli {
     #[command(flatten)]
@@ -273,10 +273,8 @@ pub struct InitArgs {
 pub struct StatsArgs {
     #[command(flatten)]
     pub select: SelectArgs,
-    #[arg(long, help = "Output results in JSON format")]
-    pub json: bool,
-    #[arg(long, help = "No color")]
-    pub plain: bool,
+    #[arg(long, value_enum, help = "Output format [default: text]")]
+    pub format: Option<ReportFormat>,
     #[command(flatten)]
     pub fail_on: FailOnArgs,
 }
@@ -304,6 +302,14 @@ pub enum FormatArg {
     Json,
     #[value(help = "SARIF 2.1.0, for GitHub code scanning")]
     Sarif,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ReportFormat {
+    #[value(help = "Human-readable text")]
+    Text,
+    #[value(help = "JSON")]
+    Json,
 }
 
 impl From<FormatArg> for crate::render::OutputFormat {

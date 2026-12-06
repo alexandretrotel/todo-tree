@@ -1,6 +1,6 @@
-use crate::cli::args::{GlobalOptions, StatsArgs};
+use crate::cli::args::{GlobalOptions, ReportFormat, StatsArgs};
 use crate::cli::fail_on::check_fail_on;
-use crate::cli::pipeline::{OutputFlags, Pipeline, is_ci};
+use crate::cli::pipeline::{OutputFlags, Pipeline};
 use crate::model::Priority;
 use crate::render::style::{paint, priority_to_color};
 use crate::render::text::format_duration;
@@ -9,21 +9,16 @@ use owo_colors::Style;
 use serde_json::json;
 
 pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
-    let flags = OutputFlags {
-        json: args.json,
-        ..OutputFlags::default()
-    };
-    let pipeline = Pipeline::new(&args.select, global, flags)?;
+    let pipeline = Pipeline::new(&args.select, global, OutputFlags::default())?;
     let result = pipeline.run(global.quiet)?;
     let summary = &result.summary;
     let tags = summary.sorted_tag_counts();
 
-    let colored = !pipeline.config.no_color && !args.plain;
-    if !colored {
+    if pipeline.config.no_color {
         owo_colors::set_override(false);
     }
 
-    if pipeline.config.json || is_ci() {
+    if args.format == Some(ReportFormat::Json) {
         let tag_counts: serde_json::Map<String, serde_json::Value> = tags
             .iter()
             .map(|(tag, count)| (tag.to_string(), json!(count)))
