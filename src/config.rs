@@ -94,7 +94,7 @@ pub struct CliOptions {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Config {
     #[serde(deserialize_with = "list")]
     pub tags: Vec<String>,
@@ -315,6 +315,22 @@ mod tests {
         let _ = fs::remove_file(&path);
 
         assert_eq!(config.format, Some(OutputFormat::Sarif));
+    }
+
+    #[test]
+    fn load_from_file_rejects_unknown_keys() {
+        let path = temp_path("legacy_json").with_extension("json");
+        fs::write(&path, r#"{"json": true}"#).unwrap();
+
+        let result = Config::load_from_file(&path);
+        let _ = fs::remove_file(&path);
+
+        let Err(Error::Config { source, .. }) = result else {
+            panic!("expected a config error");
+        };
+        let message = source.to_string();
+        assert!(message.contains("found `json`"), "{message}");
+        assert!(message.contains("format"), "{message}");
     }
 
     #[test]
