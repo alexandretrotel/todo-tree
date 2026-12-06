@@ -1,0 +1,66 @@
+use std::path::PathBuf;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Failed to read {}. Check that it exists and you have permission to read it.", path.display())]
+    Read {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("Failed to write {}", path.display())]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("Invalid config in {}. Check its syntax and that its keys match the documented .todorc options.", path.display())]
+    Config {
+        path: PathBuf,
+        #[source]
+        source: Box<figment::Error>,
+    },
+    #[error("Invalid TODO_TREE_* environment variable")]
+    Env(#[source] Box<figment::Error>),
+    #[error("Failed to serialize config: {0}")]
+    SerializeConfig(String),
+    #[error("Invalid baseline {}. It should be the output of `todo-tree scan --format json`.", path.display())]
+    Baseline {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error("Invalid {kind} pattern: {pattern}")]
+    Pattern {
+        kind: &'static str,
+        pattern: String,
+        #[source]
+        source: ignore::Error,
+    },
+    #[error(
+        "Invalid custom_pattern: {pattern}. Check custom_pattern in your .todorc or TODO_TREE_CUSTOM_PATTERN."
+    )]
+    CustomPattern {
+        pattern: String,
+        #[source]
+        source: Box<regex::Error>,
+    },
+    #[error("Failed to build include/exclude matcher")]
+    Overrides(#[source] ignore::Error),
+    #[error("Failed to run git. Is it installed and on PATH?")]
+    GitUnavailable(#[source] std::io::Error),
+    #[error("git {command} failed: {stderr}")]
+    Git { command: String, stderr: String },
+    #[error("--since requires a git repository, but {} is not inside one", path.display())]
+    NotARepository { path: PathBuf },
+    #[error(
+        "Could not find a common ancestor of '{reference}' and HEAD. Check that the ref exists (in CI, fetch it with enough history)."
+    )]
+    NoMergeBase {
+        reference: String,
+        #[source]
+        source: Box<Error>,
+    },
+}
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;

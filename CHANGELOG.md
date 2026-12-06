@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## todo-tree-4.0.0
+
+Output flags are reduced to one per question: `--format` sets the output format and `--no-color` turns off color. Combinations that used to resolve silently are now errors.
+
+### Breaking Changes
+
+- `list` (and its `l`/`ls` aliases) is removed. Use `scan --format flat`, or set `"format": "flat"` in `.todorc`. Replace `list --filter TAG` with `scan --tags TAG`, which also accepts several tags. A `--tags` value with no matches that is close to a known tag now prints `No matches for tag 'FIXM' (did you mean 'FIXME'?)` on `scan`, `watch` and `stats`.
+- `--json`, `--flat` and `--plain` are removed from `scan` and `watch`. Use `--format json`, `--format flat`, or `--no-color` (which no longer changes the format).
+- `stats` and `tags` take `--format text|json` instead of `--json`, and `stats --plain` is removed in favor of the global `--no-color`.
+- `CI` no longer switches the output to JSON. It only hides the progress spinner. Pass `--format json` explicitly in CI.
+- The `json` and `flat` config keys (and `TODO_TREE_JSON`/`TODO_TREE_FLAT`) are replaced by `format` (`tree`, `flat`, `json` or `sarif`), which sets the default for `scan` and `watch`. A command-line `--format` now always overrides it. Before, a config `json: true` won over `--flat`.
+- Unknown keys in `.todorc` and unknown `TODO_TREE_*` variables are config errors (exit code `3`) instead of being ignored. The error lists the valid keys.
+- `--group-by-tag` with any format other than `tree` is an error instead of being ignored.
+- `watch --format sarif` is an error. SARIF is a single document, so use `scan --format sarif`.
+- `tags --format` cannot be combined with `--add`, `--remove` or `--reset`, and only one of those three can be given at a time. Before, the first one silently won.
+
+### Fixed
+
+- An invalid `custom_pattern` (in `.todorc` or `TODO_TREE_CUSTOM_PATTERN`) printed a panic and exited with code `101`. It now reports which pattern is invalid and exits with the config error code `3`.
+- `watch` reports invalid `--include`/`--exclude` patterns with the same message as `scan`, and both name which kind of pattern failed (`Invalid include pattern: [`).
+
+### Changed
+
+- `todo-tree` and `tt` are built from one shared library target instead of compiling the whole program twice. The library exposes no API and is not meant to be used as a dependency.
+- `--since` diffs against the merge base in a single `git diff --merge-base` call and computes changes once per scan instead of twice, so it is about twice as fast. It needs git 2.30 or newer, and an unknown ref is reported as `git diff failed: fatal: bad revision '<ref>'`.
+
 ## todo-tree-3.0.0
 
 Consistency release: every command shares the same scan pipeline, flags, and output conventions.

@@ -1,6 +1,6 @@
 [package]
 name = "todo-tree"
-version = "3.0.0"
+version = "4.0.0"
 edition = "2024"
 authors = ["Alexandre Trotel"]
 license = "GPL-3.0-or-later"
@@ -18,7 +18,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "tt"
-path = "src/bin/tt/main.rs"
+path = "src/bin/tt.rs"
 
 [dependencies]
 clap = { version = "4.6", features = ["derive", "env"] }
