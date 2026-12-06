@@ -14,7 +14,7 @@ use std::path::PathBuf;
   tt                                    Scan the current directory\n\
   tt scan ./src --tags TODO,FIXME       Scan for specific tags only\n\
   tt watch --format json > todos.jsonl  Re-scan on save, streaming JSON\n\
-  tt list --filter BUG                  List only BUG items, flat\n\
+  tt scan --format flat --tags BUG      List only BUG items, one per line\n\
   tt stats --no-color                   Summary counts, no color"
 )]
 pub struct Cli {
@@ -80,8 +80,6 @@ pub enum Command {
     Scan(ScanArgs),
     #[command(visible_alias = "w", about = "Watch for file changes and re-scan")]
     Watch(WatchArgs),
-    #[command(visible_alias = "l", visible_alias = "ls", about = "List TODO matches")]
-    List(ListArgs),
     #[command(visible_alias = "t", about = "Manage configured TODO tags")]
     Tags(TagsArgs),
     #[command(about = "Create a default configuration file")]
@@ -159,11 +157,7 @@ pub struct SelectArgs {
 
 #[derive(Args, Debug, Clone, Default)]
 pub struct OutputArgs {
-    #[arg(
-        long,
-        value_enum,
-        help = "Output format [default: tree for scan and watch, flat for list]"
-    )]
+    #[arg(long, value_enum, help = "Output format [default: tree]")]
     pub format: Option<FormatArg>,
     #[arg(
         long,
@@ -221,18 +215,6 @@ pub struct WatchArgs {
         help = "Debounce window in milliseconds before re-scanning after a file change"
     )]
     pub debounce_ms: u64,
-}
-
-#[derive(Args, Debug, Clone, Default)]
-pub struct ListArgs {
-    #[command(flatten)]
-    pub select: SelectArgs,
-    #[command(flatten)]
-    pub output: OutputArgs,
-    #[arg(long, value_name = "TAG", help = "Only show items with this tag")]
-    pub filter: Option<String>,
-    #[command(flatten)]
-    pub fail_on: FailOnArgs,
 }
 
 #[derive(Args, Debug, Clone)]

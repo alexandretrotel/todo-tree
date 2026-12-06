@@ -42,7 +42,6 @@ fn run(bin_name: &'static str) -> Result<()> {
     match cli.command.clone().unwrap_or_default() {
         Command::Scan(args) => commands::scan::run(args, global),
         Command::Watch(args) => commands::watch::run(args, global),
-        Command::List(args) => commands::list::run(args, global),
         Command::Tags(args) => commands::tags::run(args, global),
         Command::Init(args) => commands::init::run(args, global),
         Command::Stats(args) => commands::stats::run(args, global),

@@ -97,12 +97,6 @@ impl ScanResult {
             .flat_map(|(path, items)| items.iter_mut().map(move |item| (path.as_path(), item)))
     }
 
-    pub fn filter_by_tag(&self, tag: &str) -> ScanResult {
-        let mut result = self.clone();
-        result.retain(|_, item| item.tag.eq_ignore_ascii_case(tag));
-        result
-    }
-
     pub fn sort_by(&mut self, order: SortOrder) {
         for items in self.files.values_mut() {
             match order {
@@ -198,27 +192,6 @@ mod tests {
         let files = result.files();
         assert_eq!(files[0].0, Path::new("a.rs"));
         assert_eq!(files[1].0, Path::new("z.rs"));
-    }
-
-    #[test]
-    fn filter_by_tag_keeps_only_matching_items_case_insensitively() {
-        let mut result = ScanResult::default();
-        result.add_file(
-            PathBuf::from("a.rs"),
-            vec![item("TODO", 1), item("FIXME", 2)],
-        );
-
-        let filtered = result.filter_by_tag("todo");
-        assert_eq!(filtered.summary.total_count, 1);
-        assert_eq!(filtered.items().next().unwrap().1.tag, "TODO");
-    }
-
-    #[test]
-    fn filter_by_tag_drops_files_with_no_matches() {
-        let mut result = ScanResult::default();
-        result.add_file(PathBuf::from("a.rs"), vec![item("FIXME", 1)]);
-
-        assert!(result.filter_by_tag("todo").is_empty());
     }
 
     #[test]
