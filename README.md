@@ -23,7 +23,7 @@ tt watch ./src                  # re-scan on file changes
 tt scan --since main            # only TODOs added since main
 tt scan --blame --sort age      # who added each TODO, oldest first
 tt scan --fail-on FIXME,BUG     # exit with code 5 if any are found
-tt list                         # flat list
+tt scan --format flat           # one line per TODO
 tt stats                        # statistics
 tt init                         # create a .todorc.json (--format toml)
 tt completions zsh              # shell completions
@@ -32,7 +32,7 @@ tt man                          # man page
 
 Scans respect `.gitignore`. Two flags control the output:
 
-- `--format` picks the shape: `tree` (default for `scan` and `watch`), `flat` (default for `list`), `json` or `sarif` (not for `watch`). `stats` and `tags` take `--format text|json`.
+- `--format` picks the shape: `tree` (default), `flat`, `json` or `sarif` (not for `watch`). `stats` and `tags` take `--format text|json`.
 - `--no-color` (or a non-empty `NO_COLOR`) turns off colors and hyperlinks.
 
 `--group-by-tag` needs the tree format and is an error with any other. Use `-q` to print only results.
@@ -58,7 +58,7 @@ Run `tt init` or add a `.todorc.json` / `.todorc.toml`:
 }
 ```
 
-Set `"format"` (`tree`, `flat`, `json` or `sarif`) to replace the default output of `scan`, `list` and `watch`. Unknown keys are errors.
+Set `"format"` (`tree`, `flat`, `json` or `sarif`) to replace the default output of `scan` and `watch`. Unknown keys are errors.
 
 Config is searched in the current and parent directories, then in `$XDG_CONFIG_HOME/todo-tree/` or the platform config directory. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` or `TODO_TREE_FORMAT=json` override the file, and CLI flags override both.
 
