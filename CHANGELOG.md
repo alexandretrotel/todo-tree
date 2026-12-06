@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## todo-tree-3.0.1
+
+### Fixed
+
+- An invalid `custom_pattern` (in `.todorc` or `TODO_TREE_CUSTOM_PATTERN`) printed a panic and exited with code `101`. It now reports which pattern is invalid and exits with the config error code `3`.
+- `watch` reports invalid `--include`/`--exclude` patterns with the same message as `scan`, and both name which kind of pattern failed (`Invalid include pattern: [`).
+
+### Changed
+
+- `todo-tree` and `tt` are built from one shared library target instead of compiling the whole program twice. The library exposes no API and is not meant to be used as a dependency.
+
 ## todo-tree-3.0.0
 
 Consistency release: every command shares the same scan pipeline, flags, and output conventions.
