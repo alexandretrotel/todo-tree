@@ -2,7 +2,7 @@ use crate::cli::args::{GlobalOptions, SortOrder, WatchArgs};
 use crate::cli::pipeline::{Pipeline, print_result};
 use crate::render::{OutputFormat, Printer};
 use crate::scanner::{ScanOptions, build_overrides};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use ignore::overrides::Override;
@@ -19,6 +19,9 @@ pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<()> {
     let path = pipeline.path.clone();
 
     let printer = pipeline.printer(output, OutputFormat::Tree, global.quiet)?;
+    if printer.format() == OutputFormat::Sarif {
+        bail!("watch does not support the sarif format; use scan --format sarif");
+    }
     let filter = EventFilter::build(&path, &pipeline.scan_options)?;
     let session = Session {
         pipeline,
