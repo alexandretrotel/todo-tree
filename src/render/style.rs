@@ -1,6 +1,6 @@
 use super::PrintOptions;
-use super::text::{format_blame, now_unix};
-use crate::model::{Priority, TodoItem};
+use super::text::format_blame;
+use crate::model::{Priority, TodoItem, UnixTime};
 use crate::paths::relative_display;
 use owo_colors::{AnsiColors, OwoColorize, Stream, Style};
 use std::fmt::Display;
@@ -106,7 +106,7 @@ pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
         return String::new();
     };
     paint_if(
-        format!(" · {}", format_blame(blame, now_unix())),
+        format!(" · {}", format_blame(blame, UnixTime::now())),
         Style::new().dimmed(),
         options,
     )

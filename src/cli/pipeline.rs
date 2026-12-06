@@ -172,7 +172,7 @@ impl Refinements {
 
     fn apply(&self, result: &mut ScanResult) -> Result<()> {
         if let Some(added) = self.added_lines()? {
-            result.retain(|path, item| git::is_added(&added, path, item.line));
+            result.retain(|path, item| added.contains(path, item.line));
         }
         if let Some(baseline) = &self.baseline {
             baseline.subtract(result, &self.root);

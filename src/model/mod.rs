@@ -2,7 +2,7 @@ mod item;
 mod result;
 mod tags;
 
-pub use item::{Blame, Priority, TodoItem};
+pub use item::{Blame, Priority, Tag, TodoItem, UnixTime};
 pub use result::{ScanResult, SortOrder};
 pub use tags::default_tag_names;
 

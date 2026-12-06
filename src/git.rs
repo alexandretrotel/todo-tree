@@ -1,12 +1,25 @@
 use crate::error::{Error, Result};
-use crate::model::{Blame, ScanResult};
+use crate::model::{Blame, ScanResult, UnixTime};
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub type AddedLines = HashMap<PathBuf, Vec<RangeInclusive<usize>>>;
+#[derive(Debug, Default)]
+pub struct AddedLines(HashMap<PathBuf, Vec<RangeInclusive<usize>>>);
+
+impl AddedLines {
+    pub fn contains(&self, file: &Path, line: usize) -> bool {
+        self.0
+            .get(file)
+            .is_some_and(|ranges| ranges.iter().any(|r| r.contains(&line)))
+    }
+
+    fn add(&mut self, file: PathBuf, lines: RangeInclusive<usize>) {
+        self.0.entry(file).or_default().push(lines);
+    }
+}
 
 fn git(dir: &Path, args: &[&str]) -> Result<String> {
     let output = Command::new("git")
@@ -68,14 +81,14 @@ pub fn added_lines(path: &Path, since: &str) -> Result<AddedLines> {
 
     let untracked = git(&root, &["ls-files", "--others", "--exclude-standard", "-z"])?;
     for file in untracked.split('\0').filter(|f| !f.is_empty()) {
-        added.insert(root.join(file), std::iter::once(1..=usize::MAX).collect());
+        added.add(root.join(file), 1..=usize::MAX);
     }
 
     Ok(added)
 }
 
 fn parse_unified_diff(diff: &str, root: &Path) -> AddedLines {
-    let mut added: AddedLines = HashMap::new();
+    let mut added = AddedLines::default();
     let mut current: Option<PathBuf> = None;
 
     for line in diff.lines() {
@@ -92,7 +105,7 @@ fn parse_unified_diff(diff: &str, root: &Path) -> AddedLines {
             && let Some(file) = &current
             && let Some(range) = parse_hunk_added(hunk)
         {
-            added.entry(file.clone()).or_default().push(range);
+            added.add(file.clone(), range);
         }
     }
 
@@ -135,12 +148,6 @@ fn unquote(path: &str) -> String {
         }
     }
     out
-}
-
-pub fn is_added(added: &AddedLines, file: &Path, line: usize) -> bool {
-    added
-        .get(file)
-        .is_some_and(|ranges| ranges.iter().any(|r| r.contains(&line)))
 }
 
 pub fn blame_result(result: &mut ScanResult) {
@@ -209,7 +216,7 @@ fn blame(file: &Path, lines: &[usize]) -> HashMap<usize, Blame> {
 }
 
 fn parse_porcelain_blame(out: &str) -> HashMap<usize, Blame> {
-    let mut commits: HashMap<String, (Option<String>, Option<i64>)> = HashMap::new();
+    let mut commits: HashMap<String, (Option<String>, Option<UnixTime>)> = HashMap::new();
     let mut result = HashMap::new();
     let mut current: Option<(String, usize)> = None;
 
@@ -245,7 +252,7 @@ fn parse_porcelain_blame(out: &str) -> HashMap<usize, Blame> {
             if let Some(author) = line.strip_prefix("author ") {
                 entry.0 = Some(author.to_string());
             } else if let Some(time) = line.strip_prefix("author-time ") {
-                entry.1 = time.parse().ok();
+                entry.1 = time.parse().ok().map(UnixTime);
             }
         }
     }
@@ -278,16 +285,16 @@ diff --git a/old.rs b/old.rs\n\
 @@ -1 +0,0 @@\n\
 -gone\n";
         let added = parse_unified_diff(diff, Path::new("/repo"));
-        assert_eq!(added.len(), 1);
-        assert!(is_added(&added, Path::new("/repo/src/a.rs"), 3));
-        assert!(!is_added(&added, Path::new("/repo/src/a.rs"), 4));
+        assert!(!added.contains(Path::new("/repo/old.rs"), 1));
+        assert!(added.contains(Path::new("/repo/src/a.rs"), 3));
+        assert!(!added.contains(Path::new("/repo/src/a.rs"), 4));
     }
 
     #[test]
     fn parse_unified_diff_strips_tab_after_names_with_spaces() {
         let diff = "--- /dev/null\n+++ b/src/a b/c.rs\t\n@@ -0,0 +1 @@\n+// BUG: x\n";
         let added = parse_unified_diff(diff, Path::new("/repo"));
-        assert!(is_added(&added, Path::new("/repo/src/a b/c.rs"), 1));
+        assert!(added.contains(Path::new("/repo/src/a b/c.rs"), 1));
     }
 
     #[test]
@@ -307,7 +314,7 @@ diff --git a/old.rs b/old.rs\n\
         );
         let blame = parse_porcelain_blame(&out);
         assert_eq!(blame[&1].author.as_deref(), Some("Alice"));
-        assert_eq!(blame[&1].timestamp, Some(1_700_000_000));
+        assert_eq!(blame[&1].timestamp, Some(UnixTime(1_700_000_000)));
         assert_eq!(blame[&5], Blame::uncommitted());
         assert_eq!(blame[&9].author.as_deref(), Some("Alice"));
     }

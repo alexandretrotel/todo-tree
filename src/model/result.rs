@@ -1,6 +1,7 @@
-use super::item::TodoItem;
+use super::item::{Tag, TodoItem, UnixTime};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SortOrder {
@@ -16,8 +17,8 @@ pub struct ScanSummary {
     pub total_count: usize,
     pub files_with_todos: usize,
     pub files_scanned: usize,
-    pub tag_counts: HashMap<String, usize>,
-    pub duration_ms: u128,
+    pub tag_counts: HashMap<Tag, usize>,
+    pub duration: Duration,
 }
 
 impl ScanSummary {
@@ -112,7 +113,7 @@ impl ScanResult {
                     item.blame
                         .as_ref()
                         .and_then(|b| b.timestamp)
-                        .unwrap_or(i64::MAX)
+                        .unwrap_or(UnixTime(i64::MAX))
                 }),
             }
         }

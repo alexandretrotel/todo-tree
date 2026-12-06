@@ -1,6 +1,8 @@
-use crate::model::Blame;
+use crate::model::{Blame, UnixTime};
+use std::time::Duration;
 
-pub fn format_duration(ms: u128) -> String {
+pub fn format_duration(duration: Duration) -> String {
+    let ms = duration.as_millis();
     if ms < 1000 {
         format!("{}ms", ms)
     } else {
@@ -8,8 +10,8 @@ pub fn format_duration(ms: u128) -> String {
     }
 }
 
-pub fn format_age(timestamp: i64, now: i64) -> String {
-    let days = (now - timestamp).max(0) / 86_400;
+pub fn format_age(timestamp: UnixTime, now: UnixTime) -> String {
+    let days = now.days_since(timestamp);
     match days {
         0 => "today".to_string(),
         1..=59 => format!("{days}d ago"),
@@ -18,7 +20,7 @@ pub fn format_age(timestamp: i64, now: i64) -> String {
     }
 }
 
-pub fn format_blame(blame: &Blame, now: i64) -> String {
+pub fn format_blame(blame: &Blame, now: UnixTime) -> String {
     if blame.is_uncommitted() {
         return "uncommitted".to_string();
     }
@@ -27,13 +29,6 @@ pub fn format_blame(blame: &Blame, now: i64) -> String {
         Some(ts) => format!("{author}, {}", format_age(ts, now)),
         None => author.to_string(),
     }
-}
-
-pub fn now_unix() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 pub fn plural(count: usize, noun: &str) -> String {
@@ -50,32 +45,38 @@ mod tests {
 
     #[test]
     fn format_age_picks_a_readable_unit() {
-        let day = 86_400;
-        assert_eq!(format_age(0, day / 2), "today");
-        assert_eq!(format_age(0, 3 * day), "3d ago");
-        assert_eq!(format_age(0, 90 * day), "3mo ago");
-        assert_eq!(format_age(0, 800 * day), "2y ago");
+        let day = UnixTime::SECONDS_PER_DAY;
+        assert_eq!(format_age(UnixTime(0), UnixTime(day / 2)), "today");
+        assert_eq!(format_age(UnixTime(0), UnixTime(3 * day)), "3d ago");
+        assert_eq!(format_age(UnixTime(0), UnixTime(90 * day)), "3mo ago");
+        assert_eq!(format_age(UnixTime(0), UnixTime(800 * day)), "2y ago");
     }
 
     #[test]
     fn format_blame_describes_uncommitted_lines() {
-        assert_eq!(format_blame(&Blame::uncommitted(), 0), "uncommitted");
+        assert_eq!(
+            format_blame(&Blame::uncommitted(), UnixTime(0)),
+            "uncommitted"
+        );
         let blame = Blame {
             commit: Some("abc".into()),
             author: Some("alice".into()),
-            timestamp: Some(0),
+            timestamp: Some(UnixTime(0)),
         };
-        assert_eq!(format_blame(&blame, 3 * 86_400), "alice, 3d ago");
+        assert_eq!(
+            format_blame(&blame, UnixTime(3 * UnixTime::SECONDS_PER_DAY)),
+            "alice, 3d ago"
+        );
     }
 
     #[test]
     fn format_duration_under_a_second_uses_ms() {
-        assert_eq!(format_duration(250), "250ms");
+        assert_eq!(format_duration(Duration::from_millis(250)), "250ms");
     }
 
     #[test]
     fn format_duration_over_a_second_uses_seconds() {
-        assert_eq!(format_duration(1500), "1.50s");
+        assert_eq!(format_duration(Duration::from_millis(1500)), "1.50s");
     }
 
     #[test]

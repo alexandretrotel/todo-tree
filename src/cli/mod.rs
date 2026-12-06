@@ -8,6 +8,7 @@ mod suggest;
 use anyhow::{Error, Result};
 use args::{Cli, Command};
 use clap::Parser;
+use exit_code::ExitCode;
 use owo_colors::{OwoColorize, Stream, Style};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -18,7 +19,7 @@ pub fn main(bin_name: &'static str) -> ! {
     if let Err(report) = &result {
         report_error(report);
     }
-    std::process::exit(exit_code::exit_code_for(&result));
+    std::process::exit(ExitCode::for_result(&result) as i32);
 }
 
 fn run(bin_name: &'static str) -> Result<()> {

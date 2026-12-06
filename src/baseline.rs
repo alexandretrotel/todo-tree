@@ -24,9 +24,16 @@ struct BaselineItem {
     message: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct BaselineKey {
+    path: String,
+    tag: String,
+    message: String,
+}
+
 #[derive(Debug, Default)]
 pub struct Baseline {
-    counts: HashMap<(String, String, String), usize>,
+    counts: HashMap<BaselineKey, usize>,
 }
 
 impl Baseline {
@@ -46,9 +53,12 @@ impl Baseline {
         let mut counts = HashMap::new();
         for entry in file.files {
             for item in entry.items {
-                *counts
-                    .entry((entry.path.clone(), item.tag, item.message))
-                    .or_insert(0) += 1;
+                let key = BaselineKey {
+                    path: entry.path.clone(),
+                    tag: item.tag,
+                    message: item.message,
+                };
+                *counts.entry(key).or_insert(0) += 1;
             }
         }
         Ok(Self { counts })
@@ -61,7 +71,11 @@ impl Baseline {
         for (path, items) in result.files() {
             let display = relative_display(path, Some(root));
             for (idx, item) in items.iter().enumerate() {
-                let key = (display.clone(), item.tag.clone(), item.message.clone());
+                let key = BaselineKey {
+                    path: display.clone(),
+                    tag: item.tag.to_string(),
+                    message: item.message.clone(),
+                };
                 if let Some(count) = remaining.get_mut(&key)
                     && *count > 0
                 {

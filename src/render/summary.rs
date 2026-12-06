@@ -15,7 +15,7 @@ pub fn print_summary<W: Write>(
         plural(result.summary.total_count, "TODO item"),
         plural(result.summary.files_with_todos, "file"),
         plural(result.summary.files_scanned, "file"),
-        format_duration(result.summary.duration_ms)
+        format_duration(result.summary.duration)
     );
 
     writeln!(

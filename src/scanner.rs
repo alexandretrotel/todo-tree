@@ -87,7 +87,7 @@ impl Scanner {
         for (path, items) in rx {
             result.add_file(path, items);
         }
-        result.summary.duration_ms = start.elapsed().as_millis();
+        result.summary.duration = start.elapsed();
         Ok(result)
     }
 }

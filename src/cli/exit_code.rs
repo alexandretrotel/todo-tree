@@ -1,45 +1,45 @@
 use super::fail_on::FailOnMatched;
+use crate::error::Error;
 use anyhow::Result;
 
-pub const OK: i32 = 0;
-pub const GENERAL: i32 = 1;
-pub const CONFIG: i32 = 3;
-pub const IO: i32 = 4;
-pub const FAIL_ON: i32 = 5;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExitCode {
+    Ok = 0,
+    General = 1,
+    Config = 3,
+    Io = 4,
+    FailOn = 5,
+}
 
-pub fn exit_code_for(result: &Result<()>) -> i32 {
-    let Err(report) = result else {
-        return OK;
-    };
+impl ExitCode {
+    pub fn for_result(result: &Result<()>) -> Self {
+        let Err(report) = result else {
+            return Self::Ok;
+        };
 
-    if report.downcast_ref::<FailOnMatched>().is_some() {
-        return FAIL_ON;
-    }
-
-    for cause in report.chain() {
-        match cause.downcast_ref::<crate::error::Error>() {
-            Some(
-                crate::error::Error::Config { .. }
-                | crate::error::Error::Env(_)
-                | crate::error::Error::CustomPattern { .. },
-            ) => {
-                return CONFIG;
-            }
-            Some(crate::error::Error::Read { .. } | crate::error::Error::Write { .. }) => {
-                return IO;
-            }
-            _ => {}
+        if report.downcast_ref::<FailOnMatched>().is_some() {
+            return Self::FailOn;
         }
-    }
 
-    if report
-        .chain()
-        .any(|cause| cause.downcast_ref::<std::io::Error>().is_some())
-    {
-        return IO;
-    }
+        for cause in report.chain() {
+            match cause.downcast_ref::<Error>() {
+                Some(Error::Config { .. } | Error::Env(_) | Error::CustomPattern { .. }) => {
+                    return Self::Config;
+                }
+                Some(Error::Read { .. } | Error::Write { .. }) => return Self::Io,
+                _ => {}
+            }
+        }
 
-    GENERAL
+        if report
+            .chain()
+            .any(|cause| cause.downcast_ref::<std::io::Error>().is_some())
+        {
+            return Self::Io;
+        }
+
+        Self::General
+    }
 }
 
 #[cfg(test)]
@@ -54,46 +54,46 @@ mod tests {
             tags: vec!["FIXME".into()],
         };
         let result: Result<()> = Err(Report::new(err));
-        assert_eq!(exit_code_for(&result), FAIL_ON);
+        assert_eq!(ExitCode::for_result(&result), ExitCode::FailOn);
     }
 
     #[test]
     fn ok_result_exits_zero() {
-        assert_eq!(exit_code_for(&Ok(())), OK);
+        assert_eq!(ExitCode::for_result(&Ok(())), ExitCode::Ok);
     }
 
     #[test]
     fn io_error_exits_with_io_code() {
         let err = std::io::Error::other("boom");
         let result: Result<()> = Err(Report::new(err));
-        assert_eq!(exit_code_for(&result), IO);
+        assert_eq!(ExitCode::for_result(&result), ExitCode::Io);
     }
 
     #[test]
     fn config_parse_error_exits_with_config_code() {
-        let err = crate::error::Error::Config {
+        let err = Error::Config {
             path: ".todorc".into(),
             source: Box::new(figment::Error::from("bad value".to_string())),
         };
         let result: Result<()> = Err(Report::new(err).context("Failed to load config"));
-        assert_eq!(exit_code_for(&result), CONFIG);
+        assert_eq!(ExitCode::for_result(&result), ExitCode::Config);
     }
 
     #[test]
     fn invalid_custom_pattern_exits_with_config_code() {
         let pattern = String::from("(");
         let source = regex::Regex::new(&pattern).unwrap_err();
-        let err = crate::error::Error::CustomPattern {
+        let err = Error::CustomPattern {
             pattern,
             source: Box::new(source),
         };
         let result: Result<()> = Err(Report::new(err));
-        assert_eq!(exit_code_for(&result), CONFIG);
+        assert_eq!(ExitCode::for_result(&result), ExitCode::Config);
     }
 
     #[test]
     fn unrecognized_error_exits_with_general_code() {
         let result: Result<()> = Err(anyhow!("something went wrong"));
-        assert_eq!(exit_code_for(&result), GENERAL);
+        assert_eq!(ExitCode::for_result(&result), ExitCode::General);
     }
 }

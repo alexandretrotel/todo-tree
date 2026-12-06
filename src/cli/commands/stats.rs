@@ -33,7 +33,7 @@ pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
             "files_with_todos": summary.files_with_todos,
             "files_scanned": summary.files_scanned,
             "tag_counts": tag_counts,
-            "duration_ms": summary.duration_ms,
+            "duration_ms": summary.duration.as_millis(),
             "items_per_file": summary.avg_items_per_file(),
         });
         println!("{}", serde_json::to_string_pretty(&stats)?);
@@ -52,7 +52,7 @@ pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
     println!("  Files scanned:      {}", summary.files_scanned);
     println!(
         "  Scan time:          {}",
-        format_duration(summary.duration_ms)
+        format_duration(summary.duration)
     );
     if summary.files_with_todos > 0 {
         println!("  Avg items per file: {:.2}", summary.avg_items_per_file());

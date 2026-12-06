@@ -1,5 +1,5 @@
 use crate::error::{Error, Result};
-use crate::model::{Priority, TodoItem};
+use crate::model::{Priority, Tag, TodoItem};
 use memchr::{memchr2, memmem};
 use regex::{Regex, RegexBuilder};
 use std::path::Path;
@@ -61,7 +61,7 @@ impl TodoParser {
 
         Some(TodoItem {
             priority: Priority::from_tag(&tag),
-            tag,
+            tag: Tag::new(tag),
             message: captures
                 .get(4)
                 .map(|m| m.as_str().trim().to_string())
