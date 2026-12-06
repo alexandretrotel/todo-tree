@@ -3,7 +3,7 @@ use crate::baseline::Baseline;
 use crate::config::{CliOptions, Config};
 use crate::git;
 use crate::model::ScanResult;
-use crate::parser::TodoParser;
+use crate::parser::{ParserOptions, TodoParser};
 use crate::render::{OutputFormat, PrintOptions, Printer};
 use crate::scanner::{ScanOptions, Scanner};
 use anyhow::{Context, Result};
@@ -60,11 +60,13 @@ impl Pipeline {
         });
         config.tags = normalize_tags(&config.tags);
 
-        let parser = TodoParser::with_options(
+        let parser = TodoParser::new(
             &config.tags,
-            !config.ignore_case,
-            config.require_colon,
-            config.custom_pattern.as_deref(),
+            ParserOptions {
+                ignore_case: config.ignore_case,
+                require_colon: config.require_colon,
+                custom_pattern: config.custom_pattern.as_deref(),
+            },
         );
         let scan_options = ScanOptions {
             include: config.include.clone(),

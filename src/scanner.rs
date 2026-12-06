@@ -156,7 +156,7 @@ impl Scanner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parser::TodoParser;
+    use crate::parser::{ParserOptions, TodoParser};
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -171,7 +171,10 @@ mod tests {
     }
 
     fn parser() -> TodoParser {
-        TodoParser::with_options(&["TODO".to_string(), "FIXME".to_string()], true, true, None)
+        TodoParser::new(
+            &["TODO".to_string(), "FIXME".to_string()],
+            ParserOptions::default(),
+        )
     }
 
     fn scanner(options: ScanOptions) -> Scanner {
