@@ -4,7 +4,6 @@ use crate::parser::TodoParser;
 use ignore::overrides::{Override, OverrideBuilder};
 use ignore::{WalkBuilder, WalkState};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::sync::mpsc;
 use std::time::Instant;
 
@@ -36,16 +35,11 @@ impl Default for ScanOptions {
 pub struct Scanner {
     parser: TodoParser,
     options: ScanOptions,
-    overrides: OnceLock<Override>,
 }
 
 impl Scanner {
     pub fn new(parser: TodoParser, options: ScanOptions) -> Self {
-        Self {
-            parser,
-            options,
-            overrides: OnceLock::new(),
-        }
+        Self { parser, options }
     }
 
     pub fn scan(&self, root: &Path) -> Result<ScanResult> {
@@ -55,82 +49,46 @@ impl Scanner {
             source,
         })?;
 
-        let mut result = ScanResult::default();
+        let options = &self.options;
         let mut builder = WalkBuilder::new(&root);
-
         builder
-            .hidden(!self.options.hidden)
+            .hidden(!options.hidden)
             .filter_entry(|entry| entry.file_name() != ".git")
-            .follow_links(self.options.follow_links)
-            .git_ignore(self.options.respect_gitignore)
-            .git_global(self.options.respect_gitignore)
-            .git_exclude(self.options.respect_gitignore);
-
-        if self.options.max_depth > 0 {
-            builder.max_depth(Some(self.options.max_depth));
-        }
-
-        if self.options.threads > 0 {
-            builder.threads(self.options.threads);
-        }
-
-        if !self.options.include.is_empty() || !self.options.exclude.is_empty() {
-            let overrides = self.build_overrides(&root)?;
+            .follow_links(options.follow_links)
+            .git_ignore(options.respect_gitignore)
+            .git_global(options.respect_gitignore)
+            .git_exclude(options.respect_gitignore)
+            .max_depth((options.max_depth > 0).then_some(options.max_depth))
+            .threads(options.threads);
+        if let Some(overrides) = build_overrides(&root, &options.include, &options.exclude)? {
             builder.overrides(overrides);
         }
 
         let (tx, rx) = mpsc::channel::<(PathBuf, Vec<TodoItem>)>();
-        let parser = &self.parser;
-
         builder.build_parallel().run(|| {
-            let parser = parser.clone();
+            let parser = self.parser.clone();
             let tx = tx.clone();
-
             Box::new(move |entry| {
-                let entry = match entry {
-                    Ok(entry) => entry,
-                    Err(_) => return WalkState::Continue,
+                let Ok(entry) = entry else {
+                    return WalkState::Continue;
                 };
-
                 let path = entry.path();
-
-                if path.is_dir() {
+                if path.is_dir() || entry.file_type().is_some_and(|t| !t.is_file()) {
                     return WalkState::Continue;
                 }
-
-                if let Some(file_type) = entry.file_type()
-                    && !file_type.is_file()
-                {
-                    return WalkState::Continue;
-                }
-
                 let items = parser.parse_file(path).unwrap_or_default();
                 let _ = tx.send((path.to_path_buf(), items));
-
                 WalkState::Continue
             })
         });
-
         drop(tx);
+
+        let mut result = ScanResult::default();
         for (path, items) in rx {
             result.add_file(path, items);
         }
-
         result.summary.duration_ms = start.elapsed().as_millis();
-
         Ok(result)
-    }
-
-    fn build_overrides(&self, root: &Path) -> Result<Override> {
-        if let Some(overrides) = self.overrides.get() {
-            return Ok(overrides.clone());
-        }
-
-        let overrides = build_overrides(root, &self.options.include, &self.options.exclude)?
-            .unwrap_or_else(Override::empty);
-        let _ = self.overrides.set(overrides.clone());
-
-        Ok(overrides)
     }
 }
 
@@ -358,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn scan_reuses_cached_overrides_across_repeated_calls() {
+    fn repeated_scans_apply_include_patterns_each_time() {
         let dir = temp_dir("reused_overrides");
         fs::write(dir.join("a.rs"), "// TODO: rust file\n").unwrap();
         fs::write(dir.join("b.py"), "# TODO: python file\n").unwrap();
