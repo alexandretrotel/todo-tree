@@ -193,11 +193,7 @@ impl OutputArgs {
 }
 
 #[derive(Args, Debug, Clone, Default)]
-pub struct ScanArgs {
-    #[command(flatten)]
-    pub select: SelectArgs,
-    #[command(flatten)]
-    pub output: OutputArgs,
+pub struct FailOnArgs {
     #[arg(
         long,
         value_delimiter = ',',
@@ -205,6 +201,22 @@ pub struct ScanArgs {
         help = "Exit with code 5 if any of these tags are found (comma-separated)"
     )]
     pub fail_on: Option<Vec<String>>,
+}
+
+impl FailOnArgs {
+    pub fn tags(&self) -> Option<&[String]> {
+        self.fail_on.as_deref()
+    }
+}
+
+#[derive(Args, Debug, Clone, Default)]
+pub struct ScanArgs {
+    #[command(flatten)]
+    pub select: SelectArgs,
+    #[command(flatten)]
+    pub output: OutputArgs,
+    #[command(flatten)]
+    pub fail_on: FailOnArgs,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -229,13 +241,8 @@ pub struct ListArgs {
     pub output: OutputArgs,
     #[arg(long, value_name = "TAG", help = "Only show items with this tag")]
     pub filter: Option<String>,
-    #[arg(
-        long,
-        value_delimiter = ',',
-        value_name = "TAGS",
-        help = "Exit with code 5 if any of these tags are found (comma-separated)"
-    )]
-    pub fail_on: Option<Vec<String>>,
+    #[command(flatten)]
+    pub fail_on: FailOnArgs,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -270,28 +277,20 @@ pub struct StatsArgs {
     pub json: bool,
     #[arg(long, help = "No color")]
     pub plain: bool,
-    #[arg(
-        long,
-        value_delimiter = ',',
-        value_name = "TAGS",
-        help = "Exit with code 5 if any of these tags are found (comma-separated)"
-    )]
-    pub fail_on: Option<Vec<String>>,
+    #[command(flatten)]
+    pub fail_on: FailOnArgs,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
 pub enum SortOrder {
-    #[value(name = "file", help = "Sort by file path")]
+    #[value(help = "Sort by file path")]
     #[default]
     File,
-    #[value(name = "line", help = "Sort by line number")]
+    #[value(help = "Sort by line number")]
     Line,
-    #[value(name = "priority", help = "Sort by tag priority")]
+    #[value(help = "Sort by tag priority")]
     Priority,
-    #[value(
-        name = "age",
-        help = "Sort by age from git blame, oldest first (implies --blame)"
-    )]
+    #[value(help = "Sort by age from git blame, oldest first (implies --blame)")]
     Age,
 }
 
@@ -332,9 +331,9 @@ impl From<SortOrder> for crate::model::SortOrder {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
 pub enum ConfigFormat {
     #[default]
-    #[value(name = "json", help = "Generate JSON config")]
+    #[value(help = "Generate JSON config")]
     Json,
-    #[value(name = "toml", help = "Generate TOML config")]
+    #[value(help = "Generate TOML config")]
     Toml,
 }
 

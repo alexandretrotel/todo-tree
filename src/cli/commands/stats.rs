@@ -37,7 +37,7 @@ pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
             "items_per_file": summary.avg_items_per_file(),
         });
         println!("{}", serde_json::to_string_pretty(&stats)?);
-        return check_fail_on(&result, args.fail_on.as_deref());
+        return check_fail_on(&result, args.fail_on.tags());
     }
 
     let heading = |text: &str| {
@@ -79,5 +79,5 @@ pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
         );
     }
 
-    check_fail_on(&result, args.fail_on.as_deref())
+    check_fail_on(&result, args.fail_on.tags())
 }

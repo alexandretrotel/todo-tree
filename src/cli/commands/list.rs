@@ -27,5 +27,5 @@ pub fn run(args: ListArgs, global: &GlobalOptions) -> Result<()> {
     let printer = pipeline.printer(output, OutputFormat::Flat, global.quiet);
     print_result(&printer, &result, global.quiet)?;
 
-    check_fail_on(&result, args.fail_on.as_deref())
+    check_fail_on(&result, args.fail_on.tags())
 }
