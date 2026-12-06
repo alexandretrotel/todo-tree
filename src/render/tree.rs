@@ -1,6 +1,7 @@
 use super::PrintOptions;
 use super::style::{
-    author_prefix, blame_suffix, colorize_tag, paint, styled_line, styled_location, styled_path,
+    author_prefix, blame_suffix, colorize_tag, paint, paint_if, styled_author, styled_line,
+    styled_location, styled_path,
 };
 use crate::model::{ScanResult, TodoItem};
 use owo_colors::Style;
@@ -116,12 +117,7 @@ fn print_file_header<W: Write>(
     is_last: bool,
     options: &PrintOptions,
 ) -> io::Result<()> {
-    let count = format!("({item_count})");
-    let count = if options.colored {
-        paint(&count, Style::new().dimmed())
-    } else {
-        count
-    };
+    let count = paint_if(format!("({item_count})"), Style::new().dimmed(), options);
     writeln!(
         writer,
         "{} {} {}",
@@ -139,18 +135,9 @@ fn print_tree_item<W: Write>(
     path: &Path,
     options: &PrintOptions,
 ) -> io::Result<()> {
-    let author = match &item.author {
-        Some(author) => {
-            let text = format!("({author})");
-            let text = if options.colored {
-                paint(&text, Style::new().yellow())
-            } else {
-                text
-            };
-            format!(" {text}")
-        }
-        None => String::new(),
-    };
+    let author = styled_author(item, options)
+        .map(|author| format!(" {author}"))
+        .unwrap_or_default();
 
     writeln!(
         writer,

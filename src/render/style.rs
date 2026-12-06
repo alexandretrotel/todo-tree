@@ -20,7 +20,7 @@ pub fn priority_to_color(priority: Priority) -> AnsiColors {
     }
 }
 
-fn paint_if(text: String, style: Style, options: &PrintOptions) -> String {
+pub fn paint_if(text: String, style: Style, options: &PrintOptions) -> String {
     if options.colored {
         paint(&text, style)
     } else {
@@ -86,16 +86,19 @@ pub fn colorize_tag(tag: &str, options: &PrintOptions) -> String {
     paint(tag, Style::new().color(color).bold())
 }
 
+pub fn styled_author(item: &TodoItem, options: &PrintOptions) -> Option<String> {
+    let author = item.author.as_ref()?;
+    Some(paint_if(
+        format!("({author})"),
+        Style::new().yellow(),
+        options,
+    ))
+}
+
 pub fn author_prefix(item: &TodoItem, options: &PrintOptions) -> String {
-    let Some(author) = &item.author else {
-        return String::new();
-    };
-    let text = format!("({author})");
-    if options.colored {
-        format!("{} ", paint(&text, Style::new().yellow()))
-    } else {
-        format!("{text} ")
-    }
+    styled_author(item, options)
+        .map(|author| format!("{author} "))
+        .unwrap_or_default()
 }
 
 pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {

@@ -1,5 +1,5 @@
 use super::PrintOptions;
-use super::style::{colorize_tag, paint};
+use super::style::{colorize_tag, paint_if};
 use super::text::{format_duration, plural};
 use crate::model::ScanResult;
 use owo_colors::Style;
@@ -18,11 +18,11 @@ pub fn print_summary<W: Write>(
         format_duration(result.summary.duration_ms)
     );
 
-    if options.colored {
-        writeln!(writer, "{}", paint(&summary_line, Style::new().bold()))?;
-    } else {
-        writeln!(writer, "{}", summary_line)?;
-    }
+    writeln!(
+        writer,
+        "{}",
+        paint_if(summary_line, Style::new().bold(), options)
+    )?;
 
     if !result.summary.tag_counts.is_empty() {
         let breakdown: Vec<String> = result
