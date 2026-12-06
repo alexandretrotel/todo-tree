@@ -94,7 +94,7 @@ pub struct CliOptions {
     pub no_require_colon: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
     #[serde(deserialize_with = "list")]
@@ -116,8 +116,26 @@ pub struct Config {
     pub require_colon: bool,
 }
 
-impl Config {
-    pub fn new() -> Self {
+const LOCAL_CONFIG_NAMES: [&str; 3] = [".todorc", ".todorc.json", ".todorc.toml"];
+const GLOBAL_CONFIG_NAMES: [&str; 2] = ["config.json", "config.toml"];
+
+fn local_config(dir: &Path) -> Option<PathBuf> {
+    LOCAL_CONFIG_NAMES
+        .iter()
+        .map(|name| dir.join(name))
+        .find(|path| path.exists())
+}
+
+fn global_config() -> Option<PathBuf> {
+    let dir = config_home()?.join("todo-tree");
+    GLOBAL_CONFIG_NAMES
+        .iter()
+        .map(|name| dir.join(name))
+        .find(|path| path.exists())
+}
+
+impl Default for Config {
+    fn default() -> Self {
         Self {
             tags: default_tag_names(),
             include: Vec::new(),
@@ -130,41 +148,23 @@ impl Config {
             require_colon: true,
         }
     }
+}
 
+impl Config {
     pub fn load(start_path: &Path) -> Result<Option<Self>> {
-        let local_configs = [
-            start_path.join(".todorc"),
-            start_path.join(".todorc.json"),
-            start_path.join(".todorc.toml"),
-        ];
-
-        for config_path in &local_configs {
-            if config_path.exists() {
-                return Self::load_from_file(config_path).map(Some);
-            }
+        if let Some(path) = local_config(start_path) {
+            return Self::load_from_file(&path).map(Some);
         }
 
-        if let Some(parent) = start_path.parent()
-            && parent != start_path
-            && let Ok(Some(config)) = Self::load(parent)
+        if let Some(path) = start_path.ancestors().skip(1).find_map(local_config)
+            && let Ok(config) = Self::load_from_file(&path)
         {
             return Ok(Some(config));
         }
 
-        if let Some(config_dir) = config_home() {
-            let global_configs = [
-                config_dir.join("todo-tree").join("config.json"),
-                config_dir.join("todo-tree").join("config.toml"),
-            ];
-
-            for config_path in &global_configs {
-                if config_path.exists() {
-                    return Self::load_from_file(config_path).map(Some);
-                }
-            }
-        }
-
-        Ok(None)
+        global_config()
+            .map(|path| Self::load_from_file(&path))
+            .transpose()
     }
 
     pub fn load_from_file(path: &Path) -> Result<Self> {
@@ -177,7 +177,7 @@ impl Config {
         let is_json = extension == "json"
             || (extension != "toml" && serde_json::from_str::<serde_json::Value>(&content).is_ok());
 
-        let figment = Figment::from(Serialized::defaults(Self::new()));
+        let figment = Figment::from(Serialized::defaults(Self::default()));
         let figment = if is_json {
             figment.merge(Json::string(&content))
         } else {
@@ -191,55 +191,27 @@ impl Config {
     }
 
     pub fn merge_with_cli(&mut self, cli: CliOptions) {
-        if let Some(tags) = cli.tags
-            && !tags.is_empty()
-        {
+        if let Some(tags) = cli.tags.filter(|tags| !tags.is_empty()) {
             self.tags = tags;
         }
-
-        if let Some(include) = cli.include
-            && !include.is_empty()
-        {
+        if let Some(include) = cli.include.filter(|include| !include.is_empty()) {
             self.include = include;
         }
-
-        if let Some(exclude) = cli.exclude
-            && !exclude.is_empty()
-        {
+        if let Some(exclude) = cli.exclude {
             self.exclude.extend(exclude);
         }
-
-        if cli.json {
-            self.json = true;
-        }
-
-        if cli.flat {
-            self.flat = true;
-        }
-
-        if cli.no_color {
-            self.no_color = true;
-        }
-
-        if cli.ignore_case {
-            self.ignore_case = true;
-        }
-
-        if cli.no_require_colon {
-            self.require_colon = false;
-        }
+        self.json |= cli.json;
+        self.flat |= cli.flat;
+        self.no_color |= cli.no_color;
+        self.ignore_case |= cli.ignore_case;
+        self.require_colon &= !cli.no_require_colon;
     }
 
     pub fn load_or_default(path: &Path, config_path: Option<&Path>) -> Result<Self> {
-        let mut config = if let Some(config_path) = config_path {
-            Self::load_from_file(config_path)?
-        } else {
-            match Self::load(path)? {
-                Some(config) => config,
-                None => Self::new(),
-            }
+        let mut config = match config_path {
+            Some(config_path) => Self::load_from_file(config_path)?,
+            None => Self::load(path)?.unwrap_or_default(),
         };
-
         config.apply_env_overrides()?;
         Ok(config)
     }
@@ -271,19 +243,7 @@ impl Config {
             path: PathBuf::from("."),
             source,
         })?;
-        let config_files = [
-            current_dir.join(".todorc"),
-            current_dir.join(".todorc.json"),
-            current_dir.join(".todorc.toml"),
-        ];
-
-        for path in &config_files {
-            if path.exists() {
-                return self.save(path);
-            }
-        }
-
-        let path = current_dir.join(".todorc.json");
+        let path = local_config(&current_dir).unwrap_or_else(|| current_dir.join(".todorc.json"));
         self.save(&path)
     }
 
@@ -361,8 +321,10 @@ mod tests {
     #[test]
     fn save_then_load_round_trips_toml() {
         let path = temp_path("roundtrip").with_extension("toml");
-        let mut config = Config::new();
-        config.tags = vec!["NOTE".to_string()];
+        let config = Config {
+            tags: vec!["NOTE".to_string()],
+            ..Config::default()
+        };
 
         config.save(&path).unwrap();
         let loaded = Config::load_from_file(&path).unwrap();
@@ -429,8 +391,8 @@ mod tests {
     }
 
     #[test]
-    fn new_returns_strict_defaults() {
-        let config = Config::new();
+    fn default_returns_strict_defaults() {
+        let config = Config::default();
         assert_eq!(config.tags, default_tag_names());
         assert!(config.include.is_empty());
         assert!(config.exclude.is_empty());
@@ -543,7 +505,7 @@ mod tests {
     #[test]
     fn save_writes_json_for_non_toml_extension() {
         let path = temp_path("save_json").with_extension("json");
-        let config = Config::new();
+        let config = Config::default();
 
         config.save(&path).unwrap();
         let content = fs::read_to_string(&path).unwrap();
@@ -554,8 +516,10 @@ mod tests {
 
     #[test]
     fn merge_with_cli_applies_every_override() {
-        let mut config = Config::new();
-        config.exclude = vec!["existing/**".to_string()];
+        let mut config = Config {
+            exclude: vec!["existing/**".to_string()],
+            ..Config::default()
+        };
 
         config.merge_with_cli(CliOptions {
             tags: Some(vec!["CUSTOM".to_string()]),
@@ -583,8 +547,8 @@ mod tests {
 
     #[test]
     fn merge_with_cli_is_a_no_op_with_default_options() {
-        let config_before = Config::new();
-        let mut config = Config::new();
+        let config_before = Config::default();
+        let mut config = Config::default();
 
         config.merge_with_cli(CliOptions::default());
 
@@ -622,8 +586,10 @@ mod tests {
         let _lock = TODO_TREE_ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
-        let mut config = Config::new();
-        config.exclude = vec!["existing/**".to_string()];
+        let mut config = Config {
+            exclude: vec!["existing/**".to_string()],
+            ..Config::default()
+        };
 
         unsafe {
             std::env::set_var("TODO_TREE_TAGS", "CUSTOM, OTHER");
@@ -656,8 +622,8 @@ mod tests {
         let _lock = TODO_TREE_ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
-        let before = Config::new();
-        let mut config = Config::new();
+        let before = Config::default();
+        let mut config = Config::default();
         config.apply_env_overrides().unwrap();
 
         assert_eq!(config.tags, before.tags);
@@ -672,7 +638,7 @@ mod tests {
 
     #[test]
     fn merge_with_cli_ignores_empty_tag_and_include_overrides() {
-        let mut config = Config::new();
+        let mut config = Config::default();
         let original_tags = config.tags.clone();
 
         config.merge_with_cli(CliOptions {
