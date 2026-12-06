@@ -15,15 +15,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Run Todo Tree
         id: todos
-        uses: alexandretrotel/todo-tree-action@v1
+        uses: alexandretrotel/todo-tree-action@v2
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          new-only: true
           sarif: true
 
       - name: Upload SARIF to code scanning
