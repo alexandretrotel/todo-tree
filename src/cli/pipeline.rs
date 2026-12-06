@@ -1,13 +1,15 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
+use super::suggest::closest_match;
 use crate::baseline::Baseline;
 use crate::config::{CliOptions, Config};
 use crate::git;
-use crate::model::ScanResult;
+use crate::model::{ScanResult, default_tag_names};
 use crate::parser::{ParserOptions, TodoParser};
 use crate::render::{OutputFormat, PrintOptions, Printer};
 use crate::scanner::{ScanOptions, Scanner};
 use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
+use std::cell::Cell;
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -18,6 +20,8 @@ pub struct Pipeline {
     pub scan_options: ScanOptions,
     scanner: Scanner,
     refinements: Refinements,
+    tag_typos: Vec<(String, String)>,
+    tag_typos_reported: Cell<bool>,
 }
 
 impl Pipeline {
@@ -31,6 +35,7 @@ impl Pipeline {
         })?;
 
         let mut config = Config::load_or_default(&path, global.config.as_deref())?;
+        let known_tags = normalize_tags(&[config.tags.clone(), default_tag_names()].concat());
         config.merge_with_cli(CliOptions {
             tags: select.tags.clone(),
             include: select.include.clone(),
@@ -40,6 +45,7 @@ impl Pipeline {
             no_require_colon: select.no_require_colon,
         });
         config.tags = normalize_tags(&config.tags);
+        let tag_typos = tag_typos(select.tags.as_deref().unwrap_or_default(), &known_tags);
 
         let parser = TodoParser::new(
             &config.tags,
@@ -66,13 +72,26 @@ impl Pipeline {
             path,
             config,
             refinements,
+            tag_typos,
+            tag_typos_reported: Cell::new(false),
         })
     }
 
     pub fn run(&self, quiet: bool) -> Result<ScanResult> {
         let mut result = scan_with_progress(&self.scanner, &self.path, show_progress(quiet))?;
         self.refinements.apply(&mut result)?;
+        if !quiet && !self.tag_typos_reported.replace(true) {
+            self.report_tag_typos(&result);
+        }
         Ok(result)
+    }
+
+    fn report_tag_typos(&self, result: &ScanResult) {
+        for (tag, suggestion) in &self.tag_typos {
+            if !result.summary.tag_counts.contains_key(tag.as_str()) {
+                eprintln!("No matches for tag '{tag}' (did you mean '{suggestion}'?)");
+            }
+        }
     }
 
     pub fn printer(
@@ -125,6 +144,17 @@ fn normalize_tags(tags: &[String]) -> Vec<String> {
     tags.iter()
         .map(|tag| tag.trim().to_uppercase())
         .filter(|tag| !tag.is_empty() && seen.insert(tag.clone()))
+        .collect()
+}
+
+fn tag_typos(requested: &[String], known: &[String]) -> Vec<(String, String)> {
+    normalize_tags(requested)
+        .into_iter()
+        .filter(|tag| !known.contains(tag))
+        .filter_map(|tag| {
+            let suggestion = closest_match(&tag, known.iter().map(String::as_str))?.to_string();
+            Some((tag, suggestion))
+        })
         .collect()
 }
 
@@ -203,4 +233,24 @@ fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<S
         spinner.finish_and_clear();
         Ok(handle.join().expect("scan thread panicked")?)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tags(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| name.to_string()).collect()
+    }
+
+    #[test]
+    fn tag_typos_suggests_the_closest_known_tag() {
+        let typos = tag_typos(&tags(&["fixm", "TODO"]), &tags(&["TODO", "FIXME"]));
+        assert_eq!(typos, vec![("FIXM".to_string(), "FIXME".to_string())]);
+    }
+
+    #[test]
+    fn tag_typos_ignores_new_tags_with_no_close_match() {
+        assert!(tag_typos(&tags(&["SECURITY"]), &tags(&["TODO", "FIXME"])).is_empty());
+    }
 }
