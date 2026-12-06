@@ -32,7 +32,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<String> {
 
     if !output.status.success() {
         return Err(Error::Git {
-            command: args.join(" "),
+            command: args[0].to_string(),
             stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
         });
     }
@@ -54,98 +54,90 @@ pub fn toplevel(path: &Path) -> Option<PathBuf> {
 }
 
 pub fn added_lines(path: &Path, since: &str) -> Result<AddedLines> {
-    let dir = work_dir(path);
-    let root = toplevel(path).ok_or_else(|| Error::NotARepository {
-        path: path.to_path_buf(),
-    })?;
-
-    let base = git(dir, &["merge-base", since, "HEAD"]).map_err(|source| Error::NoMergeBase {
-        reference: since.to_string(),
-        source: Box::new(source),
-    })?;
-    let base = base.trim();
-
+    let dir = work_dir(path)
+        .canonicalize()
+        .map_err(|source| Error::Read {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    let untracked =
+        git(&dir, &["ls-files", "--others", "--exclude-standard", "-z"]).map_err(|error| {
+            match error {
+                Error::Git { .. } => Error::NotARepository {
+                    path: path.to_path_buf(),
+                },
+                other => other,
+            }
+        })?;
     let diff = git(
-        dir,
+        &dir,
         &[
             "diff",
+            "--merge-base",
+            since,
             "-U0",
             "--no-color",
             "--no-ext-diff",
             "-M",
-            base,
+            "--no-prefix",
+            "--relative",
             "--",
         ],
-    )?;
-    let mut added = parse_unified_diff(&diff, &root);
+    )
+    .map_err(|source| Error::NoMergeBase {
+        reference: since.to_string(),
+        source: Box::new(source),
+    })?;
 
-    let untracked = git(&root, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let mut added = parse_unified_diff(&diff, &dir);
     for file in untracked.split('\0').filter(|f| !f.is_empty()) {
-        added.add(root.join(file), 1..=usize::MAX);
+        added.add(dir.join(file), 1..=usize::MAX);
     }
-
     Ok(added)
 }
 
 fn parse_unified_diff(diff: &str, root: &Path) -> AddedLines {
     let mut added = AddedLines::default();
-    let mut current: Option<PathBuf> = None;
-
+    let mut file = None;
     for line in diff.lines() {
         if let Some(target) = line.strip_prefix("+++ ") {
             let target = target.strip_suffix('\t').unwrap_or(target);
-            current = if target == "/dev/null" {
-                None
-            } else {
-                let target = unquote(target);
-                let target = target.strip_prefix("b/").unwrap_or(&target);
-                Some(root.join(target))
-            };
+            file = (target != "/dev/null").then(|| root.join(unquote(target)));
         } else if let Some(hunk) = line.strip_prefix("@@ ")
-            && let Some(file) = &current
-            && let Some(range) = parse_hunk_added(hunk)
+            && let Some(file) = &file
+            && let Some(range) = added_range(hunk)
         {
             added.add(file.clone(), range);
         }
     }
-
     added
 }
 
-fn parse_hunk_added(hunk: &str) -> Option<RangeInclusive<usize>> {
-    let plus = hunk.split_whitespace().find(|part| part.starts_with('+'))?;
-    let mut parts = plus[1..].splitn(2, ',');
-    let start: usize = parts.next()?.parse().ok()?;
-    let count: usize = match parts.next() {
-        Some(count) => count.parse().ok()?,
-        None => 1,
-    };
-
-    if count == 0 {
-        None
-    } else {
-        Some(start..=start + count - 1)
-    }
+fn added_range(hunk: &str) -> Option<RangeInclusive<usize>> {
+    let (_, new) = hunk.split_once(" +")?;
+    let new = new.split(' ').next()?;
+    let (start, count) = new.split_once(',').unwrap_or((new, "1"));
+    let (start, count): (usize, usize) = (start.parse().ok()?, count.parse().ok()?);
+    (count > 0).then(|| start..=start + count - 1)
 }
 
 fn unquote(path: &str) -> String {
     let Some(inner) = path.strip_prefix('"').and_then(|p| p.strip_suffix('"')) else {
         return path.to_string();
     };
-
     let mut out = String::with_capacity(inner.len());
-    let mut chars = inner.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
+    let mut escaped = false;
+    for c in inner.chars() {
+        match (escaped, c) {
+            (true, 't') => out.push('\t'),
+            (true, 'n') => out.push('\n'),
+            (false, '\\') => {
+                escaped = true;
+                continue;
+            }
+            (_, c) => out.push(c),
         }
-        match chars.next() {
-            Some('t') => out.push('\t'),
-            Some('n') => out.push('\n'),
-            Some(other) => out.push(other),
-            None => {}
-        }
+        escaped = false;
     }
     out
 }
@@ -265,22 +257,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_hunk_added_handles_counts() {
-        assert_eq!(parse_hunk_added("-1,2 +3,4 @@"), Some(3..=6));
-        assert_eq!(parse_hunk_added("-1 +7 @@"), Some(7..=7));
-        assert_eq!(parse_hunk_added("-5,2 +4,0 @@"), None);
+    fn added_range_handles_counts() {
+        assert_eq!(added_range("-1,2 +3,4 @@"), Some(3..=6));
+        assert_eq!(added_range("-1 +7 @@ fn a() {}"), Some(7..=7));
+        assert_eq!(added_range("-5,2 +4,0 @@"), None);
     }
 
     #[test]
     fn parse_unified_diff_collects_ranges_per_file() {
-        let diff = "diff --git a/src/a.rs b/src/a.rs\n\
---- a/src/a.rs\n\
-+++ b/src/a.rs\n\
+        let diff = "diff --git src/a.rs src/a.rs\n\
+--- src/a.rs\n\
++++ src/a.rs\n\
 @@ -1,0 +2,2 @@\n\
 +// TODO: one\n\
 +// TODO: two\n\
-diff --git a/old.rs b/old.rs\n\
---- a/old.rs\n\
+diff --git old.rs old.rs\n\
+--- old.rs\n\
 +++ /dev/null\n\
 @@ -1 +0,0 @@\n\
 -gone\n";
@@ -292,15 +284,15 @@ diff --git a/old.rs b/old.rs\n\
 
     #[test]
     fn parse_unified_diff_strips_tab_after_names_with_spaces() {
-        let diff = "--- /dev/null\n+++ b/src/a b/c.rs\t\n@@ -0,0 +1 @@\n+// BUG: x\n";
+        let diff = "--- /dev/null\n+++ src/a b/c.rs\t\n@@ -0,0 +1 @@\n+// BUG: x\n";
         let added = parse_unified_diff(diff, Path::new("/repo"));
         assert!(added.contains(Path::new("/repo/src/a b/c.rs"), 1));
     }
 
     #[test]
     fn unquote_handles_escapes() {
-        assert_eq!(unquote("\"b/a\\tb.rs\""), "b/a\tb.rs");
-        assert_eq!(unquote("b/plain.rs"), "b/plain.rs");
+        assert_eq!(unquote("\"a\\tb\\\\c\\\"d.rs\""), "a\tb\\c\"d.rs");
+        assert_eq!(unquote("plain.rs"), "plain.rs");
     }
 
     #[test]
