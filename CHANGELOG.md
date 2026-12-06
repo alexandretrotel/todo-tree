@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `todo-tree` and `tt` are built from one shared library target instead of compiling the whole program twice. The library exposes no API and is not meant to be used as a dependency.
+- `--since` diffs against the merge base in a single `git diff --merge-base` call and computes changes once per scan instead of twice, so it is about twice as fast. It needs git 2.30 or newer, and an unknown ref is reported as `git diff failed: fatal: bad revision '<ref>'`.
 
 ## todo-tree-3.0.0
 
