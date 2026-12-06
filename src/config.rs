@@ -270,6 +270,28 @@ mod tests {
 
     static XDG_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+    fn set_env(key: &str, value: Option<&std::ffi::OsStr>) {
+        unsafe {
+            match value {
+                Some(value) => std::env::set_var(key, value),
+                None => std::env::remove_var(key),
+            }
+        }
+    }
+
+    fn with_xdg<T>(value: Option<&Path>, f: impl FnOnce() -> T) -> T {
+        let _lock = XDG_ENV_LOCK.lock().unwrap();
+        let previous = std::env::var_os("XDG_CONFIG_HOME");
+        set_env("XDG_CONFIG_HOME", value.map(Path::as_os_str));
+        let result = f();
+        set_env("XDG_CONFIG_HOME", previous.as_deref());
+        result
+    }
+
+    fn platform_config_dir() -> Option<PathBuf> {
+        BaseDirs::new().map(|d| d.config_dir().to_path_buf())
+    }
+
     fn temp_path(name: &str) -> std::path::PathBuf {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -292,18 +314,8 @@ mod tests {
 
     #[test]
     fn config_home_prefers_xdg_config_home_when_set() {
-        let _lock = XDG_ENV_LOCK.lock().unwrap();
         let dir = temp_path("xdg");
-
-        unsafe {
-            std::env::set_var("XDG_CONFIG_HOME", &dir);
-        }
-        let resolved = config_home();
-        unsafe {
-            std::env::remove_var("XDG_CONFIG_HOME");
-        }
-
-        assert_eq!(resolved, Some(dir));
+        assert_eq!(with_xdg(Some(&dir), config_home), Some(dir));
     }
 
     #[test]
@@ -350,43 +362,14 @@ mod tests {
 
     #[test]
     fn config_home_falls_back_to_platform_dir_when_xdg_unset() {
-        let _lock = XDG_ENV_LOCK.lock().unwrap();
-        let previous = std::env::var_os("XDG_CONFIG_HOME");
-        unsafe {
-            std::env::remove_var("XDG_CONFIG_HOME");
-        }
-        let resolved = config_home();
-        unsafe {
-            match &previous {
-                Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
-                None => std::env::remove_var("XDG_CONFIG_HOME"),
-            }
-        }
-
-        assert_eq!(
-            resolved,
-            BaseDirs::new().map(|d| d.config_dir().to_path_buf())
-        );
+        assert_eq!(with_xdg(None, config_home), platform_config_dir());
     }
 
     #[test]
     fn config_home_falls_back_when_xdg_is_empty() {
-        let _lock = XDG_ENV_LOCK.lock().unwrap();
-        let previous = std::env::var_os("XDG_CONFIG_HOME");
-        unsafe {
-            std::env::set_var("XDG_CONFIG_HOME", "");
-        }
-        let resolved = config_home();
-        unsafe {
-            match &previous {
-                Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
-                None => std::env::remove_var("XDG_CONFIG_HOME"),
-            }
-        }
-
         assert_eq!(
-            resolved,
-            BaseDirs::new().map(|d| d.config_dir().to_path_buf())
+            with_xdg(Some(Path::new("")), config_home),
+            platform_config_dir()
         );
     }
 
@@ -406,23 +389,12 @@ mod tests {
 
     #[test]
     fn load_returns_none_when_nothing_found_anywhere() {
-        let _lock = XDG_ENV_LOCK.lock().unwrap();
         let empty_xdg = temp_path("empty_xdg");
         fs::create_dir_all(&empty_xdg).unwrap();
         let scan_dir = temp_path("no_config_anywhere");
         fs::create_dir_all(&scan_dir).unwrap();
 
-        let previous = std::env::var_os("XDG_CONFIG_HOME");
-        unsafe {
-            std::env::set_var("XDG_CONFIG_HOME", &empty_xdg);
-        }
-        let result = Config::load(&scan_dir);
-        unsafe {
-            match &previous {
-                Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
-                None => std::env::remove_var("XDG_CONFIG_HOME"),
-            }
-        }
+        let result = with_xdg(Some(&empty_xdg), || Config::load(&scan_dir));
         let _ = fs::remove_dir_all(&empty_xdg);
         let _ = fs::remove_dir_all(&scan_dir);
 
@@ -431,26 +403,14 @@ mod tests {
 
     #[test]
     fn load_falls_back_to_global_config_dir() {
-        let _lock = XDG_ENV_LOCK.lock().unwrap();
         let xdg_dir = temp_path("global_xdg");
         let todo_tree_dir = xdg_dir.join("todo-tree");
         fs::create_dir_all(&todo_tree_dir).unwrap();
         fs::write(todo_tree_dir.join("config.json"), r#"{"tags": ["GLOBAL"]}"#).unwrap();
-
         let scan_dir = temp_path("global_scan_target");
         fs::create_dir_all(&scan_dir).unwrap();
 
-        let previous = std::env::var_os("XDG_CONFIG_HOME");
-        unsafe {
-            std::env::set_var("XDG_CONFIG_HOME", &xdg_dir);
-        }
-        let result = Config::load(&scan_dir);
-        unsafe {
-            match &previous {
-                Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
-                None => std::env::remove_var("XDG_CONFIG_HOME"),
-            }
-        }
+        let result = with_xdg(Some(&xdg_dir), || Config::load(&scan_dir));
         let _ = fs::remove_dir_all(&xdg_dir);
         let _ = fs::remove_dir_all(&scan_dir);
 
@@ -575,9 +535,7 @@ mod tests {
             "TODO_TREE_IGNORE_CASE",
             "TODO_TREE_REQUIRE_COLON",
         ] {
-            unsafe {
-                std::env::remove_var(var);
-            }
+            set_env(var, None);
         }
     }
 
@@ -591,16 +549,14 @@ mod tests {
             ..Config::default()
         };
 
-        unsafe {
-            std::env::set_var("TODO_TREE_TAGS", "CUSTOM, OTHER");
-            std::env::set_var("TODO_TREE_INCLUDE", "*.rs");
-            std::env::set_var("TODO_TREE_EXCLUDE", "extra/**");
-            std::env::set_var("TODO_TREE_JSON", "true");
-            std::env::set_var("TODO_TREE_FLAT", "1");
-            std::env::set_var("TODO_TREE_NO_COLOR", "true");
-            std::env::set_var("TODO_TREE_IGNORE_CASE", "true");
-            std::env::set_var("TODO_TREE_REQUIRE_COLON", "false");
-        }
+        set_env("TODO_TREE_TAGS", Some("CUSTOM, OTHER".as_ref()));
+        set_env("TODO_TREE_INCLUDE", Some("*.rs".as_ref()));
+        set_env("TODO_TREE_EXCLUDE", Some("extra/**".as_ref()));
+        set_env("TODO_TREE_JSON", Some("true".as_ref()));
+        set_env("TODO_TREE_FLAT", Some("1".as_ref()));
+        set_env("TODO_TREE_NO_COLOR", Some("true".as_ref()));
+        set_env("TODO_TREE_IGNORE_CASE", Some("true".as_ref()));
+        set_env("TODO_TREE_REQUIRE_COLON", Some("false".as_ref()));
         config.apply_env_overrides().unwrap();
         clear_todo_tree_env();
 
