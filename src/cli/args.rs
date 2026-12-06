@@ -11,11 +11,11 @@ use std::path::PathBuf;
     long_about = "A CLI tool to find and display TODO-style comments in your codebase\n\
 \n\
 \x1b[1m\x1b[4mExamples:\x1b[0m\n\
-  tt                              Scan the current directory\n\
-  tt scan ./src --tags TODO,FIXME Scan for specific tags only\n\
-  tt watch --json > todos.jsonl   Re-scan on save, streaming JSON\n\
-  tt list --filter BUG            List only BUG items, flat\n\
-  tt stats --no-color             Summary counts, no color"
+  tt                                    Scan the current directory\n\
+  tt scan ./src --tags TODO,FIXME       Scan for specific tags only\n\
+  tt watch --format json > todos.jsonl  Re-scan on save, streaming JSON\n\
+  tt list --filter BUG                  List only BUG items, flat\n\
+  tt stats --no-color                   Summary counts, no color"
 )]
 pub struct Cli {
     #[command(flatten)]
@@ -135,7 +135,7 @@ pub struct SelectArgs {
         long,
         value_name = "FILE",
         value_hint = ValueHint::FilePath,
-        help = "Hide TODOs already recorded in FILE, a saved `scan --json` output"
+        help = "Hide TODOs already recorded in FILE, a saved `scan --format json` output"
     )]
     pub baseline: Option<PathBuf>,
     #[arg(
@@ -159,20 +159,10 @@ pub struct SelectArgs {
 
 #[derive(Args, Debug, Clone, Default)]
 pub struct OutputArgs {
-    #[arg(long, help = "Output results in JSON format (same as --format json)")]
-    pub json: bool,
-    #[arg(long, help = "Print one line per item (same as --format flat)")]
-    pub flat: bool,
-    #[arg(
-        long,
-        help = "No color or hyperlinks; defaults to flat output unless --format or --json is set"
-    )]
-    pub plain: bool,
     #[arg(
         long,
         value_enum,
-        conflicts_with_all = ["json", "flat"],
-        help = "Output format [default: tree for scan and watch, flat for list; json when CI is set]"
+        help = "Output format [default: tree for scan and watch, flat for list]"
     )]
     pub format: Option<FormatArg>,
     #[arg(

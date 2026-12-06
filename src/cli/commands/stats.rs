@@ -1,6 +1,6 @@
 use crate::cli::args::{GlobalOptions, ReportFormat, StatsArgs};
 use crate::cli::fail_on::check_fail_on;
-use crate::cli::pipeline::{OutputFlags, Pipeline};
+use crate::cli::pipeline::Pipeline;
 use crate::model::Priority;
 use crate::render::style::{paint, priority_to_color};
 use crate::render::text::format_duration;
@@ -9,7 +9,7 @@ use owo_colors::Style;
 use serde_json::json;
 
 pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
-    let pipeline = Pipeline::new(&args.select, global, OutputFlags::default())?;
+    let pipeline = Pipeline::new(&args.select, global, false)?;
     let result = pipeline.run(global.quiet)?;
     let summary = &result.summary;
     let tags = summary.sorted_tag_counts();

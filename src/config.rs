@@ -1,5 +1,6 @@
 use crate::error::{Error, Result};
 use crate::model::default_tag_names;
+use crate::render::OutputFormat;
 use directories::BaseDirs;
 use figment::Figment;
 use figment::providers::{Env, Format, Json, Serialized, Toml};
@@ -87,8 +88,6 @@ pub struct CliOptions {
     pub tags: Option<Vec<String>>,
     pub include: Option<Vec<String>>,
     pub exclude: Option<Vec<String>>,
-    pub json: bool,
-    pub flat: bool,
     pub no_color: bool,
     pub ignore_case: bool,
     pub no_require_colon: bool,
@@ -103,10 +102,8 @@ pub struct Config {
     pub include: Vec<String>,
     #[serde(deserialize_with = "list")]
     pub exclude: Vec<String>,
-    #[serde(deserialize_with = "flag")]
-    pub json: bool,
-    #[serde(deserialize_with = "flag")]
-    pub flat: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<OutputFormat>,
     #[serde(deserialize_with = "flag")]
     pub no_color: bool,
     pub custom_pattern: Option<String>,
@@ -140,8 +137,7 @@ impl Default for Config {
             tags: default_tag_names(),
             include: Vec::new(),
             exclude: Vec::new(),
-            json: false,
-            flat: false,
+            format: None,
             no_color: false,
             custom_pattern: None,
             ignore_case: false,
@@ -200,8 +196,6 @@ impl Config {
         if let Some(exclude) = cli.exclude {
             self.exclude.extend(exclude);
         }
-        self.json |= cli.json;
-        self.flat |= cli.flat;
         self.no_color |= cli.no_color;
         self.ignore_case |= cli.ignore_case;
         self.require_colon &= !cli.no_require_colon;
@@ -313,6 +307,38 @@ mod tests {
     }
 
     #[test]
+    fn load_from_file_parses_format() {
+        let path = temp_path("format").with_extension("toml");
+        fs::write(&path, "format = \"sarif\"\n").unwrap();
+
+        let config = Config::load_from_file(&path).unwrap();
+        let _ = fs::remove_file(&path);
+
+        assert_eq!(config.format, Some(OutputFormat::Sarif));
+    }
+
+    #[test]
+    fn load_from_file_rejects_an_unknown_format() {
+        let path = temp_path("bad_format").with_extension("json");
+        fs::write(&path, r#"{"format": "yaml"}"#).unwrap();
+
+        let result = Config::load_from_file(&path);
+        let _ = fs::remove_file(&path);
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn save_omits_an_unset_format() {
+        let path = temp_path("no_format").with_extension("toml");
+        Config::default().save(&path).unwrap();
+        let content = fs::read_to_string(&path).unwrap();
+        let _ = fs::remove_file(&path);
+
+        assert!(!content.contains("format"), "{content}");
+    }
+
+    #[test]
     fn config_home_prefers_xdg_config_home_when_set() {
         let dir = temp_path("xdg");
         assert_eq!(with_xdg(Some(&dir), config_home), Some(dir));
@@ -379,8 +405,7 @@ mod tests {
         assert_eq!(config.tags, default_tag_names());
         assert!(config.include.is_empty());
         assert!(config.exclude.is_empty());
-        assert!(!config.json);
-        assert!(!config.flat);
+        assert!(config.format.is_none());
         assert!(!config.no_color);
         assert!(config.custom_pattern.is_none());
         assert!(!config.ignore_case);
@@ -485,8 +510,6 @@ mod tests {
             tags: Some(vec!["CUSTOM".to_string()]),
             include: Some(vec!["*.rs".to_string()]),
             exclude: Some(vec!["extra/**".to_string()]),
-            json: true,
-            flat: true,
             no_color: true,
             ignore_case: true,
             no_require_colon: true,
@@ -498,8 +521,6 @@ mod tests {
             config.exclude,
             vec!["existing/**".to_string(), "extra/**".to_string()]
         );
-        assert!(config.json);
-        assert!(config.flat);
         assert!(config.no_color);
         assert!(config.ignore_case);
         assert!(!config.require_colon);
@@ -515,8 +536,7 @@ mod tests {
         assert_eq!(config.tags, config_before.tags);
         assert_eq!(config.include, config_before.include);
         assert_eq!(config.exclude, config_before.exclude);
-        assert_eq!(config.json, config_before.json);
-        assert_eq!(config.flat, config_before.flat);
+        assert_eq!(config.format, config_before.format);
         assert_eq!(config.no_color, config_before.no_color);
         assert_eq!(config.ignore_case, config_before.ignore_case);
         assert_eq!(config.require_colon, config_before.require_colon);
@@ -529,8 +549,7 @@ mod tests {
             "TODO_TREE_TAGS",
             "TODO_TREE_INCLUDE",
             "TODO_TREE_EXCLUDE",
-            "TODO_TREE_JSON",
-            "TODO_TREE_FLAT",
+            "TODO_TREE_FORMAT",
             "TODO_TREE_NO_COLOR",
             "TODO_TREE_IGNORE_CASE",
             "TODO_TREE_REQUIRE_COLON",
@@ -552,8 +571,7 @@ mod tests {
         set_env("TODO_TREE_TAGS", Some("CUSTOM, OTHER".as_ref()));
         set_env("TODO_TREE_INCLUDE", Some("*.rs".as_ref()));
         set_env("TODO_TREE_EXCLUDE", Some("extra/**".as_ref()));
-        set_env("TODO_TREE_JSON", Some("true".as_ref()));
-        set_env("TODO_TREE_FLAT", Some("1".as_ref()));
+        set_env("TODO_TREE_FORMAT", Some("flat".as_ref()));
         set_env("TODO_TREE_NO_COLOR", Some("true".as_ref()));
         set_env("TODO_TREE_IGNORE_CASE", Some("true".as_ref()));
         set_env("TODO_TREE_REQUIRE_COLON", Some("false".as_ref()));
@@ -566,11 +584,22 @@ mod tests {
             config.exclude,
             vec!["existing/**".to_string(), "extra/**".to_string()]
         );
-        assert!(config.json);
-        assert!(config.flat);
+        assert_eq!(config.format, Some(OutputFormat::Flat));
         assert!(config.no_color);
         assert!(config.ignore_case);
         assert!(!config.require_colon);
+    }
+
+    #[test]
+    fn apply_env_overrides_rejects_an_unknown_format() {
+        let _lock = TODO_TREE_ENV_LOCK.lock().unwrap();
+        clear_todo_tree_env();
+
+        set_env("TODO_TREE_FORMAT", Some("yaml".as_ref()));
+        let result = Config::default().apply_env_overrides();
+        clear_todo_tree_env();
+
+        assert!(matches!(result, Err(Error::Env(_))));
     }
 
     #[test]
@@ -585,8 +614,7 @@ mod tests {
         assert_eq!(config.tags, before.tags);
         assert_eq!(config.include, before.include);
         assert_eq!(config.exclude, before.exclude);
-        assert_eq!(config.json, before.json);
-        assert_eq!(config.flat, before.flat);
+        assert_eq!(config.format, before.format);
         assert_eq!(config.no_color, before.no_color);
         assert_eq!(config.ignore_case, before.ignore_case);
         assert_eq!(config.require_colon, before.require_colon);

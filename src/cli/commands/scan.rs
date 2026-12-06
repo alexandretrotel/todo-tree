@@ -6,12 +6,12 @@ use anyhow::Result;
 
 pub fn run(args: ScanArgs, global: &GlobalOptions) -> Result<()> {
     let output = &args.output;
-    let pipeline = Pipeline::new(&args.select, global, output.into())?;
+    let pipeline = Pipeline::new(&args.select, global, output.wants_blame())?;
 
     let mut result = pipeline.run(global.quiet)?;
     result.sort_by(output.sort.into());
 
-    let printer = pipeline.printer(output, OutputFormat::Tree, global.quiet);
+    let printer = pipeline.printer(output, OutputFormat::Tree, global.quiet)?;
     print_result(&printer, &result, global.quiet)?;
 
     check_fail_on(&result, args.fail_on.tags())

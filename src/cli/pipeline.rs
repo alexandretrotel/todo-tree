@@ -12,23 +12,6 @@ use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-#[derive(Debug, Clone, Copy, Default)]
-pub struct OutputFlags {
-    pub json: bool,
-    pub flat: bool,
-    pub blame: bool,
-}
-
-impl From<&OutputArgs> for OutputFlags {
-    fn from(output: &OutputArgs) -> Self {
-        Self {
-            json: output.json,
-            flat: output.flat,
-            blame: output.wants_blame(),
-        }
-    }
-}
-
 pub struct Pipeline {
     pub path: PathBuf,
     pub config: Config,
@@ -38,7 +21,7 @@ pub struct Pipeline {
 }
 
 impl Pipeline {
-    pub fn new(select: &SelectArgs, global: &GlobalOptions, flags: OutputFlags) -> Result<Self> {
+    pub fn new(select: &SelectArgs, global: &GlobalOptions, blame: bool) -> Result<Self> {
         let path = select.path.clone().unwrap_or_else(|| PathBuf::from("."));
         let path = path.canonicalize().with_context(|| {
             format!(
@@ -52,8 +35,6 @@ impl Pipeline {
             tags: select.tags.clone(),
             include: select.include.clone(),
             exclude: select.exclude.clone(),
-            json: flags.json,
-            flat: flags.flat,
             no_color: global.no_color,
             ignore_case: select.ignore_case,
             no_require_colon: select.no_require_colon,
@@ -77,7 +58,7 @@ impl Pipeline {
             threads: 0,
             respect_gitignore: true,
         };
-        let refinements = Refinements::new(select, flags.blame, &path)?;
+        let refinements = Refinements::new(select, blame, &path)?;
 
         Ok(Self {
             scanner: Scanner::new(parser, scan_options.clone()),
@@ -94,10 +75,19 @@ impl Pipeline {
         Ok(result)
     }
 
-    pub fn printer(&self, output: &OutputArgs, default: OutputFormat, quiet: bool) -> Printer {
-        let format = self.resolve_format(output, default);
-        let colored = !self.config.no_color && !output.plain;
-        Printer::new(PrintOptions {
+    pub fn printer(
+        &self,
+        output: &OutputArgs,
+        default: OutputFormat,
+        quiet: bool,
+    ) -> Result<Printer> {
+        let format = output
+            .format
+            .map(OutputFormat::from)
+            .or(self.config.format)
+            .unwrap_or(default);
+        let colored = !self.config.no_color;
+        Ok(Printer::new(PrintOptions {
             format,
             colored,
             full_paths: false,
@@ -105,17 +95,7 @@ impl Pipeline {
             base_path: Some(output_base(format, &self.path)),
             show_summary: !quiet && format.is_human(),
             group_by_tag: output.group_by_tag,
-        })
-    }
-
-    fn resolve_format(&self, output: &OutputArgs, default: OutputFormat) -> OutputFormat {
-        match output.format {
-            Some(format) => format.into(),
-            None if self.config.json => OutputFormat::Json,
-            None if self.config.flat || output.plain => OutputFormat::Flat,
-            None if is_ci() => OutputFormat::Json,
-            None => default,
-        }
+        }))
     }
 }
 
@@ -127,7 +107,7 @@ pub fn print_result(printer: &Printer, result: &ScanResult, quiet: bool) -> Resu
     Ok(())
 }
 
-pub fn is_ci() -> bool {
+fn is_ci() -> bool {
     match std::env::var("CI") {
         Ok(value) => !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"),
         Err(_) => false,

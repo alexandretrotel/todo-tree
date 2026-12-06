@@ -15,11 +15,11 @@ use std::time::Duration;
 
 pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<()> {
     let output = &args.output;
-    let pipeline = Pipeline::new(&args.select, global, output.into())?;
+    let pipeline = Pipeline::new(&args.select, global, output.wants_blame())?;
     let path = pipeline.path.clone();
 
+    let printer = pipeline.printer(output, OutputFormat::Tree, global.quiet)?;
     let filter = EventFilter::build(&path, &pipeline.scan_options)?;
-    let printer = pipeline.printer(output, OutputFormat::Tree, global.quiet);
     let session = Session {
         pipeline,
         sort: output.sort,

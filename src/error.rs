@@ -24,7 +24,7 @@ pub enum Error {
     Env(#[source] Box<figment::Error>),
     #[error("Failed to serialize config: {0}")]
     SerializeConfig(String),
-    #[error("Invalid baseline {}. It should be the output of `todo-tree scan --json`.", path.display())]
+    #[error("Invalid baseline {}. It should be the output of `todo-tree scan --format json`.", path.display())]
     Baseline {
         path: PathBuf,
         #[source]

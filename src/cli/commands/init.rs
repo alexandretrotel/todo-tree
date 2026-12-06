@@ -28,8 +28,8 @@ pub fn run(args: InitArgs, global: &GlobalOptions) -> Result<()> {
     println!("  - tags: List of tags to search for");
     println!("  - include: File patterns to include");
     println!("  - exclude: File patterns to exclude");
-    println!("  - json: Default to JSON output");
-    println!("  - flat: Default to flat output");
+    println!("  - format: Default output format (tree, flat, json or sarif)");
+    println!("  - no_color: Disable colored output");
 
     Ok(())
 }

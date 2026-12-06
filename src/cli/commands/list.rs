@@ -7,7 +7,7 @@ use anyhow::Result;
 
 pub fn run(args: ListArgs, global: &GlobalOptions) -> Result<()> {
     let output = &args.output;
-    let pipeline = Pipeline::new(&args.select, global, output.into())?;
+    let pipeline = Pipeline::new(&args.select, global, output.wants_blame())?;
 
     let mut result = pipeline.run(global.quiet)?;
     result.sort_by(output.sort.into());
@@ -24,7 +24,7 @@ pub fn run(args: ListArgs, global: &GlobalOptions) -> Result<()> {
         }
     }
 
-    let printer = pipeline.printer(output, OutputFormat::Flat, global.quiet);
+    let printer = pipeline.printer(output, OutputFormat::Flat, global.quiet)?;
     print_result(&printer, &result, global.quiet)?;
 
     check_fail_on(&result, args.fail_on.tags())
