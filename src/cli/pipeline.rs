@@ -151,27 +151,17 @@ struct Refinements {
 
 impl Refinements {
     fn new(select: &SelectArgs, blame: bool, root: &Path) -> Result<Self> {
-        let baseline = select.baseline.as_deref().map(Baseline::load).transpose()?;
-        let refinements = Self {
+        Ok(Self {
             root: root.to_path_buf(),
             since: select.since.clone(),
-            baseline,
+            baseline: select.baseline.as_deref().map(Baseline::load).transpose()?,
             blame,
-        };
-        refinements.added_lines()?;
-        Ok(refinements)
-    }
-
-    fn added_lines(&self) -> Result<Option<git::AddedLines>> {
-        self.since
-            .as_deref()
-            .map(|since| git::added_lines(&self.root, since))
-            .transpose()
-            .map_err(Into::into)
+        })
     }
 
     fn apply(&self, result: &mut ScanResult) -> Result<()> {
-        if let Some(added) = self.added_lines()? {
+        if let Some(since) = &self.since {
+            let added = git::added_lines(&self.root, since)?;
             result.retain(|path, item| added.contains(path, item.line));
         }
         if let Some(baseline) = &self.baseline {
