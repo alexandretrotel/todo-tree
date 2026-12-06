@@ -57,6 +57,7 @@
           pkg-config
           cargo-deny
           cargo-edit
+          cargo-nextest
           cargo-watch
           cargo-flamegraph
           rust-analyzer
