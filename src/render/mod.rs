@@ -24,6 +24,15 @@ impl OutputFormat {
     pub fn is_human(self) -> bool {
         matches!(self, Self::Tree | Self::Flat)
     }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Tree => "tree",
+            Self::Flat => "flat",
+            Self::Json => "json",
+            Self::Sarif => "sarif",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

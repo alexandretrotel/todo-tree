@@ -6,7 +6,7 @@ use crate::model::ScanResult;
 use crate::parser::{ParserOptions, TodoParser};
 use crate::render::{OutputFormat, PrintOptions, Printer};
 use crate::scanner::{ScanOptions, Scanner};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
@@ -86,6 +86,12 @@ impl Pipeline {
             .map(OutputFormat::from)
             .or(self.config.format)
             .unwrap_or(default);
+        if output.group_by_tag && format != OutputFormat::Tree {
+            bail!(
+                "--group-by-tag only applies to the tree format, but the output format is {}",
+                format.name()
+            );
+        }
         let colored = !self.config.no_color;
         Ok(Printer::new(PrintOptions {
             format,

@@ -172,7 +172,7 @@ pub struct OutputArgs {
     pub blame: bool,
     #[arg(long, default_value = "file", help = "Sort order for results")]
     pub sort: SortOrder,
-    #[arg(long, help = "Group output by tag")]
+    #[arg(long, help = "Group output by tag (tree format only)")]
     pub group_by_tag: bool,
 }
 
