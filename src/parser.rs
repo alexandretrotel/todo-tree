@@ -28,96 +28,49 @@ impl Default for ParserOptions<'_> {
 pub struct TodoParser {
     pattern: Option<Regex>,
     tags: Vec<String>,
-    tag_bytes: Vec<Vec<u8>>,
     case_sensitive: bool,
 }
 
 impl TodoParser {
     pub fn new(tags: &[String], options: ParserOptions) -> Result<Self> {
-        let case_sensitive = !options.ignore_case;
-        let pattern = Self::build_pattern(
-            tags,
-            case_sensitive,
-            options.require_colon,
-            options.custom_pattern,
-        )?;
-        let tag_bytes = tags.iter().map(|tag| tag.as_bytes().to_vec()).collect();
+        let pattern = if tags.is_empty() {
+            None
+        } else {
+            Some(build_regex(tags, options)?)
+        };
         Ok(Self {
             pattern,
             tags: tags.to_vec(),
-            tag_bytes,
-            case_sensitive,
+            case_sensitive: !options.ignore_case,
         })
     }
 
-    fn build_pattern(
-        tags: &[String],
-        case_sensitive: bool,
-        require_colon: bool,
-        custom_regex: Option<&str>,
-    ) -> Result<Option<Regex>> {
-        if tags.is_empty() {
-            return Ok(None);
-        }
-
-        let escaped_tags: Vec<String> = tags.iter().map(|t| regex::escape(t)).collect();
-        let tags_alternation = escaped_tags.join("|");
-
-        let mut base_pattern = custom_regex.unwrap_or(DEFAULT_REGEX).to_string();
-        if custom_regex.is_none() && !require_colon {
-            base_pattern = base_pattern.replace(":(.*)", r"(?:\s*$|(?:(?::|\s+)(.*)))");
-        }
-
-        let pattern_string = base_pattern.replace("$TAGS", &tags_alternation);
-        let regex = RegexBuilder::new(&pattern_string)
-            .case_insensitive(!case_sensitive)
-            .multi_line(true)
-            .build()
-            .map_err(|source| Error::CustomPattern {
-                pattern: custom_regex.unwrap_or(DEFAULT_REGEX).to_string(),
-                source: Box::new(source),
-            })?;
-
-        Ok(Some(regex))
-    }
-
     pub fn parse_line(&self, line: &str, line_number: usize) -> Option<TodoItem> {
-        let pattern = self.pattern.as_ref()?;
-        if let Some(captures) = pattern.captures(line) {
-            let tag_match = captures.get(2)?;
-            let author = captures.get(3).map(|m| m.as_str().to_string());
-            let message = captures
+        let captures = self.pattern.as_ref()?.captures(line)?;
+        let tag_match = captures.get(2)?;
+        let tag = tag_match.as_str();
+        let tag = if self.case_sensitive {
+            tag.to_string()
+        } else {
+            self.tags
+                .iter()
+                .find(|t| t.eq_ignore_ascii_case(tag))
+                .cloned()
+                .unwrap_or_else(|| tag.to_string())
+        };
+
+        Some(TodoItem {
+            priority: Priority::from_tag(&tag),
+            tag,
+            message: captures
                 .get(4)
                 .map(|m| m.as_str().trim().to_string())
-                .unwrap_or_default();
-
-            let tag = tag_match.as_str().to_string();
-            let column = tag_match.start() + 1;
-
-            let normalized_tag = if self.case_sensitive {
-                tag
-            } else {
-                self.tags
-                    .iter()
-                    .find(|t| t.eq_ignore_ascii_case(&tag))
-                    .cloned()
-                    .unwrap_or(tag)
-            };
-
-            let priority = Priority::from_tag(&normalized_tag);
-
-            return Some(TodoItem {
-                tag: normalized_tag,
-                message,
-                line: line_number,
-                column,
-                author,
-                priority,
-                blame: None,
-            });
-        }
-
-        None
+                .unwrap_or_default(),
+            line: line_number,
+            column: tag_match.start() + 1,
+            author: captures.get(3).map(|m| m.as_str().to_string()),
+            blame: None,
+        })
     }
 
     pub fn parse_content(&self, content: &str) -> Vec<TodoItem> {
@@ -131,7 +84,11 @@ impl TodoParser {
     pub fn parse_file(&self, path: &Path) -> std::io::Result<Vec<TodoItem>> {
         let bytes = std::fs::read(path)?;
 
-        if !contains_any_tag_bytes(&bytes, &self.tag_bytes, self.case_sensitive) {
+        let mentions_tag = self
+            .tags
+            .iter()
+            .any(|tag| contains_tag(&bytes, tag.as_bytes(), self.case_sensitive));
+        if !mentions_tag {
             return Ok(Vec::new());
         }
 
@@ -141,12 +98,31 @@ impl TodoParser {
     }
 }
 
-fn contains_any_tag_bytes(haystack: &[u8], tags: &[Vec<u8>], case_sensitive: bool) -> bool {
-    tags.iter()
-        .any(|tag| contains_tag_bytes(haystack, tag, case_sensitive))
+fn build_regex(tags: &[String], options: ParserOptions) -> Result<Regex> {
+    let template = options.custom_pattern.unwrap_or(DEFAULT_REGEX);
+    let template = if options.custom_pattern.is_none() && !options.require_colon {
+        template.replace(":(.*)", r"(?:\s*$|(?:(?::|\s+)(.*)))")
+    } else {
+        template.to_string()
+    };
+
+    let alternation = tags
+        .iter()
+        .map(|tag| regex::escape(tag))
+        .collect::<Vec<_>>()
+        .join("|");
+
+    RegexBuilder::new(&template.replace("$TAGS", &alternation))
+        .case_insensitive(options.ignore_case)
+        .multi_line(true)
+        .build()
+        .map_err(|source| Error::CustomPattern {
+            pattern: options.custom_pattern.unwrap_or(DEFAULT_REGEX).to_string(),
+            source: Box::new(source),
+        })
 }
 
-fn contains_tag_bytes(haystack: &[u8], needle: &[u8], case_sensitive: bool) -> bool {
+fn contains_tag(haystack: &[u8], needle: &[u8], case_sensitive: bool) -> bool {
     if needle.is_empty() || haystack.len() < needle.len() {
         return false;
     }
