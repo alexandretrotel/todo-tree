@@ -30,9 +30,14 @@ tt completions zsh              # shell completions
 tt man                          # man page
 ```
 
-Scans respect `.gitignore`. Use `--format tree|flat|json|sarif` (or `--json`, `--flat`, `--plain`) to change the output, `--no-color` or `NO_COLOR` to disable colors, and `-q` to print only results. When `CI` is set, output defaults to JSON.
+Scans respect `.gitignore`. Two flags control the output:
 
-To stop TODOs from piling up in an existing codebase, save a baseline with `tt scan --json > todo-baseline.json` and run `tt scan --baseline todo-baseline.json --fail-on TODO,FIXME` in CI: only TODOs added after the baseline count.
+- `--format` picks the shape: `tree` (default for `scan` and `watch`), `flat` (default for `list`), `json` or `sarif` (not for `watch`). `stats` and `tags` take `--format text|json`.
+- `--no-color` (or a non-empty `NO_COLOR`) turns off colors and hyperlinks.
+
+`--group-by-tag` needs the tree format and is an error with any other. Use `-q` to print only results.
+
+To stop TODOs from piling up in an existing codebase, save a baseline with `tt scan --format json > todo-baseline.json` and run `tt scan --baseline todo-baseline.json --fail-on TODO,FIXME` in CI: only TODOs added after the baseline count.
 
 By default a tag must be uppercase and followed by a colon (`TODO:` or `TODO(john):`). Relax this with `--ignore-case` and `--no-require-colon`.
 
@@ -47,12 +52,15 @@ Run `tt init` or add a `.todorc.json` / `.todorc.toml`:
   "tags": ["TODO", "FIXME", "BUG", "NOTE", "HACK", "WARN", "PERF"],
   "include": ["*.rs", "*.ts"],
   "exclude": ["target/**", "node_modules/**"],
+  "no_color": false,
   "ignore_case": false,
   "require_colon": true
 }
 ```
 
-Config is searched in the current and parent directories, then in `$XDG_CONFIG_HOME/todo-tree/` or the platform config directory. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` override the file, and CLI flags override both.
+Set `"format"` (`tree`, `flat`, `json` or `sarif`) to replace the default output of `scan`, `list` and `watch`. Unknown keys are errors.
+
+Config is searched in the current and parent directories, then in `$XDG_CONFIG_HOME/todo-tree/` or the platform config directory. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` or `TODO_TREE_FORMAT=json` override the file, and CLI flags override both.
 
 ## Acknowledgments
 
