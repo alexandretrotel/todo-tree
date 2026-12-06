@@ -126,31 +126,42 @@ impl Scanner {
             return Ok(overrides.clone());
         }
 
-        let mut override_builder = OverrideBuilder::new(root);
-        for pattern in &self.options.include {
-            override_builder
-                .add(pattern)
-                .map_err(|source| Error::Pattern {
-                    pattern: pattern.clone(),
-                    source,
-                })?;
-        }
-
-        for pattern in &self.options.exclude {
-            let exclude_pattern = format!("!{}", pattern);
-            override_builder
-                .add(&exclude_pattern)
-                .map_err(|source| Error::Pattern {
-                    pattern: pattern.clone(),
-                    source,
-                })?;
-        }
-
-        let overrides = override_builder.build().map_err(Error::Overrides)?;
+        let overrides = build_overrides(root, &self.options.include, &self.options.exclude)?
+            .unwrap_or_else(Override::empty);
         let _ = self.overrides.set(overrides.clone());
 
         Ok(overrides)
     }
+}
+
+pub fn build_overrides(
+    root: &Path,
+    include: &[String],
+    exclude: &[String],
+) -> Result<Option<Override>> {
+    if include.is_empty() && exclude.is_empty() {
+        return Ok(None);
+    }
+
+    let mut builder = OverrideBuilder::new(root);
+    for pattern in include {
+        builder.add(pattern).map_err(|source| Error::Pattern {
+            kind: "include",
+            pattern: pattern.clone(),
+            source,
+        })?;
+    }
+    for pattern in exclude {
+        builder
+            .add(&format!("!{pattern}"))
+            .map_err(|source| Error::Pattern {
+                kind: "exclude",
+                pattern: pattern.clone(),
+                source,
+            })?;
+    }
+
+    builder.build().map(Some).map_err(Error::Overrides)
 }
 
 #[cfg(test)]

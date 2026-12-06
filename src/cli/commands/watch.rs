@@ -1,11 +1,11 @@
 use crate::cli::args::{GlobalOptions, SortOrder, WatchArgs};
 use crate::cli::pipeline::{Pipeline, print_result};
 use crate::render::{OutputFormat, Printer};
-use crate::scanner::ScanOptions;
+use crate::scanner::{ScanOptions, build_overrides};
 use anyhow::{Context, Result};
 use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
-use ignore::overrides::{Override, OverrideBuilder};
+use ignore::overrides::Override;
 use notify_debouncer_mini::notify::RecursiveMode;
 use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, new_debouncer};
 use std::io::{self, Write};
@@ -116,23 +116,7 @@ impl EventFilter {
             Gitignore::empty()
         };
 
-        let overrides = if !options.include.is_empty() || !options.exclude.is_empty() {
-            let mut builder = OverrideBuilder::new(root);
-            for pattern in &options.include {
-                builder
-                    .add(pattern)
-                    .with_context(|| format!("Invalid include pattern: {}", pattern))?;
-            }
-            for pattern in &options.exclude {
-                let exclude_pattern = format!("!{}", pattern);
-                builder
-                    .add(&exclude_pattern)
-                    .with_context(|| format!("Invalid exclude pattern: {}", pattern))?;
-            }
-            Some(builder.build()?)
-        } else {
-            None
-        };
+        let overrides = build_overrides(root, &options.include, &options.exclude)?;
 
         Ok(Self {
             root: root.to_path_buf(),

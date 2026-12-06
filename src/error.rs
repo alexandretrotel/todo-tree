@@ -30,8 +30,9 @@ pub enum Error {
         #[source]
         source: serde_json::Error,
     },
-    #[error("Invalid pattern: {pattern}")]
+    #[error("Invalid {kind} pattern: {pattern}")]
     Pattern {
+        kind: &'static str,
         pattern: String,
         #[source]
         source: ignore::Error,
