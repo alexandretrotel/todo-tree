@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub type AddedLines = HashMap<PathBuf, Vec<RangeInclusive<usize>>>;
 
@@ -153,28 +154,26 @@ pub fn blame_result(result: &mut ScanResult) {
         .map(|n| n.get())
         .unwrap_or(4)
         .min(files.len().max(1));
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let blamed = std::sync::Mutex::new(HashMap::new());
-
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                loop {
-                    let idx = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((path, lines)) = files.get(idx) else {
-                        break;
-                    };
-                    let info = blame(path, lines);
-                    blamed
-                        .lock()
-                        .expect("blame results lock poisoned")
-                        .insert(path.clone(), info);
-                }
-            });
-        }
+    let next = AtomicUsize::new(0);
+    let blamed: HashMap<&Path, HashMap<usize, Blame>> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    while let Some((path, lines)) = files.get(next.fetch_add(1, Ordering::Relaxed))
+                    {
+                        done.push((path.as_path(), blame(path, lines)));
+                    }
+                    done
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().expect("blame thread panicked"))
+            .collect()
     });
 
-    let blamed = blamed.into_inner().expect("blame results lock poisoned");
     for (path, item) in result.items_mut() {
         if let Some(info) = blamed.get(path) {
             item.blame = info.get(&item.line).cloned();
@@ -182,7 +181,7 @@ pub fn blame_result(result: &mut ScanResult) {
     }
 }
 
-pub fn blame(file: &Path, lines: &[usize]) -> HashMap<usize, Blame> {
+fn blame(file: &Path, lines: &[usize]) -> HashMap<usize, Blame> {
     let mut result: HashMap<usize, Blame> = lines
         .iter()
         .map(|&line| (line, Blame::uncommitted()))
