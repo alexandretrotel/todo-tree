@@ -175,6 +175,7 @@ mod tests {
             &["TODO".to_string(), "FIXME".to_string()],
             ParserOptions::default(),
         )
+        .unwrap()
     }
 
     fn scanner(options: ScanOptions) -> Scanner {

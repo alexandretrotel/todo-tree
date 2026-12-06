@@ -36,6 +36,14 @@ pub enum Error {
         #[source]
         source: ignore::Error,
     },
+    #[error(
+        "Invalid custom_pattern: {pattern}. Check custom_pattern in your .todorc or TODO_TREE_CUSTOM_PATTERN."
+    )]
+    CustomPattern {
+        pattern: String,
+        #[source]
+        source: Box<regex::Error>,
+    },
     #[error("Failed to build include/exclude matcher")]
     Overrides(#[source] ignore::Error),
     #[error("Failed to run git. Is it installed and on PATH?")]

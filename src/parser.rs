@@ -1,3 +1,4 @@
+use crate::error::{Error, Result};
 use crate::model::{Priority, TodoItem};
 use memchr::{memchr2, memmem};
 use regex::{Regex, RegexBuilder};
@@ -32,21 +33,21 @@ pub struct TodoParser {
 }
 
 impl TodoParser {
-    pub fn new(tags: &[String], options: ParserOptions) -> Self {
+    pub fn new(tags: &[String], options: ParserOptions) -> Result<Self> {
         let case_sensitive = !options.ignore_case;
         let pattern = Self::build_pattern(
             tags,
             case_sensitive,
             options.require_colon,
             options.custom_pattern,
-        );
+        )?;
         let tag_bytes = tags.iter().map(|tag| tag.as_bytes().to_vec()).collect();
-        Self {
+        Ok(Self {
             pattern,
             tags: tags.to_vec(),
             tag_bytes,
             case_sensitive,
-        }
+        })
     }
 
     fn build_pattern(
@@ -54,9 +55,9 @@ impl TodoParser {
         case_sensitive: bool,
         require_colon: bool,
         custom_regex: Option<&str>,
-    ) -> Option<Regex> {
+    ) -> Result<Option<Regex>> {
         if tags.is_empty() {
-            return None;
+            return Ok(None);
         }
 
         let escaped_tags: Vec<String> = tags.iter().map(|t| regex::escape(t)).collect();
@@ -72,9 +73,12 @@ impl TodoParser {
             .case_insensitive(!case_sensitive)
             .multi_line(true)
             .build()
-            .expect("Failed to build regex pattern");
+            .map_err(|source| Error::CustomPattern {
+                pattern: custom_regex.unwrap_or(DEFAULT_REGEX).to_string(),
+                source: Box::new(source),
+            })?;
 
-        Some(regex)
+        Ok(Some(regex))
     }
 
     pub fn parse_line(&self, line: &str, line_number: usize) -> Option<TodoItem> {
@@ -188,17 +192,31 @@ mod tests {
                 ..ParserOptions::default()
             },
         )
+        .unwrap()
     }
 
     #[test]
     fn new_uses_default_options() {
-        let parser = TodoParser::new(&tags(), ParserOptions::default());
+        let parser = TodoParser::new(&tags(), ParserOptions::default()).unwrap();
         assert!(parser.pattern.is_some());
     }
 
     #[test]
+    fn invalid_custom_pattern_is_an_error() {
+        let result = TodoParser::new(
+            &tags(),
+            ParserOptions {
+                custom_pattern: Some("(($TAGS)"),
+                ..ParserOptions::default()
+            },
+        );
+
+        assert!(matches!(result, Err(Error::CustomPattern { .. })));
+    }
+
+    #[test]
     fn empty_tags_disable_parsing() {
-        let parser = TodoParser::new(&[], ParserOptions::default());
+        let parser = TodoParser::new(&[], ParserOptions::default()).unwrap();
 
         assert!(parser.pattern.is_none());
         assert!(parser.parse_line("// TODO: message", 1).is_none());
@@ -350,7 +368,7 @@ ignore
 
     #[test]
     fn parse_file_fast_skip_avoids_utf8_error_when_no_tag_present() {
-        let parser = TodoParser::new(&tags(), ParserOptions::default());
+        let parser = TodoParser::new(&tags(), ParserOptions::default()).unwrap();
         let path = temp_file_path("no_tag_invalid_utf8");
 
         fs::write(&path, [0xFF, 0xFE, 0xFD, b'x', b'y', b'z']).unwrap();
@@ -363,7 +381,7 @@ ignore
 
     #[test]
     fn parse_file_still_errors_on_invalid_utf8_when_tag_bytes_present() {
-        let parser = TodoParser::new(&tags(), ParserOptions::default());
+        let parser = TodoParser::new(&tags(), ParserOptions::default()).unwrap();
         let path = temp_file_path("tag_present_invalid_utf8");
 
         let mut content = b"TODO".to_vec();
@@ -384,7 +402,8 @@ ignore
                 ignore_case: true,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
         let path = temp_file_path("mixed_case_tag");
 
         fs::write(&path, "// tOdO: mixed case still matches\n").unwrap();
@@ -404,7 +423,8 @@ ignore
                 ignore_case: true,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         assert!(parser.parse_line("// TODO missing colon", 1).is_none());
         assert!(parser.parse_line("// TODO: has colon", 1).is_some());
@@ -419,7 +439,8 @@ ignore
                 require_colon: false,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         let with_colon = parser.parse_line("// TODO: with colon", 1);
         let with_space = parser.parse_line("// TODO with space", 2);
@@ -453,7 +474,8 @@ ignore
                 require_colon: false,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         assert!(
             parser.parse_line("// TODO.complete()", 4).is_none(),
@@ -474,7 +496,8 @@ ignore
                 require_colon: false,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         let item = parser
             .parse_line("* TODO::module::fn", 6)
@@ -494,7 +517,8 @@ ignore
                 custom_pattern: Some(r"(^|\s)\[($TAGS)\](?:\{([^}]+)\})?:(.*)$"),
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         let item = parser
             .parse_line("[todo]{alice}: custom format works", 10)
@@ -515,7 +539,8 @@ ignore
                 ignore_case: true,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         let slash = parser.parse_line("// TODO: implement feature", 1);
         let hash = parser.parse_line("# FIXME: fix the bug", 2);
@@ -540,7 +565,8 @@ ignore
                 ignore_case: true,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         let item = parser
             .parse_line(":: TODO: refactor this", 1)
@@ -558,7 +584,8 @@ ignore
                 ignore_case: true,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         let item = parser
             .parse_line("let x = 1; :: TODO: cleanup", 1)
@@ -576,7 +603,8 @@ ignore
                 ignore_case: true,
                 ..ParserOptions::default()
             },
-        );
+        )
+        .unwrap();
 
         assert!(
             parser.parse_line("use std::io::Error;", 1).is_none(),

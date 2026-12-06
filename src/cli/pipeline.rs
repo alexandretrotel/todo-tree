@@ -67,7 +67,7 @@ impl Pipeline {
                 require_colon: config.require_colon,
                 custom_pattern: config.custom_pattern.as_deref(),
             },
-        );
+        )?;
         let scan_options = ScanOptions {
             include: config.include.clone(),
             exclude: config.exclude.clone(),

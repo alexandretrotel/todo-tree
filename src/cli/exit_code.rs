@@ -18,7 +18,11 @@ pub fn exit_code_for(result: &Result<()>) -> i32 {
 
     for cause in report.chain() {
         match cause.downcast_ref::<crate::error::Error>() {
-            Some(crate::error::Error::Config { .. } | crate::error::Error::Env(_)) => {
+            Some(
+                crate::error::Error::Config { .. }
+                | crate::error::Error::Env(_)
+                | crate::error::Error::CustomPattern { .. },
+            ) => {
                 return CONFIG;
             }
             Some(crate::error::Error::Read { .. } | crate::error::Error::Write { .. }) => {
@@ -72,6 +76,18 @@ mod tests {
             source: Box::new(figment::Error::from("bad value".to_string())),
         };
         let result: Result<()> = Err(Report::new(err).context("Failed to load config"));
+        assert_eq!(exit_code_for(&result), CONFIG);
+    }
+
+    #[test]
+    fn invalid_custom_pattern_exits_with_config_code() {
+        let pattern = String::from("(");
+        let source = regex::Regex::new(&pattern).unwrap_err();
+        let err = crate::error::Error::CustomPattern {
+            pattern,
+            source: Box::new(source),
+        };
+        let result: Result<()> = Err(Report::new(err));
         assert_eq!(exit_code_for(&result), CONFIG);
     }
 
