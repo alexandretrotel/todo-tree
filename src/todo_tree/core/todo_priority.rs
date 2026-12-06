@@ -1,3 +1,4 @@
+use super::tags::DEFAULT_TAGS;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -10,13 +11,11 @@ pub enum TodoPriority {
 
 impl TodoPriority {
     pub fn from_tag(tag: &str) -> Self {
-        match tag.to_uppercase().as_str() {
-            "BUG" | "FIXME" | "ERROR" => TodoPriority::Critical,
-            "HACK" | "WARN" | "WARNING" | "FIX" => TodoPriority::High,
-            "TODO" | "WIP" | "MAYBE" => TodoPriority::Medium,
-            "NOTE" | "XXX" | "INFO" | "DOCS" | "PERF" | "TEST" | "IDEA" => TodoPriority::Low,
-            _ => TodoPriority::Medium,
-        }
+        let tag = tag.to_uppercase();
+        DEFAULT_TAGS
+            .iter()
+            .find(|definition| definition.name == tag)
+            .map_or(TodoPriority::Medium, |definition| definition.priority)
     }
 
     pub fn display_name(&self) -> &'static str {
