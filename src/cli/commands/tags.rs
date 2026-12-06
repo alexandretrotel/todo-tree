@@ -1,4 +1,4 @@
-use crate::cli::args::{GlobalOptions, TagsArgs};
+use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::suggest::closest_match;
 use crate::config::Config;
 use crate::model::{Priority, default_tag_names};
@@ -51,7 +51,7 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
         return Ok(());
     }
 
-    if args.json {
+    if args.format == Some(ReportFormat::Json) {
         let json = serde_json::json!({
             "tags": config.tags,
             "default_tags": default_tag_names(),

@@ -1,4 +1,4 @@
-use clap::{Args, Parser, Subcommand, ValueHint};
+use clap::{ArgGroup, Args, Parser, Subcommand, ValueHint};
 use clap_complete::Shell;
 use std::path::PathBuf;
 
@@ -246,9 +246,10 @@ pub struct ListArgs {
 }
 
 #[derive(Args, Debug, Clone)]
+#[command(group(ArgGroup::new("action").args(["format", "add", "remove", "reset"])))]
 pub struct TagsArgs {
-    #[arg(long, help = "Show tags in JSON format")]
-    pub json: bool,
+    #[arg(long, value_enum, help = "Output format [default: text]")]
+    pub format: Option<ReportFormat>,
     #[arg(long, help = "Add a new tag to the configuration")]
     pub add: Option<String>,
     #[arg(long, help = "Remove a tag from the configuration")]
