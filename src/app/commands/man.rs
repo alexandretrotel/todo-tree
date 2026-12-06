@@ -2,11 +2,9 @@ use crate::app::cli::Cli;
 use anyhow::{Context, Result};
 use clap::CommandFactory;
 
-pub fn run() -> Result<()> {
-    let mut cmd = Cli::command();
-    cmd.set_bin_name(env!("CARGO_BIN_NAME"));
-    cmd = cmd.name(env!("CARGO_BIN_NAME"));
-    let man = clap_mangen::Man::new(cmd);
-    man.render(&mut std::io::stdout())
+pub fn run(bin_name: &'static str) -> Result<()> {
+    let cmd = Cli::command().bin_name(bin_name).name(bin_name);
+    clap_mangen::Man::new(cmd)
+        .render(&mut std::io::stdout())
         .context("Failed to render man page")
 }

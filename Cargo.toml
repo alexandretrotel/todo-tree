@@ -18,7 +18,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "tt"
-path = "src/bin/tt/main.rs"
+path = "src/bin/tt.rs"
 
 [dependencies]
 clap = { version = "4.6", features = ["derive", "env"] }

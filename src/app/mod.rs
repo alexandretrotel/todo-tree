@@ -5,13 +5,20 @@ pub(crate) mod exit_code;
 use anyhow::{Error, Result};
 use clap::Parser;
 use cli::{Cli, Command};
-pub use exit_code::exit_code_for;
 use owo_colors::{OwoColorize, Stream, Style};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static VERBOSE: AtomicBool = AtomicBool::new(false);
 
-pub fn run() -> Result<()> {
+pub fn main(bin_name: &'static str) -> ! {
+    let result = run(bin_name);
+    if let Err(report) = &result {
+        report_error(report);
+    }
+    std::process::exit(exit_code::exit_code_for(&result));
+}
+
+fn run(bin_name: &'static str) -> Result<()> {
     #[cfg(unix)]
     unsafe {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
@@ -34,12 +41,12 @@ pub fn run() -> Result<()> {
         Command::Tags(args) => commands::tags::run(args, &cli.global),
         Command::Init(args) => commands::init::run(args, &cli.global),
         Command::Stats(args) => commands::stats::run(args, &cli.global),
-        Command::Completions(args) => commands::completions::run(args),
-        Command::Man => commands::man::run(),
+        Command::Completions(args) => commands::completions::run(args, bin_name),
+        Command::Man => commands::man::run(bin_name),
     }
 }
 
-pub fn report_error(report: &Error) {
+fn report_error(report: &Error) {
     let backtrace = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
     let label = "error:".if_supports_color(Stream::Stderr, |t| t.style(Style::new().red().bold()));
     if VERBOSE.load(Ordering::Relaxed) || backtrace {
