@@ -45,8 +45,8 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
 
-  machete:
-    name: Machete
+  shear:
+    name: Shear
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -55,8 +55,13 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Run cargo-machete
-        uses: bnjbvr/cargo-machete@main
+      - name: Install cargo-shear
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-shear
+
+      - name: Run cargo-shear
+        run: cargo shear
 
   test:
     name: Test

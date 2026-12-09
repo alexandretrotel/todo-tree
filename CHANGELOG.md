@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+
+- CI checks for unused dependencies with `cargo-shear` instead of `cargo-machete`.
+
 ## todo-tree-4.0.0
 
 Output flags are reduced to one per question: `--format` sets the output format and `--no-color` turns off color. Combinations that used to resolve silently are now errors.
