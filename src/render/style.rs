@@ -1,7 +1,7 @@
 use super::PrintOptions;
 use super::text::format_blame;
+use crate::model::report_path;
 use crate::model::{Priority, TodoItem, UnixTime};
-use crate::paths::relative_display;
 use owo_colors::{AnsiColors, OwoColorize, Stream, Style};
 use std::fmt::Display;
 use std::path::Path;
@@ -32,7 +32,7 @@ pub fn format_path(path: &Path, options: &PrintOptions) -> String {
     if options.full_paths {
         path.display().to_string()
     } else {
-        relative_display(path, options.base_path.as_deref())
+        report_path(path, options.base_path.as_deref())
     }
 }
 

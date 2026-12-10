@@ -5,7 +5,6 @@ mod error;
 mod git;
 mod model;
 mod parser;
-mod paths;
 mod render;
 mod scanner;
 
