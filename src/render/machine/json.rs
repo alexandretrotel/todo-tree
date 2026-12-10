@@ -1,6 +1,6 @@
-use super::PrintOptions;
-use super::style::display_path;
 use crate::model::{Blame, ScanResult, Tag};
+use crate::render::PrintOptions;
+use crate::render::display_path::display_path;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::{self, Write};

@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Default)]
 pub struct ScanResult {
-    files: HashMap<PathBuf, Vec<TodoItem>>,
     pub summary: ScanSummary,
+    files: HashMap<PathBuf, Vec<TodoItem>>,
 }
 
 impl ScanResult {

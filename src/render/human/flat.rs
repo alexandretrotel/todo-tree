@@ -1,6 +1,7 @@
-use super::PrintOptions;
-use super::style::{author_prefix, blame_suffix, paint, styled_line_col, styled_path, styled_tag};
+use super::color::paint;
+use super::fragments::{author_prefix, blame_suffix, styled_line_col, styled_path, styled_tag};
 use crate::model::{ScanResult, TodoItem};
+use crate::render::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;

@@ -1,17 +1,12 @@
-mod flat;
-mod json;
+mod display_path;
+mod human;
+mod machine;
 mod output_format;
 mod print_options;
-mod sarif;
-mod style;
-mod summary;
-mod text;
-mod tree;
 
+pub use human::{format_duration, paint, priority_color};
 pub use output_format::OutputFormat;
 pub use print_options::PrintOptions;
-pub use style::{paint, priority_color};
-pub use text::format_duration;
 
 use crate::model::ScanResult;
 use std::io::{self, Write};
@@ -40,15 +35,15 @@ impl Printer {
 
     pub fn write<W: Write>(&self, writer: &mut W, result: &ScanResult) -> io::Result<()> {
         match self.options.format {
-            OutputFormat::Tree => tree::write(writer, result, &self.options)?,
-            OutputFormat::Flat => flat::write(writer, result, &self.options)?,
-            OutputFormat::Json => json::write(writer, result, &self.options)?,
-            OutputFormat::Sarif => sarif::write(writer, result, &self.options)?,
+            OutputFormat::Tree => human::tree::write(writer, result, &self.options)?,
+            OutputFormat::Flat => human::flat::write(writer, result, &self.options)?,
+            OutputFormat::Json => machine::json::write(writer, result, &self.options)?,
+            OutputFormat::Sarif => machine::sarif::write(writer, result, &self.options)?,
         }
 
         if self.options.show_summary && self.options.format.is_human() {
             writeln!(writer)?;
-            summary::write(writer, result, &self.options)?;
+            human::summary::write(writer, result, &self.options)?;
         }
 
         Ok(())
@@ -113,7 +108,7 @@ mod tests {
     #[test]
     fn new_disables_global_color_override_when_uncolored() {
         let _printer = Printer::new(opts(OutputFormat::Tree, false));
-        assert_eq!(style::paint("x", owo_colors::Style::new().bold()), "x");
+        assert_eq!(human::paint("x", owo_colors::Style::new().bold()), "x");
         owo_colors::unset_override();
     }
 

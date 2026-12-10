@@ -1,7 +1,8 @@
-use super::PrintOptions;
-use super::style::{paint_if_colored, styled_tag};
+use super::color::paint_if_colored;
+use super::fragments::styled_tag;
 use super::text::{format_duration, plural};
 use crate::model::ScanResult;
+use crate::render::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 

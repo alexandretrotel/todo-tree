@@ -1,9 +1,9 @@
-use super::PrintOptions;
-use super::style::{
-    author_prefix, blame_suffix, paint, paint_if_colored, styled_line_col, styled_line_number,
-    styled_path, styled_tag,
+use super::color::{paint, paint_if_colored};
+use super::fragments::{
+    author_prefix, blame_suffix, styled_line_col, styled_line_number, styled_path, styled_tag,
 };
 use crate::model::{ScanResult, TodoItem};
+use crate::render::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;

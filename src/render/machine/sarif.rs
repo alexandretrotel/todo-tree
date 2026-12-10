@@ -1,6 +1,6 @@
-use super::PrintOptions;
-use super::style::display_path;
 use crate::model::{Priority, ScanResult};
+use crate::render::PrintOptions;
+use crate::render::display_path::display_path;
 use serde_sarif::sarif::{
     ArtifactLocation, Location, Message, MultiformatMessageString, PhysicalLocation, Region,
     ReportingConfiguration, ReportingDescriptor, Result as SarifResult, ResultLevel, Run,
