@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CI checks for unused dependencies with `cargo-shear` instead of `cargo-machete`.
 - An invalid `.todorc` in a parent directory is now reported as an error instead of being skipped silently, the same as one in the scanned directory.
+- The tree format shows the author before the message (`[L1] TODO: (bob) message`), the same as `--group-by-tag` and the flat format. It used to appear after the tag (`[L1] TODO (bob): message`).
 
 ## todo-tree-4.0.0
 

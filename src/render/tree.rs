@@ -1,7 +1,7 @@
 use super::PrintOptions;
 use super::style::{
-    author_prefix, blame_suffix, paint, paint_if_colored, styled_author, styled_line_col,
-    styled_line_number, styled_path, styled_tag,
+    author_prefix, blame_suffix, paint, paint_if_colored, styled_line_col, styled_line_number,
+    styled_path, styled_tag,
 };
 use crate::model::{ScanResult, TodoItem};
 use owo_colors::Style;
@@ -112,18 +112,14 @@ fn write_file_item<W: Write>(
     is_last_item: bool,
     options: &PrintOptions,
 ) -> io::Result<()> {
-    let author = styled_author(item, options)
-        .map(|author| format!(" {author}"))
-        .unwrap_or_default();
-
     writeln!(
         writer,
-        "{}{} [{}] {}{}: {}{}",
+        "{}{} [{}] {}: {}{}{}",
         child_indent(is_last_file),
         connector(is_last_item),
         styled_line_number(path, item.line, options),
         styled_tag(&item.tag, options),
-        author,
+        author_prefix(item, options),
         item.message,
         blame_suffix(item, options)
     )

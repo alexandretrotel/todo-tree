@@ -76,19 +76,12 @@ pub fn styled_tag(tag: &str, options: &PrintOptions) -> String {
     paint(tag, Style::new().color(color).bold())
 }
 
-pub fn styled_author(item: &TodoItem, options: &PrintOptions) -> Option<String> {
-    let author = item.author.as_ref()?;
-    Some(paint_if_colored(
-        format!("({author})"),
-        Style::new().yellow(),
-        options,
-    ))
-}
-
 pub fn author_prefix(item: &TodoItem, options: &PrintOptions) -> String {
-    styled_author(item, options)
-        .map(|author| format!("{author} "))
-        .unwrap_or_default()
+    let Some(author) = &item.author else {
+        return String::new();
+    };
+    let author = paint_if_colored(format!("({author})"), Style::new().yellow(), options);
+    format!("{author} ")
 }
 
 pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
