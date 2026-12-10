@@ -5,32 +5,6 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Deserialize)]
-struct BaselineFile {
-    #[serde(default)]
-    files: Vec<BaselineEntry>,
-}
-
-#[derive(Debug, Deserialize)]
-struct BaselineEntry {
-    path: String,
-    #[serde(default)]
-    items: Vec<BaselineItem>,
-}
-
-#[derive(Debug, Deserialize)]
-struct BaselineItem {
-    tag: String,
-    message: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct BaselineKey {
-    path: String,
-    tag: String,
-    message: String,
-}
-
 #[derive(Debug, Default)]
 pub struct Baseline {
     counts: HashMap<BaselineKey, usize>,
@@ -93,6 +67,32 @@ impl Baseline {
             keep
         });
     }
+}
+
+#[derive(Debug, Deserialize)]
+struct BaselineFile {
+    #[serde(default)]
+    files: Vec<BaselineEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BaselineEntry {
+    path: String,
+    #[serde(default)]
+    items: Vec<BaselineItem>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BaselineItem {
+    tag: String,
+    message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct BaselineKey {
+    path: String,
+    tag: String,
+    message: String,
 }
 
 #[cfg(test)]

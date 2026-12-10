@@ -34,6 +34,63 @@ pub fn write<W: Write>(
     }
 }
 
+fn write_by_tag<W: Write>(
+    writer: &mut W,
+    result: &ScanResult,
+    options: &PrintOptions,
+) -> io::Result<()> {
+    let by_tag = result.items_by_tag();
+    let total_tags = by_tag.len();
+    for (idx, (tag, items)) in by_tag.iter().enumerate() {
+        let is_last_tag = idx == total_tags - 1;
+        write_tag_header(writer, tag, items.len(), is_last_tag, options)?;
+
+        for (item_idx, (path, item)) in items.iter().enumerate() {
+            let is_last_item = item_idx == items.len() - 1;
+            write_tag_item(writer, path, item, is_last_tag, is_last_item, options)?;
+        }
+    }
+
+    Ok(())
+}
+
+fn write_tag_header<W: Write>(
+    writer: &mut W,
+    tag: &str,
+    item_count: usize,
+    is_last: bool,
+    options: &PrintOptions,
+) -> io::Result<()> {
+    writeln!(
+        writer,
+        "{} {} ({})",
+        connector(is_last),
+        styled_tag(tag, options),
+        item_count
+    )
+}
+
+fn write_tag_item<W: Write>(
+    writer: &mut W,
+    path: &Path,
+    item: &TodoItem,
+    is_last_tag: bool,
+    is_last_item: bool,
+    options: &PrintOptions,
+) -> io::Result<()> {
+    writeln!(
+        writer,
+        "{}{} {}{} {}{}{}",
+        child_indent(is_last_tag),
+        connector(is_last_item),
+        styled_path(path, item.line, options),
+        styled_line_col(item, options),
+        author_prefix(item, options),
+        item.message,
+        blame_suffix(item, options)
+    )
+}
+
 fn write_by_file<W: Write>(
     writer: &mut W,
     result: &ScanResult,
@@ -49,26 +106,6 @@ fn write_by_file<W: Write>(
         for (item_idx, item) in items.iter().enumerate() {
             let is_last_item = item_idx == items.len() - 1;
             write_file_item(writer, path, item, is_last_file, is_last_item, options)?;
-        }
-    }
-
-    Ok(())
-}
-
-fn write_by_tag<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    let by_tag = result.items_by_tag();
-    let total_tags = by_tag.len();
-    for (idx, (tag, items)) in by_tag.iter().enumerate() {
-        let is_last_tag = idx == total_tags - 1;
-        write_tag_header(writer, tag, items.len(), is_last_tag, options)?;
-
-        for (item_idx, (path, item)) in items.iter().enumerate() {
-            let is_last_item = item_idx == items.len() - 1;
-            write_tag_item(writer, path, item, is_last_tag, is_last_item, options)?;
         }
     }
 
@@ -107,43 +144,6 @@ fn write_file_item<W: Write>(
         connector(is_last_item),
         styled_line_number(path, item.line, options),
         styled_tag(&item.tag, options),
-        author_prefix(item, options),
-        item.message,
-        blame_suffix(item, options)
-    )
-}
-
-fn write_tag_header<W: Write>(
-    writer: &mut W,
-    tag: &str,
-    item_count: usize,
-    is_last: bool,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    writeln!(
-        writer,
-        "{} {} ({})",
-        connector(is_last),
-        styled_tag(tag, options),
-        item_count
-    )
-}
-
-fn write_tag_item<W: Write>(
-    writer: &mut W,
-    path: &Path,
-    item: &TodoItem,
-    is_last_tag: bool,
-    is_last_item: bool,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    writeln!(
-        writer,
-        "{}{} {}{} {}{}{}",
-        child_indent(is_last_tag),
-        connector(is_last_item),
-        styled_path(path, item.line, options),
-        styled_line_col(item, options),
         author_prefix(item, options),
         item.message,
         blame_suffix(item, options)

@@ -100,38 +100,34 @@ fn stdout_supports_osc8() -> bool {
 }
 
 #[cfg(test)]
-static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-#[cfg(test)]
-struct ForceHyperlinkGuard(Option<std::ffi::OsString>);
-
-#[cfg(test)]
-impl ForceHyperlinkGuard {
-    fn set(value: &str) -> Self {
-        let saved = std::env::var_os("FORCE_HYPERLINK");
-        unsafe {
-            std::env::set_var("FORCE_HYPERLINK", value);
-        }
-        Self(saved)
-    }
-}
-
-#[cfg(test)]
-impl Drop for ForceHyperlinkGuard {
-    fn drop(&mut self) {
-        unsafe {
-            match &self.0 {
-                Some(v) => std::env::set_var("FORCE_HYPERLINK", v),
-                None => std::env::remove_var("FORCE_HYPERLINK"),
-            }
-        }
-    }
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    struct ForceHyperlinkGuard(Option<std::ffi::OsString>);
+
+    impl ForceHyperlinkGuard {
+        fn set(value: &str) -> Self {
+            let saved = std::env::var_os("FORCE_HYPERLINK");
+            unsafe {
+                std::env::set_var("FORCE_HYPERLINK", value);
+            }
+            Self(saved)
+        }
+    }
+
+    impl Drop for ForceHyperlinkGuard {
+        fn drop(&mut self) {
+            unsafe {
+                match &self.0 {
+                    Some(v) => std::env::set_var("FORCE_HYPERLINK", v),
+                    None => std::env::remove_var("FORCE_HYPERLINK"),
+                }
+            }
+        }
+    }
 
     fn options() -> PrintOptions {
         PrintOptions::default()

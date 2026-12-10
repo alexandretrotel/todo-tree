@@ -96,14 +96,6 @@ fn sarif_log(result: &ScanResult, options: &PrintOptions) -> Sarif {
         .build()
 }
 
-fn level(priority: Priority) -> ResultLevel {
-    match priority {
-        Priority::Critical => ResultLevel::Error,
-        Priority::High => ResultLevel::Warning,
-        Priority::Medium | Priority::Low => ResultLevel::Note,
-    }
-}
-
 fn encode_uri(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for byte in path.bytes() {
@@ -124,6 +116,14 @@ fn fingerprint(uri: &str, tag: &str, message: &str) -> String {
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     format!("{hash:016x}")
+}
+
+fn level(priority: Priority) -> ResultLevel {
+    match priority {
+        Priority::Critical => ResultLevel::Error,
+        Priority::High => ResultLevel::Warning,
+        Priority::Medium | Priority::Low => ResultLevel::Note,
+    }
 }
 
 #[cfg(test)]

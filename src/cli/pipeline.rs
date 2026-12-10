@@ -137,13 +137,6 @@ pub fn print_result(printer: &Printer, result: &ScanResult, quiet: bool) -> Resu
     Ok(())
 }
 
-fn is_ci() -> bool {
-    match std::env::var("CI") {
-        Ok(value) => !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"),
-        Err(_) => false,
-    }
-}
-
 fn normalize_tags(tags: &[String]) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     tags.iter()
@@ -161,25 +154,6 @@ fn tag_typos(requested: &[String], known: &[String]) -> Vec<(String, String)> {
             Some((tag, suggestion))
         })
         .collect()
-}
-
-fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
-    let base = if root.is_file() {
-        root.parent().unwrap_or(root)
-    } else {
-        root
-    };
-    if format == OutputFormat::Sarif {
-        git::Repo::discover(root)
-            .map(|repo| repo.root().to_path_buf())
-            .unwrap_or_else(|_| base.to_path_buf())
-    } else {
-        root.to_path_buf()
-    }
-}
-
-fn show_progress(quiet: bool) -> bool {
-    !quiet && !is_ci() && io::stderr().is_terminal()
 }
 
 fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<ScanResult> {
@@ -208,6 +182,32 @@ fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<S
         spinner.finish_and_clear();
         Ok(handle.join().expect("scan thread panicked")?)
     })
+}
+
+fn show_progress(quiet: bool) -> bool {
+    !quiet && !is_ci() && io::stderr().is_terminal()
+}
+
+fn is_ci() -> bool {
+    match std::env::var("CI") {
+        Ok(value) => !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"),
+        Err(_) => false,
+    }
+}
+
+fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
+    let base = if root.is_file() {
+        root.parent().unwrap_or(root)
+    } else {
+        root
+    };
+    if format == OutputFormat::Sarif {
+        git::Repo::discover(root)
+            .map(|repo| repo.root().to_path_buf())
+            .unwrap_or_else(|_| base.to_path_buf())
+    } else {
+        root.to_path_buf()
+    }
 }
 
 #[cfg(test)]

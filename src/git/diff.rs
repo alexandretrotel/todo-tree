@@ -64,14 +64,6 @@ fn parse_unified_diff(diff: &str, root: &Path) -> ChangedLines {
     changed
 }
 
-fn changed_range(hunk: &str) -> Option<RangeInclusive<usize>> {
-    let (_, new) = hunk.split_once(" +")?;
-    let new = new.split(' ').next()?;
-    let (start, count) = new.split_once(',').unwrap_or((new, "1"));
-    let (start, count): (usize, usize) = (start.parse().ok()?, count.parse().ok()?);
-    (count > 0).then(|| start..=start + count - 1)
-}
-
 fn unquote(path: &str) -> String {
     let Some(inner) = path.strip_prefix('"').and_then(|p| p.strip_suffix('"')) else {
         return path.to_string();
@@ -91,6 +83,14 @@ fn unquote(path: &str) -> String {
         escaped = false;
     }
     out
+}
+
+fn changed_range(hunk: &str) -> Option<RangeInclusive<usize>> {
+    let (_, new) = hunk.split_once(" +")?;
+    let new = new.split(' ').next()?;
+    let (start, count) = new.split_once(',').unwrap_or((new, "1"));
+    let (start, count): (usize, usize) = (start.parse().ok()?, count.parse().ok()?);
+    (count > 0).then(|| start..=start + count - 1)
 }
 
 #[cfg(test)]
