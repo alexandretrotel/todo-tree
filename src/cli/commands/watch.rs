@@ -1,5 +1,6 @@
-use crate::cli::args::{GlobalOptions, SortOrder, WatchArgs};
+use crate::cli::args::{GlobalOptions, WatchArgs};
 use crate::cli::pipeline::{Pipeline, print_result};
+use crate::model::SortOrder;
 use crate::output::{OutputFormat, Printer};
 use crate::scanner::{ScanOptions, build_overrides};
 use anyhow::{Context, Result, bail};
@@ -95,7 +96,7 @@ struct Session {
 impl Session {
     fn rescan(&self) -> Result<()> {
         let mut result = self.pipeline.run(self.quiet)?;
-        result.sort_by(self.sort.into());
+        result.sort_by(self.sort);
         print_result(&self.printer, &result, self.quiet)
     }
 }

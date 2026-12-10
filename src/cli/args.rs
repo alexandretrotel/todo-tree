@@ -1,4 +1,8 @@
-use clap::{ArgGroup, Args, Parser, Subcommand, ValueHint};
+use crate::config::ConfigFormat;
+use crate::model::SortOrder;
+use crate::output::OutputFormat;
+use clap::builder::PossibleValue;
+use clap::{ArgGroup, Args, Parser, Subcommand, ValueEnum, ValueHint};
 use clap_complete::Shell;
 use std::path::PathBuf;
 
@@ -164,7 +168,7 @@ pub struct SelectArgs {
 #[derive(Args, Debug, Clone, Default)]
 pub struct OutputArgs {
     #[arg(long, value_enum, help = "Output format [default: tree]")]
-    pub format: Option<FormatArg>,
+    pub format: Option<OutputFormat>,
     #[arg(
         long,
         help = "Show who last changed each TODO line and when (git blame)"
@@ -258,53 +262,6 @@ pub struct StatsArgs {
     pub fail_on: FailOnArgs,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
-pub enum SortOrder {
-    #[value(help = "Sort by file path")]
-    #[default]
-    File,
-    #[value(help = "Sort by line number")]
-    Line,
-    #[value(help = "Sort by tag priority")]
-    Priority,
-    #[value(help = "Sort by age from git blame, oldest first (implies --blame)")]
-    Age,
-}
-
-impl From<SortOrder> for crate::model::SortOrder {
-    fn from(order: SortOrder) -> Self {
-        match order {
-            SortOrder::File => Self::File,
-            SortOrder::Line => Self::Line,
-            SortOrder::Priority => Self::Priority,
-            SortOrder::Age => Self::Age,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
-pub enum FormatArg {
-    #[value(help = "File-grouped tree")]
-    Tree,
-    #[value(help = "One line per item")]
-    Flat,
-    #[value(help = "JSON")]
-    Json,
-    #[value(help = "SARIF 2.1.0, for GitHub code scanning")]
-    Sarif,
-}
-
-impl From<FormatArg> for crate::output::OutputFormat {
-    fn from(format: FormatArg) -> Self {
-        match format {
-            FormatArg::Tree => Self::Tree,
-            FormatArg::Flat => Self::Flat,
-            FormatArg::Json => Self::Json,
-            FormatArg::Sarif => Self::Sarif,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ReportFormat {
     #[value(help = "Human-readable text")]
@@ -313,20 +270,46 @@ pub enum ReportFormat {
     Json,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
-pub enum ConfigFormat {
-    #[default]
-    #[value(help = "Generate JSON config")]
-    Json,
-    #[value(help = "Generate TOML config")]
-    Toml,
+impl ValueEnum for OutputFormat {
+    fn value_variants<'a>() -> &'a [Self] {
+        &[Self::Tree, Self::Flat, Self::Json, Self::Sarif]
+    }
+
+    fn to_possible_value(&self) -> Option<PossibleValue> {
+        Some(PossibleValue::new(self.name()).help(match self {
+            Self::Tree => "File-grouped tree",
+            Self::Flat => "One line per item",
+            Self::Json => "JSON",
+            Self::Sarif => "SARIF 2.1.0, for GitHub code scanning",
+        }))
+    }
 }
 
-impl From<ConfigFormat> for crate::config::ConfigFormat {
-    fn from(format: ConfigFormat) -> Self {
-        match format {
-            ConfigFormat::Json => Self::Json,
-            ConfigFormat::Toml => Self::Toml,
-        }
+impl ValueEnum for SortOrder {
+    fn value_variants<'a>() -> &'a [Self] {
+        &[Self::File, Self::Line, Self::Priority, Self::Age]
+    }
+
+    fn to_possible_value(&self) -> Option<PossibleValue> {
+        Some(match self {
+            Self::File => PossibleValue::new("file").help("Sort by file path"),
+            Self::Line => PossibleValue::new("line").help("Sort by line number"),
+            Self::Priority => PossibleValue::new("priority").help("Sort by tag priority"),
+            Self::Age => PossibleValue::new("age")
+                .help("Sort by age from git blame, oldest first (implies --blame)"),
+        })
+    }
+}
+
+impl ValueEnum for ConfigFormat {
+    fn value_variants<'a>() -> &'a [Self] {
+        &[Self::Json, Self::Toml]
+    }
+
+    fn to_possible_value(&self) -> Option<PossibleValue> {
+        Some(match self {
+            Self::Json => PossibleValue::new("json").help("Generate JSON config"),
+            Self::Toml => PossibleValue::new("toml").help("Generate TOML config"),
+        })
     }
 }

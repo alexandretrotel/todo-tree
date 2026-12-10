@@ -95,11 +95,7 @@ impl Pipeline {
         default: OutputFormat,
         quiet: bool,
     ) -> Result<Printer> {
-        let format = output
-            .format
-            .map(OutputFormat::from)
-            .or(self.config.format)
-            .unwrap_or(default);
+        let format = output.format.or(self.config.format).unwrap_or(default);
         if output.group_by_tag && format != OutputFormat::Tree {
             bail!(
                 "--group-by-tag only applies to the tree format, but the output format is {}",

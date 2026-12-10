@@ -9,7 +9,7 @@ pub fn run(args: ScanArgs, global: &GlobalOptions) -> Result<()> {
     let pipeline = Pipeline::new(&args.select, global, output.wants_blame())?;
 
     let mut result = pipeline.run(global.quiet)?;
-    result.sort_by(output.sort.into());
+    result.sort_by(output.sort);
 
     let printer = pipeline.printer(output, OutputFormat::Tree, global.quiet)?;
     print_result(&printer, &result, global.quiet)?;
