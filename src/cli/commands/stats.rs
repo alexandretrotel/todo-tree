@@ -2,7 +2,7 @@ use crate::cli::args::{GlobalOptions, ReportFormat, StatsArgs};
 use crate::cli::fail_on::check_fail_on;
 use crate::cli::pipeline::Pipeline;
 use crate::model::Priority;
-use crate::render::{format_duration, paint, priority_to_color};
+use crate::render::{format_duration, paint, priority_color};
 use anyhow::Result;
 use owo_colors::Style;
 use serde_json::json;
@@ -65,7 +65,7 @@ pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
         let filled = ((percentage / 100.0) * BAR_WIDTH as f64) as usize;
         let bar = "█".repeat(filled) + &"░".repeat(BAR_WIDTH - filled);
         let label = format!("{tag:<8}");
-        let color = priority_to_color(Priority::from_tag(tag));
+        let color = priority_color(Priority::from_tag(tag));
         println!(
             "  {} {count:>4} ({percentage:>5.1}%) {}",
             paint(&label, Style::new().color(color)),

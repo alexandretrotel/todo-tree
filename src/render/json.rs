@@ -1,5 +1,5 @@
 use super::PrintOptions;
-use super::style::format_path;
+use super::style::display_path;
 use crate::model::{Blame, ScanResult, Tag};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -56,7 +56,7 @@ impl JsonOutput {
             .files()
             .iter()
             .map(|(path, items)| {
-                let display_path = format_path(path, options);
+                let display_path = display_path(path, options);
 
                 JsonFileEntry {
                     path: display_path,

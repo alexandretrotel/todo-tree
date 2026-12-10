@@ -6,7 +6,7 @@ mod summary;
 mod text;
 mod tree;
 
-pub use style::{paint, priority_to_color};
+pub use style::{paint, priority_color};
 pub use text::format_duration;
 
 use crate::model::ScanResult;

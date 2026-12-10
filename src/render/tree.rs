@@ -1,7 +1,7 @@
 use super::PrintOptions;
 use super::style::{
-    author_prefix, blame_suffix, colorize_tag, paint, paint_if, styled_author, styled_line,
-    styled_location, styled_path,
+    author_prefix, blame_suffix, paint, paint_if_colored, styled_author, styled_line_col,
+    styled_line_number, styled_path, styled_tag,
 };
 use crate::model::{ScanResult, TodoItem};
 use owo_colors::Style;
@@ -87,7 +87,7 @@ fn write_by_tag<W: Write>(
             writer,
             "{} {} ({})",
             branch(is_last_tag),
-            colorize_tag(tag, options),
+            styled_tag(tag, options),
             items.len()
         )?;
 
@@ -99,7 +99,7 @@ fn write_by_tag<W: Write>(
                 indent(is_last_tag),
                 branch(is_last_item),
                 styled_path(path, item.line, options),
-                styled_location(item, options),
+                styled_line_col(item, options),
                 author_prefix(item, options),
                 item.message,
                 blame_suffix(item, options)
@@ -117,7 +117,7 @@ fn print_file_header<W: Write>(
     is_last: bool,
     options: &PrintOptions,
 ) -> io::Result<()> {
-    let count = paint_if(format!("({item_count})"), Style::new().dimmed(), options);
+    let count = paint_if_colored(format!("({item_count})"), Style::new().dimmed(), options);
     writeln!(
         writer,
         "{} {} {}",
@@ -144,8 +144,8 @@ fn write_item<W: Write>(
         "{}{} [{}] {}{}: {}{}",
         indent(is_last_file),
         branch(is_last_item),
-        styled_line(path, item.line, options),
-        colorize_tag(&item.tag, options),
+        styled_line_number(path, item.line, options),
+        styled_tag(&item.tag, options),
         author,
         item.message,
         blame_suffix(item, options)

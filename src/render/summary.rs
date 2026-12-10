@@ -1,5 +1,5 @@
 use super::PrintOptions;
-use super::style::{colorize_tag, paint_if};
+use super::style::{paint_if_colored, styled_tag};
 use super::text::{format_duration, plural};
 use crate::model::ScanResult;
 use owo_colors::Style;
@@ -21,7 +21,7 @@ pub fn write<W: Write>(
     writeln!(
         writer,
         "{}",
-        paint_if(summary_line, Style::new().bold(), options)
+        paint_if_colored(summary_line, Style::new().bold(), options)
     )?;
 
     if !result.summary.tag_counts.is_empty() {
@@ -29,7 +29,7 @@ pub fn write<W: Write>(
             .summary
             .sorted_tag_counts()
             .into_iter()
-            .map(|(tag, count)| format!("{}: {}", colorize_tag(tag, options), count))
+            .map(|(tag, count)| format!("{}: {}", styled_tag(tag, options), count))
             .collect();
 
         writeln!(writer, "  {}", breakdown.join(", "))?;

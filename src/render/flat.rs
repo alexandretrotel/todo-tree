@@ -1,7 +1,5 @@
 use super::PrintOptions;
-use super::style::{
-    author_prefix, blame_suffix, colorize_tag, paint, styled_location, styled_path,
-};
+use super::style::{author_prefix, blame_suffix, paint, styled_line_col, styled_path, styled_tag};
 use crate::model::{ScanResult, TodoItem};
 use owo_colors::Style;
 use std::io::{self, Write};
@@ -40,8 +38,8 @@ fn write_item<W: Write>(
         writer,
         "{}{} [{}] {}{}{}",
         styled_path(path, item.line, options),
-        styled_location(item, options),
-        colorize_tag(&item.tag, options),
+        styled_line_col(item, options),
+        styled_tag(&item.tag, options),
         author_prefix(item, options),
         item.message,
         blame_suffix(item, options)

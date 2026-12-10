@@ -2,7 +2,7 @@ use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::suggest::closest_match;
 use crate::config::{self, Config};
 use crate::model::{Priority, default_tag_names};
-use crate::render::{paint, priority_to_color};
+use crate::render::{paint, priority_color};
 use anyhow::{Result, bail};
 use owo_colors::Style;
 
@@ -67,7 +67,7 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
         println!("{}", paint("Configured tags", Style::new().bold()));
     }
     for tag in &config.tags {
-        let color = priority_to_color(Priority::from_tag(tag));
+        let color = priority_color(Priority::from_tag(tag));
         println!("  - {}", paint(tag, Style::new().color(color)));
     }
 
