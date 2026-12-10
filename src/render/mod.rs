@@ -1,67 +1,20 @@
 mod flat;
 mod json;
+mod output_format;
+mod print_options;
 mod sarif;
 mod style;
 mod summary;
 mod text;
 mod tree;
 
+pub use output_format::OutputFormat;
+pub use print_options::PrintOptions;
 pub use style::{paint, priority_color};
 pub use text::format_duration;
 
 use crate::model::ScanResult;
-use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
-use std::path::PathBuf;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum OutputFormat {
-    Tree,
-    Flat,
-    Json,
-    Sarif,
-}
-
-impl OutputFormat {
-    pub fn is_human(self) -> bool {
-        matches!(self, Self::Tree | Self::Flat)
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Tree => "tree",
-            Self::Flat => "flat",
-            Self::Json => "json",
-            Self::Sarif => "sarif",
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct PrintOptions {
-    pub format: OutputFormat,
-    pub colored: bool,
-    pub full_paths: bool,
-    pub clickable_links: bool,
-    pub base_path: Option<PathBuf>,
-    pub show_summary: bool,
-    pub group_by_tag: bool,
-}
-
-impl Default for PrintOptions {
-    fn default() -> Self {
-        Self {
-            format: OutputFormat::Tree,
-            colored: true,
-            full_paths: false,
-            clickable_links: true,
-            base_path: None,
-            show_summary: true,
-            group_by_tag: false,
-        }
-    }
-}
 
 pub struct Printer {
     options: PrintOptions,
@@ -106,6 +59,7 @@ impl Printer {
 mod tests {
     use super::*;
     use crate::model::item;
+    use std::path::PathBuf;
 
     fn result_with_one_item() -> ScanResult {
         let mut result = ScanResult::default();
@@ -121,18 +75,6 @@ mod tests {
             show_summary,
             ..PrintOptions::default()
         }
-    }
-
-    #[test]
-    fn default_options_use_tree_format_and_color() {
-        let options = PrintOptions::default();
-        assert_eq!(options.format, OutputFormat::Tree);
-        assert!(options.colored);
-        assert!(!options.full_paths);
-        assert!(options.clickable_links);
-        assert!(options.base_path.is_none());
-        assert!(options.show_summary);
-        assert!(!options.group_by_tag);
     }
 
     #[test]
