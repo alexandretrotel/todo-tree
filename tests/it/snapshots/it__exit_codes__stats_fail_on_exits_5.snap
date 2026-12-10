@@ -1,0 +1,17 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::sample().run(&[\"stats\", \"-q\", \"--fail-on\", \"HACK\"])"
+---
+exit: 5
+--- stdout
+  Total items:        5
+  Files with TODOs:   3
+  Files scanned:      4
+  Scan time:          [duration]
+  Avg items per file: 1.67
+  TODO        2 ( 40.0%) ████████░░░░░░░░░░░░
+  FIXME       1 ( 20.0%) ████░░░░░░░░░░░░░░░░
+  HACK        1 ( 20.0%) ████░░░░░░░░░░░░░░░░
+  NOTE        1 ( 20.0%) ████░░░░░░░░░░░░░░░░
+--- stderr
+error: found 1 item matching --fail-on HACK

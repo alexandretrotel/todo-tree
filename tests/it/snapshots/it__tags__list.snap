@@ -1,0 +1,25 @@
+---
+source: tests/it/tags.rs
+expression: "Project::new().run(&[\"tags\"])"
+---
+exit: 0
+--- stdout
+Configured tags
+  - TODO
+  - WIP
+  - MAYBE
+  - FIXME
+  - BUG
+  - ERROR
+  - HACK
+  - WARN
+  - WARNING
+  - FIX
+  - NOTE
+  - XXX
+  - INFO
+  - DOCS
+  - PERF
+  - TEST
+  - IDEA
+--- stderr

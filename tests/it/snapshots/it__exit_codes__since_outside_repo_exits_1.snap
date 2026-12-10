@@ -1,0 +1,8 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::sample().run(&[\"scan\", \"--since\", \"main\"])"
+---
+exit: 1
+--- stdout
+--- stderr
+error: --since requires a git repository, but [ROOT] is not inside one

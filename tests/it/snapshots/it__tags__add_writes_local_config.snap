@@ -1,0 +1,21 @@
+---
+source: tests/it/tags.rs
+expression: "format!(\"{output}=== .todorc.json\\n{}\", project.read(\".todorc.json\"))"
+---
+exit: 0
+--- stdout
+Added tag: SECURITY
+--- stderr
+=== .todorc.json
+{
+  "tags": [
+    "TODO",
+    "SECURITY"
+  ],
+  "include": [],
+  "exclude": [],
+  "no_color": false,
+  "custom_pattern": null,
+  "ignore_case": false,
+  "require_colon": true
+}

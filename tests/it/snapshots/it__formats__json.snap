@@ -1,0 +1,74 @@
+---
+source: tests/it/formats.rs
+expression: "Project::sample().run(&[\"scan\", \"--format\", \"json\"])"
+---
+exit: 0
+--- stdout
+{
+  "files": [
+    {
+      "path": "scripts/build.py",
+      "items": [
+        {
+          "tag": "TODO",
+          "message": "cache downloads",
+          "line": 1,
+          "column": 3,
+          "priority": "Medium"
+        }
+      ]
+    },
+    {
+      "path": "src/lib.rs",
+      "items": [
+        {
+          "tag": "HACK",
+          "message": "temporary workaround",
+          "line": 1,
+          "column": 4,
+          "priority": "High"
+        },
+        {
+          "tag": "NOTE",
+          "message": "keep in sync with docs",
+          "line": 3,
+          "column": 4,
+          "priority": "Low"
+        }
+      ]
+    },
+    {
+      "path": "src/main.rs",
+      "items": [
+        {
+          "tag": "TODO",
+          "message": "wire up args",
+          "line": 2,
+          "column": 4,
+          "priority": "Medium"
+        },
+        {
+          "tag": "FIXME",
+          "message": "crash on empty input",
+          "line": 3,
+          "column": 4,
+          "author": "ana",
+          "priority": "Critical"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total_count": 5,
+    "files_with_todos": 3,
+    "files_scanned": 4,
+    "tag_counts": {
+      "FIXME": 1,
+      "HACK": 1,
+      "NOTE": 1,
+      "TODO": 2
+    },
+    "duration_ms": [duration]
+  }
+}
+--- stderr

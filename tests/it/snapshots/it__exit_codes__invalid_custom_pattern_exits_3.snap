@@ -1,0 +1,12 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::sample().file(\".todorc.json\",\nr#\"{\"custom_pattern\": \"(\"}\"#).run(&[\"scan\"])"
+---
+exit: 3
+--- stdout
+--- stderr
+error: Invalid custom_pattern: (. Check custom_pattern in your .todorc or TODO_TREE_CUSTOM_PATTERN.
+  caused by: regex parse error:
+    (
+    ^
+error: unclosed group

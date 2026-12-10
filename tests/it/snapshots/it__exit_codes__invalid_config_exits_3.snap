@@ -1,0 +1,9 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::sample().file(\".todorc.json\", \"{ nope\").run(&[\"scan\"])"
+---
+exit: 3
+--- stdout
+--- stderr
+error: Invalid config in [ROOT]/.todorc.json. Check its syntax and that its keys match the documented .todorc options.
+  caused by: key must be a string at line 1 column 3 in JSON source string

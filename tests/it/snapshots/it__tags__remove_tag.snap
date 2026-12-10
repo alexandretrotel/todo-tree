@@ -1,0 +1,20 @@
+---
+source: tests/it/tags.rs
+expression: "format!(\"{output}=== .todorc.json\\n{}\", project.read(\".todorc.json\"))"
+---
+exit: 0
+--- stdout
+Removed tag: FIXME
+--- stderr
+=== .todorc.json
+{
+  "tags": [
+    "TODO"
+  ],
+  "include": [],
+  "exclude": [],
+  "no_color": false,
+  "custom_pattern": null,
+  "ignore_case": false,
+  "require_colon": true
+}

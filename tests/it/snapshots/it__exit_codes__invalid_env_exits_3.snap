@@ -1,0 +1,9 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::sample().run_env(&[\"scan\"], &[(\"TODO_TREE_FORMAT\", \"xml\")])"
+---
+exit: 3
+--- stdout
+--- stderr
+error: Invalid TODO_TREE_* environment variable
+  caused by: unknown variant: found `xml`, expected `one of `tree`, `flat`, `json`, `sarif`` for key "FORMAT" in `TODO_TREE_` environment variable(s)

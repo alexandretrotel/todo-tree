@@ -1,0 +1,10 @@
+---
+source: tests/it/config.rs
+expression: "project.run_env(&[\"scan\", \"--exclude\", \"src/lib.rs\"],\n&[(\"TODO_TREE_EXCLUDE\", \"src/main.rs\")])"
+---
+exit: 0
+--- stdout
+No TODO items found.
+
+Found 0 TODO items in 0 files (1 file scanned in [duration])
+--- stderr

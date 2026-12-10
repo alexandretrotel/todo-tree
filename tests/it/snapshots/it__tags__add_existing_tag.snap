@@ -1,0 +1,8 @@
+---
+source: tests/it/tags.rs
+expression: "project.run(&[\"tags\", \"--add\", \"todo\"])"
+---
+exit: 0
+--- stdout
+Tag already exists: TODO
+--- stderr

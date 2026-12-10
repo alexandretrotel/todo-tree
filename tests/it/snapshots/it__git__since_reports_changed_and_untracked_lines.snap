@@ -1,0 +1,12 @@
+---
+source: tests/it/git.rs
+expression: "project.run(&[\"scan\", \"--format\", \"flat\", \"--since\", \"main\"])"
+---
+exit: 0
+--- stdout
+new.rs:1:4 [TODO] untracked file
+src/main.rs:4:4 [BUG] new on branch
+
+Found 2 TODO items in 2 files (5 files scanned in [duration])
+  BUG: 1, TODO: 1
+--- stderr

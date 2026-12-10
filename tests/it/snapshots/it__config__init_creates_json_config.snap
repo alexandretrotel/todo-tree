@@ -1,0 +1,43 @@
+---
+source: tests/it/config.rs
+expression: "format!(\"{output}=== .todorc.json\\n{}\", project.read(\".todorc.json\"))"
+---
+exit: 0
+--- stdout
+Created configuration file: .todorc.json
+
+You can customize the following settings:
+  - tags: List of tags to search for
+  - include: File patterns to include
+  - exclude: File patterns to exclude
+  - format: Default output format (tree, flat, json or sarif)
+  - no_color: Disable colored output
+--- stderr
+=== .todorc.json
+{
+  "tags": [
+    "TODO",
+    "WIP",
+    "MAYBE",
+    "FIXME",
+    "BUG",
+    "ERROR",
+    "HACK",
+    "WARN",
+    "WARNING",
+    "FIX",
+    "NOTE",
+    "XXX",
+    "INFO",
+    "DOCS",
+    "PERF",
+    "TEST",
+    "IDEA"
+  ],
+  "include": [],
+  "exclude": [],
+  "no_color": false,
+  "custom_pattern": null,
+  "ignore_case": false,
+  "require_colon": true
+}

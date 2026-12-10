@@ -1,0 +1,9 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::sample().file(\"base.json\",\n\"{ nope\").run(&[\"scan\", \"--baseline\", \"base.json\"])"
+---
+exit: 1
+--- stdout
+--- stderr
+error: Invalid baseline base.json. It should be the output of `todo-tree scan --format json`.
+  caused by: key must be a string at line 1 column 3

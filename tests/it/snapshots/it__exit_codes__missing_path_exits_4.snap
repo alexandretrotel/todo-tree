@@ -1,0 +1,9 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::new().run(&[\"scan\", \"does-not-exist\"])"
+---
+exit: 4
+--- stdout
+--- stderr
+error: Failed to resolve path: does-not-exist. Check that it exists and you have permission to read it.
+  caused by: No such file or directory (os error 2)

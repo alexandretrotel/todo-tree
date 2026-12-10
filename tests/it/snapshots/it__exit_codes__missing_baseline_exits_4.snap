@@ -1,0 +1,9 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::sample().run(&[\"scan\", \"--baseline\", \"nope.json\"])"
+---
+exit: 4
+--- stdout
+--- stderr
+error: Failed to read nope.json. Check that it exists and you have permission to read it.
+  caused by: No such file or directory (os error 2)

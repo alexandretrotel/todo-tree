@@ -1,0 +1,14 @@
+---
+source: tests/it/select.rs
+expression: "project.run(&[\"scan\", \"--format\", \"flat\"])"
+---
+exit: 0
+--- stdout
+src/lib.rs:1:4 [HACK] temporary workaround
+src/lib.rs:3:4 [NOTE] keep in sync with docs
+src/main.rs:2:4 [TODO] wire up args
+src/main.rs:3:4 [FIXME] (ana) crash on empty input
+
+Found 4 TODO items in 2 files (3 files scanned in [duration])
+  FIXME: 1, HACK: 1, NOTE: 1, TODO: 1
+--- stderr

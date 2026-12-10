@@ -1,0 +1,107 @@
+---
+source: tests/it/git.rs
+expression: "project.run(&[\"scan\", \"--format\", \"json\", \"--blame\"])"
+---
+exit: 0
+--- stdout
+{
+  "files": [
+    {
+      "path": "scripts/build.py",
+      "items": [
+        {
+          "tag": "TODO",
+          "message": "cache downloads",
+          "line": 1,
+          "column": 3,
+          "priority": "Medium",
+          "blame": {
+            "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
+            "author": "Ana",
+            "timestamp": 1704067200
+          }
+        }
+      ]
+    },
+    {
+      "path": "src/lib.rs",
+      "items": [
+        {
+          "tag": "HACK",
+          "message": "temporary workaround",
+          "line": 1,
+          "column": 4,
+          "priority": "High",
+          "blame": {
+            "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
+            "author": "Ana",
+            "timestamp": 1704067200
+          }
+        },
+        {
+          "tag": "NOTE",
+          "message": "keep in sync with docs",
+          "line": 3,
+          "column": 4,
+          "priority": "Low",
+          "blame": {
+            "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
+            "author": "Ana",
+            "timestamp": 1704067200
+          }
+        },
+        {
+          "tag": "TODO",
+          "message": "uncommitted",
+          "line": 4,
+          "column": 4,
+          "priority": "Medium",
+          "blame": {}
+        }
+      ]
+    },
+    {
+      "path": "src/main.rs",
+      "items": [
+        {
+          "tag": "TODO",
+          "message": "wire up args",
+          "line": 2,
+          "column": 4,
+          "priority": "Medium",
+          "blame": {
+            "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
+            "author": "Ana",
+            "timestamp": 1704067200
+          }
+        },
+        {
+          "tag": "FIXME",
+          "message": "crash on empty input",
+          "line": 3,
+          "column": 4,
+          "author": "ana",
+          "priority": "Critical",
+          "blame": {
+            "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
+            "author": "Ana",
+            "timestamp": 1704067200
+          }
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total_count": 6,
+    "files_with_todos": 3,
+    "files_scanned": 4,
+    "tag_counts": {
+      "FIXME": 1,
+      "HACK": 1,
+      "NOTE": 1,
+      "TODO": 3
+    },
+    "duration_ms": [duration]
+  }
+}
+--- stderr

@@ -1,0 +1,22 @@
+---
+source: tests/it/select.rs
+expression: "format!(\"{default}=== --hidden\\n{hidden}\")"
+---
+exit: 0
+--- stdout
+scripts/build.py:1:3 [TODO] cache downloads
+src/main.rs:2:4 [TODO] wire up args
+
+Found 2 TODO items in 2 files (4 files scanned in [duration])
+  TODO: 2
+--- stderr
+=== --hidden
+exit: 0
+--- stdout
+.hidden/x.rs:1:4 [TODO] hidden
+scripts/build.py:1:3 [TODO] cache downloads
+src/main.rs:2:4 [TODO] wire up args
+
+Found 3 TODO items in 3 files (5 files scanned in [duration])
+  TODO: 3
+--- stderr

@@ -1,0 +1,9 @@
+---
+source: tests/it/exit_codes.rs
+expression: "Project::sample().run(&[\"scan\", \"--include\", \"a[\", \"-q\"])"
+---
+exit: 1
+--- stdout
+--- stderr
+error: Invalid include pattern: a[
+  caused by: error parsing glob 'a[': unclosed character class; missing ']'

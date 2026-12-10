@@ -1,0 +1,18 @@
+---
+source: tests/it/formats.rs
+expression: "Project::sample().run(&[\"scan\", \"--format\", \"tree\"])"
+---
+exit: 0
+--- stdout
+├── scripts/build.py (1)
+│   └── [L1] TODO: cache downloads
+├── src/lib.rs (2)
+│   ├── [L1] HACK: temporary workaround
+│   └── [L3] NOTE: keep in sync with docs
+└── src/main.rs (2)
+    ├── [L2] TODO: wire up args
+    └── [L3] FIXME: (ana) crash on empty input
+
+Found 5 TODO items in 3 files (4 files scanned in [duration])
+  TODO: 2, FIXME: 1, HACK: 1, NOTE: 1
+--- stderr
