@@ -26,7 +26,7 @@ pub fn styled_line_number(path: &Path, line: usize, options: &PrintOptions) -> S
 }
 
 pub fn styled_tag(tag: &str, options: &PrintOptions) -> String {
-    if !options.colored {
+    if !options.human.colored {
         return tag.to_string();
     }
 
@@ -56,6 +56,7 @@ pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::HumanOptions;
     use crate::render::human::osc8::tests::{ENV_LOCK, ForceHyperlinkGuard};
 
     fn options() -> PrintOptions {
@@ -65,7 +66,10 @@ mod tests {
     #[test]
     fn styled_tag_returns_plain_text_when_uncolored() {
         let opts = PrintOptions {
-            colored: false,
+            human: HumanOptions {
+                colored: false,
+                ..HumanOptions::default()
+            },
             ..options()
         };
         assert_eq!(styled_tag("TODO", &opts), "TODO");
@@ -74,7 +78,10 @@ mod tests {
     #[test]
     fn styled_tag_includes_tag_text_when_colored() {
         let opts = PrintOptions {
-            colored: true,
+            human: HumanOptions {
+                colored: true,
+                ..HumanOptions::default()
+            },
             ..options()
         };
         assert!(styled_tag("TODO", &opts).contains("TODO"));
@@ -87,7 +94,10 @@ mod tests {
 
         for colored in [true, false] {
             let opts = PrintOptions {
-                colored,
+                human: HumanOptions {
+                    colored,
+                    ..HumanOptions::default()
+                },
                 ..options()
             };
             let path = styled_path(Path::new("Cargo.toml"), 1, &opts);
@@ -99,8 +109,11 @@ mod tests {
     #[test]
     fn styled_path_is_plain_label_when_links_disabled() {
         let opts = PrintOptions {
-            colored: false,
-            clickable_links: false,
+            human: HumanOptions {
+                colored: false,
+                clickable_links: false,
+                ..HumanOptions::default()
+            },
             ..options()
         };
         assert_eq!(
@@ -116,7 +129,10 @@ mod tests {
 
         for colored in [true, false] {
             let opts = PrintOptions {
-                colored,
+                human: HumanOptions {
+                    colored,
+                    ..HumanOptions::default()
+                },
                 ..options()
             };
             let line = styled_line_number(Path::new("Cargo.toml"), 42, &opts);
@@ -131,7 +147,10 @@ mod tests {
         let _guard = ForceHyperlinkGuard::set("1");
 
         let opts = PrintOptions {
-            colored: false,
+            human: HumanOptions {
+                colored: false,
+                ..HumanOptions::default()
+            },
             ..options()
         };
         let missing = Path::new("/definitely/not/a/real/path/hopefully.rs");

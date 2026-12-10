@@ -50,6 +50,7 @@ fn write_item<W: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::HumanOptions;
     use std::path::PathBuf;
 
     fn item(tag: &str, line: usize, message: &str) -> TodoItem {
@@ -61,8 +62,11 @@ mod tests {
 
     fn options() -> PrintOptions {
         PrintOptions {
-            clickable_links: false,
-            colored: false,
+            human: HumanOptions {
+                clickable_links: false,
+                colored: false,
+                ..HumanOptions::default()
+            },
             ..PrintOptions::default()
         }
     }
@@ -108,8 +112,11 @@ mod tests {
         let mut result = ScanResult::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO", 1, "hello")]);
         let opts = PrintOptions {
-            colored: true,
-            clickable_links: false,
+            human: HumanOptions {
+                colored: true,
+                clickable_links: false,
+                ..HumanOptions::default()
+            },
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();

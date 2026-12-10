@@ -4,7 +4,7 @@ mod machine;
 mod output_format;
 mod print_options;
 
-pub use human::{format_duration, paint, priority_color};
+pub use human::{HumanOptions, format_duration, paint, priority_color};
 pub use output_format::OutputFormat;
 pub use print_options::PrintOptions;
 
@@ -17,7 +17,7 @@ pub struct Printer {
 
 impl Printer {
     pub fn new(options: PrintOptions) -> Self {
-        if !options.colored {
+        if !options.human.colored {
             owo_colors::set_override(false);
         }
         Self { options }
@@ -41,7 +41,7 @@ impl Printer {
             OutputFormat::Sarif => machine::sarif::write(writer, result, &self.options)?,
         }
 
-        if self.options.show_summary && self.options.format.is_human() {
+        if self.options.human.show_summary && self.options.format.is_human() {
             writeln!(writer)?;
             human::summary::write(writer, result, &self.options)?;
         }
@@ -65,9 +65,12 @@ mod tests {
     fn opts(format: OutputFormat, show_summary: bool) -> PrintOptions {
         PrintOptions {
             format,
-            colored: false,
-            clickable_links: false,
-            show_summary,
+            human: HumanOptions {
+                show_summary,
+                colored: false,
+                clickable_links: false,
+                ..HumanOptions::default()
+            },
             ..PrintOptions::default()
         }
     }

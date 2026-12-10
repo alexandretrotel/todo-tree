@@ -43,6 +43,7 @@ pub fn write<W: Write>(
 mod tests {
     use super::*;
     use crate::model::{TodoItem, item as model_item};
+    use crate::render::HumanOptions;
     use std::path::PathBuf;
 
     fn item(tag: &str) -> TodoItem {
@@ -55,7 +56,10 @@ mod tests {
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO"), item("FIXME")]);
 
         let opts = PrintOptions {
-            colored: false,
+            human: HumanOptions {
+                colored: false,
+                ..HumanOptions::default()
+            },
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();
@@ -73,7 +77,10 @@ mod tests {
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO")]);
 
         let opts = PrintOptions {
-            colored: true,
+            human: HumanOptions {
+                colored: true,
+                ..HumanOptions::default()
+            },
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();

@@ -2,7 +2,7 @@ use crate::render::PrintOptions;
 use std::path::Path;
 
 pub fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) -> Option<String> {
-    if !options.clickable_links || !stdout_supports_osc8() {
+    if !options.human.clickable_links || !stdout_supports_osc8() {
         return None;
     }
     let abs_path = path.canonicalize().ok()?;
@@ -21,6 +21,7 @@ fn stdout_supports_osc8() -> bool {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::render::HumanOptions;
 
     pub static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -54,7 +55,10 @@ pub mod tests {
     #[test]
     fn osc8_link_none_when_disabled() {
         let opts = PrintOptions {
-            clickable_links: false,
+            human: HumanOptions {
+                clickable_links: false,
+                ..HumanOptions::default()
+            },
             ..options()
         };
         assert!(osc8_link(Path::new("Cargo.toml"), 1, "x", &opts).is_none());

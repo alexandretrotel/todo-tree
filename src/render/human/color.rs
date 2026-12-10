@@ -18,7 +18,7 @@ pub fn priority_color(priority: Priority) -> AnsiColors {
 }
 
 pub fn paint_if_colored(text: String, style: Style, options: &PrintOptions) -> String {
-    if options.colored {
+    if options.human.colored {
         paint(&text, style)
     } else {
         text

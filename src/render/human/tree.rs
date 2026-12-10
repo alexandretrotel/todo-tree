@@ -27,7 +27,7 @@ pub fn write<W: Write>(
         return Ok(());
     }
 
-    if options.group_by_tag {
+    if options.human.group_by_tag {
         write_by_tag(writer, result, options)
     } else {
         write_by_file(writer, result, options)
@@ -165,6 +165,7 @@ fn child_indent(parent_is_last: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::HumanOptions;
     use std::path::PathBuf;
 
     fn item(tag: &str, line: usize, author: Option<&str>) -> TodoItem {
@@ -176,8 +177,11 @@ mod tests {
 
     fn options() -> PrintOptions {
         PrintOptions {
-            clickable_links: false,
-            colored: false,
+            human: HumanOptions {
+                clickable_links: false,
+                colored: false,
+                ..HumanOptions::default()
+            },
             ..PrintOptions::default()
         }
     }
@@ -234,8 +238,11 @@ mod tests {
     fn write_by_file_colored_variant_with_author() {
         let result = two_file_result();
         let opts = PrintOptions {
-            colored: true,
-            clickable_links: true,
+            human: HumanOptions {
+                colored: true,
+                clickable_links: true,
+                ..HumanOptions::default()
+            },
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();
@@ -250,7 +257,10 @@ mod tests {
     fn write_by_tag_groups_items_under_tag_headers() {
         let result = two_file_result();
         let opts = PrintOptions {
-            group_by_tag: true,
+            human: HumanOptions {
+                group_by_tag: true,
+                ..HumanOptions::default()
+            },
             ..options()
         };
         let mut buf = Vec::new();
@@ -267,9 +277,12 @@ mod tests {
     fn write_by_tag_colored_variant() {
         let result = two_file_result();
         let opts = PrintOptions {
-            group_by_tag: true,
-            colored: true,
-            clickable_links: true,
+            human: HumanOptions {
+                group_by_tag: true,
+                colored: true,
+                clickable_links: true,
+                ..HumanOptions::default()
+            },
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();
@@ -284,7 +297,10 @@ mod tests {
     fn write_by_tag_marks_non_last_items_within_a_tag() {
         let result = tag_with_multiple_items_result();
         let opts = PrintOptions {
-            group_by_tag: true,
+            human: HumanOptions {
+                group_by_tag: true,
+                ..HumanOptions::default()
+            },
             ..options()
         };
         let mut buf = Vec::new();

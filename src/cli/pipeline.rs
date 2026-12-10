@@ -5,7 +5,7 @@ use crate::git;
 use crate::model::{ScanResult, default_tag_names};
 use crate::parser::{ParserOptions, TodoParser};
 use crate::refine::Refinements;
-use crate::render::{OutputFormat, PrintOptions, Printer};
+use crate::render::{HumanOptions, OutputFormat, PrintOptions, Printer};
 use crate::scanner::{ScanOptions, Scanner};
 use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
@@ -111,12 +111,14 @@ impl Pipeline {
         let colored = !self.config.no_color;
         Ok(Printer::new(PrintOptions {
             format,
-            colored,
-            full_paths: false,
-            clickable_links: colored,
             base_path: Some(output_base(format, &self.path)),
-            show_summary: !quiet && format.is_human(),
-            group_by_tag: output.group_by_tag,
+            full_paths: false,
+            human: HumanOptions {
+                colored,
+                clickable_links: colored,
+                show_summary: !quiet && format.is_human(),
+                group_by_tag: output.group_by_tag,
+            },
         }))
     }
 
