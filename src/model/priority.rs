@@ -18,20 +18,16 @@ impl Priority {
             .find(|(name, _)| *name == tag)
             .map_or(Priority::Medium, |(_, priority)| *priority)
     }
-
-    pub fn display_name(&self) -> &'static str {
-        match self {
-            Priority::Critical => "Critical",
-            Priority::High => "High",
-            Priority::Medium => "Medium",
-            Priority::Low => "Low",
-        }
-    }
 }
 
 impl fmt::Display for Priority {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.display_name())
+        f.write_str(match self {
+            Priority::Critical => "Critical",
+            Priority::High => "High",
+            Priority::Medium => "Medium",
+            Priority::Low => "Low",
+        })
     }
 }
 
@@ -79,17 +75,11 @@ mod tests {
     }
 
     #[test]
-    fn display_name_matches_variant() {
-        assert_eq!(Priority::Critical.display_name(), "Critical");
-        assert_eq!(Priority::High.display_name(), "High");
-        assert_eq!(Priority::Medium.display_name(), "Medium");
-        assert_eq!(Priority::Low.display_name(), "Low");
-    }
-
-    #[test]
-    fn display_uses_display_name() {
+    fn display_matches_variant() {
         assert_eq!(Priority::Critical.to_string(), "Critical");
-        assert_eq!(format!("{}", Priority::Low), "Low");
+        assert_eq!(Priority::High.to_string(), "High");
+        assert_eq!(Priority::Medium.to_string(), "Medium");
+        assert_eq!(Priority::Low.to_string(), "Low");
     }
 
     #[test]
