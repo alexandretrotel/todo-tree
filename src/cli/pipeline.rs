@@ -91,14 +91,6 @@ impl Pipeline {
         Ok(result)
     }
 
-    fn report_tag_typos(&self, result: &ScanResult) {
-        for (tag, suggestion) in &self.tag_typos {
-            if !result.summary.tag_counts.contains_key(tag.as_str()) {
-                eprintln!("No matches for tag '{tag}' (did you mean '{suggestion}'?)");
-            }
-        }
-    }
-
     pub fn printer(
         &self,
         output: &OutputArgs,
@@ -126,6 +118,14 @@ impl Pipeline {
             show_summary: !quiet && format.is_human(),
             group_by_tag: output.group_by_tag,
         }))
+    }
+
+    fn report_tag_typos(&self, result: &ScanResult) {
+        for (tag, suggestion) in &self.tag_typos {
+            if !result.summary.tag_counts.contains_key(tag.as_str()) {
+                eprintln!("No matches for tag '{tag}' (did you mean '{suggestion}'?)");
+            }
+        }
     }
 }
 

@@ -13,18 +13,6 @@ const ELBOW: &str = "└──";
 const PIPE_INDENT: &str = "│   ";
 const BLANK_INDENT: &str = "    ";
 
-fn connector(is_last: bool) -> &'static str {
-    if is_last { ELBOW } else { TEE }
-}
-
-fn child_indent(parent_is_last: bool) -> &'static str {
-    if parent_is_last {
-        BLANK_INDENT
-    } else {
-        PIPE_INDENT
-    }
-}
-
 pub fn write<W: Write>(
     writer: &mut W,
     result: &ScanResult,
@@ -160,6 +148,18 @@ fn write_tag_item<W: Write>(
         item.message,
         blame_suffix(item, options)
     )
+}
+
+fn connector(is_last: bool) -> &'static str {
+    if is_last { ELBOW } else { TEE }
+}
+
+fn child_indent(parent_is_last: bool) -> &'static str {
+    if parent_is_last {
+        BLANK_INDENT
+    } else {
+        PIPE_INDENT
+    }
 }
 
 #[cfg(test)]

@@ -4,11 +4,15 @@ use std::path::{Path, PathBuf};
 const LOCAL_CONFIG_NAMES: [&str; 3] = [".todorc", ".todorc.json", ".todorc.toml"];
 const GLOBAL_CONFIG_NAMES: [&str; 2] = ["config.json", "config.toml"];
 
-pub(super) fn config_home() -> Option<PathBuf> {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|p| !p.as_os_str().is_empty())
-        .or_else(|| BaseDirs::new().map(|d| d.config_dir().to_path_buf()))
+pub fn local_target(dir: &Path) -> PathBuf {
+    local_config(dir).unwrap_or_else(|| dir.join(".todorc.json"))
+}
+
+pub(super) fn find(start: &Path) -> Option<PathBuf> {
+    start
+        .ancestors()
+        .find_map(local_config)
+        .or_else(global_config)
 }
 
 fn local_config(dir: &Path) -> Option<PathBuf> {
@@ -26,15 +30,11 @@ fn global_config() -> Option<PathBuf> {
         .find(|path| path.exists())
 }
 
-pub fn local_target(dir: &Path) -> PathBuf {
-    local_config(dir).unwrap_or_else(|| dir.join(".todorc.json"))
-}
-
-pub(super) fn find(start: &Path) -> Option<PathBuf> {
-    start
-        .ancestors()
-        .find_map(local_config)
-        .or_else(global_config)
+fn config_home() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty())
+        .or_else(|| BaseDirs::new().map(|d| d.config_dir().to_path_buf()))
 }
 
 #[cfg(test)]

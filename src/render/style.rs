@@ -54,19 +54,6 @@ pub fn styled_line_number(path: &Path, line: usize, options: &PrintOptions) -> S
     osc8_link(path, line, &label, options).unwrap_or(label)
 }
 
-fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) -> Option<String> {
-    if !options.clickable_links || !stdout_supports_osc8() {
-        return None;
-    }
-    let abs_path = path.canonicalize().ok()?;
-    Some(format!(
-        "\x1b]8;;file://{}:{}\x1b\\{}\x1b]8;;\x1b\\",
-        abs_path.display(),
-        line,
-        label
-    ))
-}
-
 pub fn styled_tag(tag: &str, options: &PrintOptions) -> String {
     if !options.colored {
         return tag.to_string();
@@ -93,6 +80,19 @@ pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
         Style::new().dimmed(),
         options,
     )
+}
+
+fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) -> Option<String> {
+    if !options.clickable_links || !stdout_supports_osc8() {
+        return None;
+    }
+    let abs_path = path.canonicalize().ok()?;
+    Some(format!(
+        "\x1b]8;;file://{}:{}\x1b\\{}\x1b]8;;\x1b\\",
+        abs_path.display(),
+        line,
+        label
+    ))
 }
 
 fn stdout_supports_osc8() -> bool {
