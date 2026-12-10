@@ -2,7 +2,7 @@ use super::style::color::{paint, paint_if_colored};
 use super::style::labels::{
     author_prefix, blame_suffix, styled_line_col, styled_line_number, styled_path, styled_tag,
 };
-use crate::model::{ScanResult, TodoItem};
+use crate::domain::{Item, Report};
 use crate::output::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
@@ -13,11 +13,7 @@ const ELBOW: &str = "└──";
 const PIPE_INDENT: &str = "│   ";
 const BLANK_INDENT: &str = "    ";
 
-pub fn write<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
+pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
     if result.is_empty() {
         writeln!(
             writer,
@@ -36,7 +32,7 @@ pub fn write<W: Write>(
 
 fn write_by_tag<W: Write>(
     writer: &mut W,
-    result: &ScanResult,
+    result: &Report,
     options: &PrintOptions,
 ) -> io::Result<()> {
     let by_tag = result.items_by_tag();
@@ -73,7 +69,7 @@ fn write_tag_header<W: Write>(
 fn write_tag_item<W: Write>(
     writer: &mut W,
     path: &Path,
-    item: &TodoItem,
+    item: &Item,
     is_last_tag: bool,
     is_last_item: bool,
     options: &PrintOptions,
@@ -93,13 +89,13 @@ fn write_tag_item<W: Write>(
 
 fn write_by_file<W: Write>(
     writer: &mut W,
-    result: &ScanResult,
+    result: &Report,
     options: &PrintOptions,
 ) -> io::Result<()> {
     let files = result.files();
     let total_files = files.len();
 
-    for (idx, (path, items)) in files.iter().enumerate() {
+    for (idx, (path, items)) in files.enumerate() {
         let is_last_file = idx == total_files - 1;
         write_file_header(writer, path, items.len(), is_last_file, options)?;
 
@@ -132,7 +128,7 @@ fn write_file_header<W: Write>(
 fn write_file_item<W: Write>(
     writer: &mut W,
     path: &Path,
-    item: &TodoItem,
+    item: &Item,
     is_last_file: bool,
     is_last_item: bool,
     options: &PrintOptions,
@@ -168,10 +164,10 @@ mod tests {
     use crate::output::HumanOptions;
     use std::path::PathBuf;
 
-    fn item(tag: &str, line: usize, author: Option<&str>) -> TodoItem {
-        TodoItem {
+    fn item(tag: &str, line: usize, author: Option<&str>) -> Item {
+        Item {
             author: author.map(str::to_string),
-            ..crate::model::item(tag, line)
+            ..crate::domain::item(tag, line)
         }
     }
 
@@ -185,8 +181,8 @@ mod tests {
         }
     }
 
-    fn two_file_result() -> ScanResult {
-        let mut result = ScanResult::default();
+    fn two_file_result() -> Report {
+        let mut result = Report::default();
         result.add_file(
             PathBuf::from("a.rs"),
             vec![item("TODO", 1, None), item("FIXME", 2, Some("bob"))],
@@ -195,8 +191,8 @@ mod tests {
         result
     }
 
-    fn tag_with_multiple_items_result() -> ScanResult {
-        let mut result = ScanResult::default();
+    fn tag_with_multiple_items_result() -> Report {
+        let mut result = Report::default();
         result.add_file(
             PathBuf::from("a.rs"),
             vec![item("TODO", 1, None), item("TODO", 2, None)],
@@ -206,7 +202,7 @@ mod tests {
 
     #[test]
     fn write_reports_empty_result() {
-        let result = ScanResult::default();
+        let result = Report::default();
         let mut buf = Vec::new();
 
         write(&mut buf, &result, &options()).unwrap();

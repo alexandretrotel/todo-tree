@@ -1,4 +1,4 @@
-use crate::model::{Priority, ScanResult};
+use crate::domain::{Priority, Report};
 use crate::output::PrintOptions;
 use serde_sarif::sarif::{
     ArtifactLocation, Location, Message, MultiformatMessageString, PhysicalLocation, Region,
@@ -8,17 +8,13 @@ use serde_sarif::sarif::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 
-pub fn write<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
+pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
     let log = sarif_log(result, options);
     let text = serde_json::to_string_pretty(&log).map_err(io::Error::other)?;
     writeln!(writer, "{text}")
 }
 
-fn sarif_log(result: &ScanResult, options: &PrintOptions) -> Sarif {
+fn sarif_log(result: &Report, options: &PrintOptions) -> Sarif {
     let mut tags = BTreeSet::new();
     let mut results = Vec::new();
 
@@ -128,18 +124,18 @@ fn level(priority: Priority) -> ResultLevel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::TodoItem;
+    use crate::domain::Item;
     use std::path::PathBuf;
 
     #[test]
     fn sarif_log_has_rules_results_and_relative_uris() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(
             PathBuf::from("/repo/src/my file.rs"),
-            vec![TodoItem {
+            vec![Item {
                 message: "broken".to_string(),
                 column: 5,
-                ..crate::model::item("FIXME", 3)
+                ..crate::domain::item("FIXME", 3)
             }],
         );
         let options = PrintOptions {

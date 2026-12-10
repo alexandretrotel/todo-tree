@@ -1,7 +1,7 @@
 mod cli;
 mod config;
+mod domain;
 mod error;
-mod model;
 mod output;
 mod parser;
 mod post_scan;

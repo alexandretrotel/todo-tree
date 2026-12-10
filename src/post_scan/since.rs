@@ -1,11 +1,11 @@
+use crate::domain::Report;
 use crate::error::{Error, Result};
-use crate::model::ScanResult;
 use crate::utils::git;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-pub fn retain_changed(result: &mut ScanResult, root: &Path, since: &str) -> Result<()> {
+pub fn retain_changed(result: &mut Report, root: &Path, since: &str) -> Result<()> {
     let changed = changed_lines(&git::repo_root(root)?, since)?;
     result.retain(|path, item| changed.contains(path, item.line));
     Ok(())

@@ -1,4 +1,4 @@
-use crate::model::{Blame, ScanResult, Tag};
+use crate::domain::{Blame, Report, Tag};
 use crate::output::PrintOptions;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -11,15 +11,14 @@ pub struct JsonOutput {
 }
 
 impl JsonOutput {
-    pub fn from_scan_result(result: &ScanResult, options: &PrintOptions) -> Self {
+    pub fn from_scan_result(result: &Report, options: &PrintOptions) -> Self {
         let mut files: Vec<JsonFileEntry> = result
             .files()
-            .iter()
             .map(|(path, items)| JsonFileEntry {
                 path: options.display_path(path),
                 items: items
                     .iter()
-                    .map(|item| JsonTodoItem {
+                    .map(|item| JsonItem {
                         tag: item.tag.clone(),
                         message: item.message.clone(),
                         line: item.line,
@@ -34,12 +33,13 @@ impl JsonOutput {
 
         files.sort_by(|a, b| a.path.cmp(&b.path));
 
+        let report_summary = result.summary();
         let summary = JsonSummary {
-            total_count: result.summary.total_count,
-            files_with_todos: result.summary.files_with_todos,
-            files_scanned: result.summary.files_scanned,
-            tag_counts: result.summary.tag_counts.clone().into_iter().collect(),
-            duration_ms: result.summary.duration.as_millis(),
+            total_count: report_summary.total_count,
+            files_with_todos: report_summary.files_with_todos,
+            files_scanned: report_summary.files_scanned,
+            tag_counts: report_summary.tag_counts,
+            duration_ms: report_summary.duration.as_millis(),
         };
 
         Self { files, summary }
@@ -49,11 +49,11 @@ impl JsonOutput {
 #[derive(Debug, Serialize)]
 pub struct JsonFileEntry {
     pub path: String,
-    pub items: Vec<JsonTodoItem>,
+    pub items: Vec<JsonItem>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct JsonTodoItem {
+pub struct JsonItem {
     pub tag: Tag,
     pub message: String,
     pub line: usize,
@@ -74,11 +74,7 @@ pub struct JsonSummary {
     pub duration_ms: u128,
 }
 
-pub fn write<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
+pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
     let json_result = JsonOutput::from_scan_result(result, options);
     let json_str = serde_json::to_string_pretty(&json_result).map_err(io::Error::other)?;
     writeln!(writer, "{}", json_str)?;
@@ -88,19 +84,19 @@ pub fn write<W: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::TodoItem;
+    use crate::domain::Item;
     use std::path::PathBuf;
 
-    fn item(tag: &str, author: Option<&str>) -> TodoItem {
-        TodoItem {
+    fn item(tag: &str, author: Option<&str>) -> Item {
+        Item {
             author: author.map(str::to_string),
-            ..crate::model::item(tag, 1)
+            ..crate::domain::item(tag, 1)
         }
     }
 
     #[test]
     fn from_scan_result_maps_items_and_summary() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(
             PathBuf::from("a.rs"),
             vec![item("TODO", Some("alice")), item("FIXME", None)],
@@ -122,7 +118,7 @@ mod tests {
 
     #[test]
     fn from_scan_result_strips_base_path_when_set() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(PathBuf::from("/repo/src/a.rs"), vec![item("TODO", None)]);
 
         let opts = PrintOptions {
@@ -136,7 +132,7 @@ mod tests {
 
     #[test]
     fn from_scan_result_falls_back_when_strip_prefix_fails() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(PathBuf::from("/repo/src/a.rs"), vec![item("TODO", None)]);
 
         let opts = PrintOptions {
@@ -153,7 +149,7 @@ mod tests {
 
     #[test]
     fn write_writes_valid_pretty_json() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO", None)]);
         let mut buf = Vec::new();
 

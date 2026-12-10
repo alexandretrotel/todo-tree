@@ -1,7 +1,7 @@
 use crate::cli::args::{GlobalOptions, ReportFormat, StatsArgs};
 use crate::cli::fail_on::check_fail_on;
 use crate::cli::pipeline::Pipeline;
-use crate::model::Priority;
+use crate::domain::Priority;
 use crate::output::{format_duration, paint, priority_color};
 use anyhow::Result;
 use owo_colors::Style;
@@ -10,7 +10,7 @@ use serde_json::json;
 pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
     let pipeline = Pipeline::new(&args.select, global, false)?;
     let result = pipeline.run(global.quiet)?;
-    let summary = &result.summary;
+    let summary = result.summary();
     let tags = summary.sorted_tag_counts();
 
     if pipeline.config.no_color {

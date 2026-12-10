@@ -7,7 +7,7 @@ pub use human::{HumanOptions, format_duration, paint, priority_color};
 pub use output_format::OutputFormat;
 pub use print_options::PrintOptions;
 
-use crate::model::ScanResult;
+use crate::domain::Report;
 use std::io::{self, Write};
 
 pub struct Printer {
@@ -26,13 +26,13 @@ impl Printer {
         self.options.format
     }
 
-    pub fn print(&self, result: &ScanResult) -> io::Result<()> {
+    pub fn print(&self, result: &Report) -> io::Result<()> {
         let stdout = io::stdout();
         let mut handle = stdout.lock();
         self.write(&mut handle, result)
     }
 
-    pub fn write<W: Write>(&self, writer: &mut W, result: &ScanResult) -> io::Result<()> {
+    pub fn write<W: Write>(&self, writer: &mut W, result: &Report) -> io::Result<()> {
         match self.options.format {
             OutputFormat::Tree => human::tree::write(writer, result, &self.options)?,
             OutputFormat::Flat => human::flat::write(writer, result, &self.options)?,
@@ -52,11 +52,11 @@ impl Printer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::item;
+    use crate::domain::item;
     use std::path::PathBuf;
 
-    fn result_with_one_item() -> ScanResult {
-        let mut result = ScanResult::default();
+    fn result_with_one_item() -> Report {
+        let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO", 1)]);
         result
     }

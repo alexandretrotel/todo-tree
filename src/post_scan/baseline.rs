@@ -1,5 +1,5 @@
+use crate::domain::Report;
 use crate::error::{Error, Result};
-use crate::model::ScanResult;
 use crate::utils::path::path_relative_to;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -38,7 +38,7 @@ impl Baseline {
         Ok(Self { counts })
     }
 
-    pub fn subtract(&self, result: &mut ScanResult, root: &Path) {
+    pub fn subtract(&self, result: &mut Report, root: &Path) {
         let mut remaining = self.counts.clone();
         let mut drop: HashSet<(PathBuf, usize)> = HashSet::new();
 
@@ -98,10 +98,10 @@ struct BaselineKey {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::item;
+    use crate::domain::item;
 
-    fn todo(message: &str, line: usize) -> crate::model::TodoItem {
-        crate::model::TodoItem {
+    fn todo(message: &str, line: usize) -> crate::domain::Item {
+        crate::domain::Item {
             message: message.to_string(),
             ..item("TODO", line)
         }
@@ -114,7 +114,7 @@ mod tests {
         )
         .unwrap();
 
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(
             PathBuf::from("/repo/a.rs"),
             vec![todo("old", 40), todo("new", 41)],
@@ -125,7 +125,7 @@ mod tests {
         let items: Vec<_> = result.items().collect();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].1.message, "new");
-        assert_eq!(result.summary.total_count, 1);
+        assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
@@ -135,7 +135,7 @@ mod tests {
         )
         .unwrap();
 
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(
             PathBuf::from("/repo/a.rs"),
             vec![todo("dup", 1), todo("dup", 2)],
@@ -143,6 +143,6 @@ mod tests {
 
         baseline.subtract(&mut result, Path::new("/repo"));
 
-        assert_eq!(result.summary.total_count, 1);
+        assert_eq!(result.summary().total_count, 1);
     }
 }

@@ -1,5 +1,5 @@
 use crate::config::ConfigFormat;
-use crate::model::SortOrder;
+use crate::domain::SortOrder;
 use crate::output::OutputFormat;
 use clap::builder::PossibleValue;
 use clap::{ArgGroup, Args, Parser, Subcommand, ValueEnum, ValueHint};

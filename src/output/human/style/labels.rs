@@ -1,7 +1,7 @@
 use super::color::{paint, paint_if_colored, priority_color};
 use super::humanize::format_blame;
 use super::osc8::osc8_link;
-use crate::model::{Priority, TodoItem, UnixTime};
+use crate::domain::{Item, Priority, UnixTime};
 use crate::output::PrintOptions;
 use owo_colors::Style;
 use std::path::Path;
@@ -11,7 +11,7 @@ pub fn styled_path(path: &Path, line: usize, options: &PrintOptions) -> String {
     osc8_link(path, line, &label, options).unwrap_or(label)
 }
 
-pub fn styled_line_col(item: &TodoItem, options: &PrintOptions) -> String {
+pub fn styled_line_col(item: &Item, options: &PrintOptions) -> String {
     paint_if_colored(
         format!(":{}:{}", item.line, item.column),
         Style::new().cyan(),
@@ -33,7 +33,7 @@ pub fn styled_tag(tag: &str, options: &PrintOptions) -> String {
     paint(tag, Style::new().color(color).bold())
 }
 
-pub fn author_prefix(item: &TodoItem, options: &PrintOptions) -> String {
+pub fn author_prefix(item: &Item, options: &PrintOptions) -> String {
     let Some(author) = &item.author else {
         return String::new();
     };
@@ -41,7 +41,7 @@ pub fn author_prefix(item: &TodoItem, options: &PrintOptions) -> String {
     format!("{author} ")
 }
 
-pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
+pub fn blame_suffix(item: &Item, options: &PrintOptions) -> String {
     let Some(blame) = &item.blame else {
         return String::new();
     };

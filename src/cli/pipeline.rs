@@ -1,7 +1,7 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
 use crate::config::{Config, Overrides};
-use crate::model::{ScanResult, default_tag_names};
+use crate::domain::{Report, default_tag_names};
 use crate::output::{HumanOptions, OutputFormat, PrintOptions, Printer};
 use crate::parser::{ParserOptions, TodoParser};
 use crate::post_scan::PostScan;
@@ -80,7 +80,7 @@ impl Pipeline {
         })
     }
 
-    pub fn run(&self, quiet: bool) -> Result<ScanResult> {
+    pub fn run(&self, quiet: bool) -> Result<Report> {
         let mut result = scan_with_progress(&self.scanner, &self.path, show_progress(quiet))?;
         self.post_scan.apply(&mut result)?;
         if !quiet && !self.tag_typos_reported.replace(true) {
@@ -114,16 +114,17 @@ impl Pipeline {
         }))
     }
 
-    fn report_tag_typos(&self, result: &ScanResult) {
+    fn report_tag_typos(&self, result: &Report) {
+        let summary = result.summary();
         for (tag, suggestion) in &self.tag_typos {
-            if !result.summary.tag_counts.contains_key(tag.as_str()) {
+            if !summary.tag_counts.contains_key(tag.as_str()) {
                 eprintln!("No matches for tag '{tag}' (did you mean '{suggestion}'?)");
             }
         }
     }
 }
 
-pub fn print_result(printer: &Printer, result: &ScanResult, quiet: bool) -> Result<()> {
+pub fn print_result(printer: &Printer, result: &Report, quiet: bool) -> Result<()> {
     if quiet && result.is_empty() && printer.format().is_human() {
         return Ok(());
     }
@@ -150,7 +151,7 @@ fn tag_typos(requested: &[String], known: &[String]) -> Vec<(String, String)> {
         .collect()
 }
 
-fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<ScanResult> {
+fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<Report> {
     if !enabled {
         return Ok(scanner.scan(path)?);
     }

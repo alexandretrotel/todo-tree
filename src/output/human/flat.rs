@@ -1,16 +1,12 @@
 use super::style::color::paint;
 use super::style::labels::{author_prefix, blame_suffix, styled_line_col, styled_path, styled_tag};
-use crate::model::{ScanResult, TodoItem};
+use crate::domain::{Item, Report};
 use crate::output::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;
 
-pub fn write<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
+pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
     if result.is_empty() {
         writeln!(
             writer,
@@ -32,7 +28,7 @@ pub fn write<W: Write>(
 fn write_item<W: Write>(
     writer: &mut W,
     path: &Path,
-    item: &TodoItem,
+    item: &Item,
     options: &PrintOptions,
 ) -> io::Result<()> {
     writeln!(
@@ -53,10 +49,10 @@ mod tests {
     use crate::output::HumanOptions;
     use std::path::PathBuf;
 
-    fn item(tag: &str, line: usize, message: &str) -> TodoItem {
-        TodoItem {
+    fn item(tag: &str, line: usize, message: &str) -> Item {
+        Item {
             message: message.to_string(),
-            ..crate::model::item(tag, line)
+            ..crate::domain::item(tag, line)
         }
     }
 
@@ -72,7 +68,7 @@ mod tests {
 
     #[test]
     fn write_reports_empty_result() {
-        let result = ScanResult::default();
+        let result = Report::default();
         let mut buf = Vec::new();
 
         write(&mut buf, &result, &options()).unwrap();
@@ -85,7 +81,7 @@ mod tests {
 
     #[test]
     fn write_sorts_files_and_keeps_item_order() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(PathBuf::from("b.rs"), vec![item("TODO", 5, "second file")]);
         result.add_file(
             PathBuf::from("a.rs"),
@@ -108,7 +104,7 @@ mod tests {
 
     #[test]
     fn write_colored_variant_includes_tag_and_message() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO", 1, "hello")]);
         let opts = PrintOptions {
             human: HumanOptions {

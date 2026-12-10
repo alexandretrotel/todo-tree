@@ -1,5 +1,5 @@
+use crate::domain::{Item, Priority, Tag};
 use crate::error::{Error, Result};
-use crate::model::{Priority, Tag, TodoItem};
 use memchr::{memchr2, memmem};
 use regex::{Regex, RegexBuilder};
 use std::path::Path;
@@ -45,7 +45,7 @@ impl TodoParser {
         })
     }
 
-    pub fn parse_file(&self, path: &Path) -> std::io::Result<Vec<TodoItem>> {
+    pub fn parse_file(&self, path: &Path) -> std::io::Result<Vec<Item>> {
         let bytes = std::fs::read(path)?;
 
         let mentions_tag = self
@@ -61,7 +61,7 @@ impl TodoParser {
         Ok(self.parse_content(&content))
     }
 
-    fn parse_content(&self, content: &str) -> Vec<TodoItem> {
+    fn parse_content(&self, content: &str) -> Vec<Item> {
         content
             .lines()
             .enumerate()
@@ -69,7 +69,7 @@ impl TodoParser {
             .collect()
     }
 
-    fn parse_line(&self, line: &str, line_number: usize) -> Option<TodoItem> {
+    fn parse_line(&self, line: &str, line_number: usize) -> Option<Item> {
         let captures = self.pattern.as_ref()?.captures(line)?;
         let tag_match = captures.get(2)?;
         let tag = tag_match.as_str();
@@ -83,7 +83,7 @@ impl TodoParser {
                 .unwrap_or_else(|| tag.to_string())
         };
 
-        Some(TodoItem {
+        Some(Item {
             priority: Priority::from_tag(&tag),
             tag: Tag::new(tag),
             message: captures

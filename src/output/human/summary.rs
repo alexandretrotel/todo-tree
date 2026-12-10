@@ -1,22 +1,19 @@
 use super::style::color::paint_if_colored;
 use super::style::humanize::{format_duration, plural};
 use super::style::labels::styled_tag;
-use crate::model::ScanResult;
+use crate::domain::Report;
 use crate::output::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 
-pub fn write<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
+pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
+    let summary = result.summary();
     let summary_line = format!(
         "Found {} in {} ({} scanned in {})",
-        plural(result.summary.total_count, "TODO item"),
-        plural(result.summary.files_with_todos, "file"),
-        plural(result.summary.files_scanned, "file"),
-        format_duration(result.summary.duration)
+        plural(summary.total_count, "TODO item"),
+        plural(summary.files_with_todos, "file"),
+        plural(summary.files_scanned, "file"),
+        format_duration(summary.duration)
     );
 
     writeln!(
@@ -25,9 +22,8 @@ pub fn write<W: Write>(
         paint_if_colored(summary_line, Style::new().bold(), options)
     )?;
 
-    if !result.summary.tag_counts.is_empty() {
-        let breakdown: Vec<String> = result
-            .summary
+    if !summary.tag_counts.is_empty() {
+        let breakdown: Vec<String> = summary
             .sorted_tag_counts()
             .into_iter()
             .map(|(tag, count)| format!("{}: {}", styled_tag(tag, options), count))
@@ -42,17 +38,17 @@ pub fn write<W: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{TodoItem, item as model_item};
+    use crate::domain::{Item, item as model_item};
     use crate::output::HumanOptions;
     use std::path::PathBuf;
 
-    fn item(tag: &str) -> TodoItem {
+    fn item(tag: &str) -> Item {
         model_item(tag, 1)
     }
 
     #[test]
     fn write_uncolored_reports_counts() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO"), item("FIXME")]);
 
         let opts = PrintOptions {
@@ -73,7 +69,7 @@ mod tests {
 
     #[test]
     fn write_colored_variant() {
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO")]);
 
         let opts = PrintOptions {
@@ -93,7 +89,7 @@ mod tests {
 
     #[test]
     fn write_omits_breakdown_line_when_no_tags() {
-        let result = ScanResult::default();
+        let result = Report::default();
         let opts = PrintOptions::default();
         let mut buf = Vec::new();
 

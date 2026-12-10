@@ -1,12 +1,11 @@
-use crate::model::{Blame, ScanResult, UnixTime};
+use crate::domain::{Blame, Report, UnixTime};
 use crate::utils::git;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub fn attach(result: &mut ScanResult) {
+pub fn attach(result: &mut Report) {
     let files: Vec<(PathBuf, Vec<usize>)> = result
         .files()
-        .into_iter()
         .map(|(path, items)| (path.to_path_buf(), items.iter().map(|i| i.line).collect()))
         .collect();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());

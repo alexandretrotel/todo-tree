@@ -1,5 +1,5 @@
+use crate::domain::{Item, Report};
 use crate::error::{Error, GlobList, Result};
-use crate::model::{ScanResult, TodoItem};
 use crate::parser::TodoParser;
 use ignore::overrides::{Override, OverrideBuilder};
 use ignore::{WalkBuilder, WalkState};
@@ -26,7 +26,7 @@ impl Scanner {
         Self { parser, options }
     }
 
-    pub fn scan(&self, root: &Path) -> Result<ScanResult> {
+    pub fn scan(&self, root: &Path) -> Result<Report> {
         let start = Instant::now();
         let root = root.canonicalize().map_err(|source| Error::Read {
             path: root.to_path_buf(),
@@ -44,7 +44,7 @@ impl Scanner {
             builder.overrides(overrides);
         }
 
-        let (tx, rx) = mpsc::channel::<(PathBuf, Vec<TodoItem>)>();
+        let (tx, rx) = mpsc::channel::<(PathBuf, Vec<Item>)>();
         builder.build_parallel().run(|| {
             let parser = self.parser.clone();
             let tx = tx.clone();
@@ -63,11 +63,11 @@ impl Scanner {
         });
         drop(tx);
 
-        let mut result = ScanResult::default();
+        let mut result = Report::default();
         for (path, items) in rx {
             result.add_file(path, items);
         }
-        result.summary.duration = start.elapsed();
+        result.duration = start.elapsed();
         Ok(result)
     }
 }
@@ -150,9 +150,9 @@ mod tests {
         let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.total_count, 1);
-        assert_eq!(result.summary.files_with_todos, 1);
-        assert_eq!(result.summary.files_scanned, 2);
+        assert_eq!(result.summary().total_count, 1);
+        assert_eq!(result.summary().files_with_todos, 1);
+        assert_eq!(result.summary().files_scanned, 2);
     }
 
     #[test]
@@ -173,7 +173,7 @@ mod tests {
         let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.total_count, 1);
+        assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
@@ -189,7 +189,7 @@ mod tests {
         let result = scanner(options).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.total_count, 1);
+        assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
@@ -205,7 +205,7 @@ mod tests {
         let result = scanner(options).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.total_count, 1);
+        assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
@@ -230,7 +230,7 @@ mod tests {
         let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.total_count, 0);
+        assert_eq!(result.summary().total_count, 0);
     }
 
     #[test]
@@ -245,7 +245,7 @@ mod tests {
         let result = scanner(options).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.total_count, 1);
+        assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
@@ -263,7 +263,7 @@ mod tests {
         let result = scanner(options).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.total_count, 1);
+        assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
@@ -274,8 +274,8 @@ mod tests {
         let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.files_scanned, 1);
-        assert_eq!(result.summary.total_count, 0);
+        assert_eq!(result.summary().files_scanned, 1);
+        assert_eq!(result.summary().total_count, 0);
     }
 
     #[test]
@@ -294,8 +294,8 @@ mod tests {
         let second = s.scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(first.summary.total_count, 1);
-        assert_eq!(second.summary.total_count, 1);
+        assert_eq!(first.summary().total_count, 1);
+        assert_eq!(second.summary().total_count, 1);
     }
 
     #[test]
@@ -308,8 +308,8 @@ mod tests {
         let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(result.summary.total_count, 50);
-        assert_eq!(result.summary.files_with_todos, 50);
-        assert_eq!(result.summary.files_scanned, 50);
+        assert_eq!(result.summary().total_count, 50);
+        assert_eq!(result.summary().files_with_todos, 50);
+        assert_eq!(result.summary().files_scanned, 50);
     }
 }

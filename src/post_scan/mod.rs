@@ -2,8 +2,8 @@ mod baseline;
 mod blame;
 mod since;
 
+use crate::domain::Report;
 use crate::error::Result;
-use crate::model::ScanResult;
 use baseline::Baseline;
 use std::path::{Path, PathBuf};
 
@@ -29,7 +29,7 @@ impl PostScan {
         })
     }
 
-    pub fn apply(&self, result: &mut ScanResult) -> Result<()> {
+    pub fn apply(&self, result: &mut Report) -> Result<()> {
         if let Some(since) = &self.since {
             since::retain_changed(result, &self.root, since)?;
         }

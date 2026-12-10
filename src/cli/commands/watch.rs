@@ -1,6 +1,6 @@
 use crate::cli::args::{GlobalOptions, WatchArgs};
 use crate::cli::pipeline::{Pipeline, print_result};
-use crate::model::SortOrder;
+use crate::domain::SortOrder;
 use crate::output::{OutputFormat, Printer};
 use crate::scanner::{ScanOptions, build_overrides};
 use anyhow::{Context, Result, bail};

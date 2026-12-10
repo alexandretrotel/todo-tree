@@ -1,4 +1,4 @@
-use crate::model::ScanResult;
+use crate::domain::Report;
 use anyhow::Result;
 use std::fmt;
 
@@ -22,7 +22,7 @@ impl fmt::Display for FailOnMatched {
 
 impl std::error::Error for FailOnMatched {}
 
-pub fn check_fail_on(result: &ScanResult, fail_on: Option<&[String]>) -> Result<()> {
+pub fn check_fail_on(result: &Report, fail_on: Option<&[String]>) -> Result<()> {
     let Some(tags) = fail_on else {
         return Ok(());
     };

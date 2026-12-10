@@ -1,4 +1,4 @@
-use crate::model::{Blame, UnixTime};
+use crate::domain::{Blame, UnixTime};
 use std::time::Duration;
 
 pub fn format_duration(duration: Duration) -> String {

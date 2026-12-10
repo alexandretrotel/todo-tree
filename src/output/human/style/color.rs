@@ -1,4 +1,4 @@
-use crate::model::Priority;
+use crate::domain::Priority;
 use crate::output::PrintOptions;
 use owo_colors::{AnsiColors, OwoColorize, Stream, Style};
 use std::fmt::Display;
