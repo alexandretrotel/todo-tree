@@ -1,13 +1,11 @@
 mod human;
 mod machine;
-mod output_format;
 mod print_options;
 
 pub use human::{HumanOptions, format_duration, paint, priority_color};
-pub use output_format::OutputFormat;
 pub use print_options::PrintOptions;
 
-use crate::domain::Report;
+use crate::domain::{OutputFormat, Report};
 use std::io::{self, Write};
 
 pub struct Printer {

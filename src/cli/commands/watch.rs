@@ -1,7 +1,8 @@
 use crate::cli::args::{GlobalOptions, WatchArgs};
 use crate::cli::pipeline::{Pipeline, print_result};
+use crate::domain::OutputFormat;
 use crate::domain::SortOrder;
-use crate::output::{OutputFormat, Printer};
+use crate::output::Printer;
 use crate::scanner::{ScanOptions, build_overrides};
 use anyhow::{Context, Result, bail};
 use ignore::Match;

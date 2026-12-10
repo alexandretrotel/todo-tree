@@ -1,8 +1,9 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
 use crate::config::{Config, Overrides};
+use crate::domain::OutputFormat;
 use crate::domain::{Report, TagSet, default_tag_names};
-use crate::output::{HumanOptions, OutputFormat, PrintOptions, Printer};
+use crate::output::{HumanOptions, PrintOptions, Printer};
 use crate::parser::{ParserOptions, TodoParser};
 use crate::post_scan::PostScan;
 use crate::scanner::{ScanOptions, Scanner};

@@ -1,4 +1,5 @@
-use super::{HumanOptions, OutputFormat};
+use super::HumanOptions;
+use crate::domain::OutputFormat;
 use crate::utils::path::path_relative_to;
 use std::path::{Path, PathBuf};
 

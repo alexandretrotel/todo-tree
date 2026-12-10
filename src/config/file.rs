@@ -75,7 +75,7 @@ impl Config {
 mod tests {
     use super::*;
     use crate::config::testing::temp_path;
-    use crate::output::OutputFormat;
+    use crate::domain::OutputFormat;
     use std::fs;
 
     #[test]

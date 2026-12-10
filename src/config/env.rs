@@ -34,7 +34,7 @@ impl Config {
 mod tests {
     use super::*;
     use crate::config::testing::set_env;
-    use crate::output::OutputFormat;
+    use crate::domain::OutputFormat;
 
     static TODO_TREE_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

@@ -10,9 +10,9 @@ pub use discover::local_target;
 pub use file::ConfigFormat;
 pub use overrides::Overrides;
 
+use crate::domain::OutputFormat;
 use crate::domain::default_tag_names;
 use crate::error::Result;
-use crate::output::OutputFormat;
 use de::{flag, list};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
