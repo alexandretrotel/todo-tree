@@ -177,8 +177,8 @@ impl Refinements {
 
     fn apply(&self, result: &mut ScanResult) -> Result<()> {
         if let Some(since) = &self.since {
-            let added = git::added_lines(&self.root, since)?;
-            result.retain(|path, item| added.contains(path, item.line));
+            let changed = git::Repo::discover(&self.root)?.changed_lines(since)?;
+            result.retain(|path, item| changed.contains(path, item.line));
         }
         if let Some(baseline) = &self.baseline {
             baseline.subtract(result, &self.root);
@@ -197,7 +197,9 @@ fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
         root
     };
     if format == OutputFormat::Sarif {
-        git::toplevel(root).unwrap_or_else(|| base.to_path_buf())
+        git::Repo::discover(root)
+            .map(|repo| repo.root().to_path_buf())
+            .unwrap_or_else(|_| base.to_path_buf())
     } else {
         root.to_path_buf()
     }
