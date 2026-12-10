@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - CI checks for unused dependencies with `cargo-shear` instead of `cargo-machete`.
+- An invalid `.todorc` in a parent directory is now reported as an error instead of being skipped silently, the same as one in the scanned directory.
 
 ## todo-tree-4.0.0
 

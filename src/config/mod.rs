@@ -53,10 +53,13 @@ impl Default for Config {
 
 impl Config {
     pub fn resolve(start: &Path, explicit: Option<&Path>) -> Result<Self> {
-        let mut config = match explicit {
-            Some(path) => Self::read_file(path)?,
-            None => Self::load(start)?.unwrap_or_default(),
-        };
+        let path = explicit
+            .map(Path::to_path_buf)
+            .or_else(|| discover::find(start));
+        let mut config = path
+            .map(|path| Self::read_file(&path))
+            .transpose()?
+            .unwrap_or_default();
         config.apply_env()?;
         Ok(config)
     }

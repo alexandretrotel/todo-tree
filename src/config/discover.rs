@@ -1,5 +1,3 @@
-use super::Config;
-use crate::error::Result;
 use directories::BaseDirs;
 use std::path::{Path, PathBuf};
 
@@ -13,7 +11,7 @@ pub(super) fn config_home() -> Option<PathBuf> {
         .or_else(|| BaseDirs::new().map(|d| d.config_dir().to_path_buf()))
 }
 
-pub(super) fn local_config(dir: &Path) -> Option<PathBuf> {
+fn local_config(dir: &Path) -> Option<PathBuf> {
     LOCAL_CONFIG_NAMES
         .iter()
         .map(|name| dir.join(name))
@@ -32,29 +30,24 @@ pub fn local_target(dir: &Path) -> PathBuf {
     local_config(dir).unwrap_or_else(|| dir.join(".todorc.json"))
 }
 
-impl Config {
-    pub fn load(start_path: &Path) -> Result<Option<Self>> {
-        if let Some(path) = local_config(start_path) {
-            return Self::read_file(&path).map(Some);
-        }
-
-        if let Some(path) = start_path.ancestors().skip(1).find_map(local_config)
-            && let Ok(config) = Self::read_file(&path)
-        {
-            return Ok(Some(config));
-        }
-
-        global_config()
-            .map(|path| Self::read_file(&path))
-            .transpose()
-    }
+pub(super) fn find(start: &Path) -> Option<PathBuf> {
+    start
+        .ancestors()
+        .find_map(local_config)
+        .or_else(global_config)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Config;
     use crate::config::testing::{temp_path, with_xdg};
+    use crate::error::Result;
     use std::fs;
+
+    fn load(start: &Path) -> Result<Option<Config>> {
+        find(start).map(|path| Config::read_file(&path)).transpose()
+    }
 
     fn platform_config_dir() -> Option<PathBuf> {
         BaseDirs::new().map(|d| d.config_dir().to_path_buf())
@@ -85,7 +78,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(".todorc.yaml"), "tags:\n  - TODO\n").unwrap();
 
-        let result = Config::load(&dir).unwrap();
+        let result = load(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert!(
@@ -101,7 +94,7 @@ mod tests {
         let scan_dir = temp_path("no_config_anywhere");
         fs::create_dir_all(&scan_dir).unwrap();
 
-        let result = with_xdg(Some(&empty_xdg), || Config::load(&scan_dir));
+        let result = with_xdg(Some(&empty_xdg), || load(&scan_dir));
         let _ = fs::remove_dir_all(&empty_xdg);
         let _ = fs::remove_dir_all(&scan_dir);
 
@@ -117,7 +110,7 @@ mod tests {
         let scan_dir = temp_path("global_scan_target");
         fs::create_dir_all(&scan_dir).unwrap();
 
-        let result = with_xdg(Some(&xdg_dir), || Config::load(&scan_dir));
+        let result = with_xdg(Some(&xdg_dir), || load(&scan_dir));
         let _ = fs::remove_dir_all(&xdg_dir);
         let _ = fs::remove_dir_all(&scan_dir);
 
@@ -133,7 +126,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(".todorc"), r#"{"tags": ["NOTE"]}"#).unwrap();
 
-        let config = Config::load(&dir).unwrap().expect("expected a config");
+        let config = load(&dir).unwrap().expect("expected a config");
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(config.tags, vec!["NOTE".to_string()]);
@@ -146,9 +139,22 @@ mod tests {
         fs::create_dir_all(&child).unwrap();
         fs::write(dir.join(".todorc.json"), r#"{"tags": ["PARENT"]}"#).unwrap();
 
-        let config = Config::load(&child).unwrap().expect("expected a config");
+        let config = load(&child).unwrap().expect("expected a config");
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(config.tags, vec!["PARENT".to_string()]);
+    }
+
+    #[test]
+    fn load_errors_on_a_broken_parent_config() {
+        let dir = temp_path("broken_parent");
+        let child = dir.join("child");
+        fs::create_dir_all(&child).unwrap();
+        fs::write(dir.join(".todorc.json"), "{ not json").unwrap();
+
+        let result = load(&child);
+        let _ = fs::remove_dir_all(&dir);
+
+        assert!(result.is_err());
     }
 }
