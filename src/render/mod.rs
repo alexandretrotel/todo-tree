@@ -1,4 +1,3 @@
-mod display_path;
 mod human;
 mod machine;
 mod output_format;

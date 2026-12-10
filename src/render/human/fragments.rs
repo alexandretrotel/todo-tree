@@ -3,12 +3,11 @@ use super::osc8::osc8_link;
 use super::text::format_blame;
 use crate::model::{Priority, TodoItem, UnixTime};
 use crate::render::PrintOptions;
-use crate::render::display_path::display_path;
 use owo_colors::Style;
 use std::path::Path;
 
 pub fn styled_path(path: &Path, line: usize, options: &PrintOptions) -> String {
-    let label = paint_if_colored(display_path(path, options), Style::new().bold(), options);
+    let label = paint_if_colored(options.display_path(path), Style::new().bold(), options);
     osc8_link(path, line, &label, options).unwrap_or(label)
 }
 

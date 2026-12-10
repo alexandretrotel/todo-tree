@@ -1,6 +1,5 @@
 use crate::model::{Priority, ScanResult};
 use crate::render::PrintOptions;
-use crate::render::display_path::display_path;
 use serde_sarif::sarif::{
     ArtifactLocation, Location, Message, MultiformatMessageString, PhysicalLocation, Region,
     ReportingConfiguration, ReportingDescriptor, Result as SarifResult, ResultLevel, Run,
@@ -24,7 +23,7 @@ fn sarif_log(result: &ScanResult, options: &PrintOptions) -> Sarif {
     let mut results = Vec::new();
 
     for (path, items) in result.files() {
-        let uri = encode_uri(&display_path(path, options).replace('\\', "/"));
+        let uri = encode_uri(&options.display_path(path).replace('\\', "/"));
         for item in items {
             tags.insert(item.tag.clone());
             let region = Region::builder()

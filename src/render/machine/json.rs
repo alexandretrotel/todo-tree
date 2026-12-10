@@ -1,6 +1,5 @@
 use crate::model::{Blame, ScanResult, Tag};
 use crate::render::PrintOptions;
-use crate::render::display_path::display_path;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::{self, Write};
@@ -16,24 +15,20 @@ impl JsonOutput {
         let mut files: Vec<JsonFileEntry> = result
             .files()
             .iter()
-            .map(|(path, items)| {
-                let display_path = display_path(path, options);
-
-                JsonFileEntry {
-                    path: display_path,
-                    items: items
-                        .iter()
-                        .map(|item| JsonTodoItem {
-                            tag: item.tag.clone(),
-                            message: item.message.clone(),
-                            line: item.line,
-                            column: item.column,
-                            author: item.author.clone(),
-                            priority: format!("{:?}", item.priority),
-                            blame: item.blame.clone(),
-                        })
-                        .collect(),
-                }
+            .map(|(path, items)| JsonFileEntry {
+                path: options.display_path(path),
+                items: items
+                    .iter()
+                    .map(|item| JsonTodoItem {
+                        tag: item.tag.clone(),
+                        message: item.message.clone(),
+                        line: item.line,
+                        column: item.column,
+                        author: item.author.clone(),
+                        priority: format!("{:?}", item.priority),
+                        blame: item.blame.clone(),
+                    })
+                    .collect(),
             })
             .collect();
 
