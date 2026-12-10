@@ -2,7 +2,7 @@ use super::color::{paint, paint_if_colored, priority_color};
 use super::osc8::osc8_link;
 use super::text::format_blame;
 use crate::model::{Priority, TodoItem, UnixTime};
-use crate::render::PrintOptions;
+use crate::output::PrintOptions;
 use owo_colors::Style;
 use std::path::Path;
 
@@ -55,8 +55,8 @@ pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::HumanOptions;
-    use crate::render::human::style::osc8::tests::{ENV_LOCK, ForceHyperlinkGuard};
+    use crate::output::HumanOptions;
+    use crate::output::human::style::osc8::tests::{ENV_LOCK, ForceHyperlinkGuard};
 
     fn options() -> PrintOptions {
         PrintOptions::default()

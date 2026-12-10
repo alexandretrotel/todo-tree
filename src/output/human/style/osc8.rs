@@ -1,4 +1,4 @@
-use crate::render::PrintOptions;
+use crate::output::PrintOptions;
 use std::path::Path;
 
 pub fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) -> Option<String> {
@@ -21,7 +21,7 @@ fn stdout_supports_osc8() -> bool {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::render::HumanOptions;
+    use crate::output::HumanOptions;
 
     pub static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

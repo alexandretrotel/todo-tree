@@ -3,7 +3,7 @@ use super::style::fragments::{
     author_prefix, blame_suffix, styled_line_col, styled_path, styled_tag,
 };
 use crate::model::{ScanResult, TodoItem};
-use crate::render::PrintOptions;
+use crate::output::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;
@@ -52,7 +52,7 @@ fn write_item<W: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::HumanOptions;
+    use crate::output::HumanOptions;
     use std::path::PathBuf;
 
     fn item(tag: &str, line: usize, message: &str) -> TodoItem {

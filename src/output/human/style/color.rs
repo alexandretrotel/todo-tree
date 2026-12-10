@@ -1,5 +1,5 @@
 use crate::model::Priority;
-use crate::render::PrintOptions;
+use crate::output::PrintOptions;
 use owo_colors::{AnsiColors, OwoColorize, Stream, Style};
 use std::fmt::Display;
 

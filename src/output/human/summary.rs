@@ -2,7 +2,7 @@ use super::style::color::paint_if_colored;
 use super::style::fragments::styled_tag;
 use super::style::text::{format_duration, plural};
 use crate::model::ScanResult;
-use crate::render::PrintOptions;
+use crate::output::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 
@@ -43,7 +43,7 @@ pub fn write<W: Write>(
 mod tests {
     use super::*;
     use crate::model::{TodoItem, item as model_item};
-    use crate::render::HumanOptions;
+    use crate::output::HumanOptions;
     use std::path::PathBuf;
 
     fn item(tag: &str) -> TodoItem {

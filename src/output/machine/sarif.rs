@@ -1,5 +1,5 @@
 use crate::model::{Priority, ScanResult};
-use crate::render::PrintOptions;
+use crate::output::PrintOptions;
 use serde_sarif::sarif::{
     ArtifactLocation, Location, Message, MultiformatMessageString, PhysicalLocation, Region,
     ReportingConfiguration, ReportingDescriptor, Result as SarifResult, ResultLevel, Run,

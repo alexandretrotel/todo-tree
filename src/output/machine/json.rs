@@ -1,5 +1,5 @@
 use crate::model::{Blame, ScanResult, Tag};
-use crate::render::PrintOptions;
+use crate::output::PrintOptions;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::{self, Write};

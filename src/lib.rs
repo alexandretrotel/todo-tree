@@ -3,9 +3,9 @@ mod config;
 mod error;
 mod git;
 mod model;
+mod output;
 mod parser;
 mod refine;
-mod render;
 mod scanner;
 mod utils;
 

@@ -294,7 +294,7 @@ pub enum FormatArg {
     Sarif,
 }
 
-impl From<FormatArg> for crate::render::OutputFormat {
+impl From<FormatArg> for crate::output::OutputFormat {
     fn from(format: FormatArg) -> Self {
         match format {
             FormatArg::Tree => Self::Tree,

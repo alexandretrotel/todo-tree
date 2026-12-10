@@ -1,7 +1,7 @@
 use crate::cli::args::{GlobalOptions, ScanArgs};
 use crate::cli::fail_on::check_fail_on;
 use crate::cli::pipeline::{Pipeline, print_result};
-use crate::render::OutputFormat;
+use crate::output::OutputFormat;
 use anyhow::Result;
 
 pub fn run(args: ScanArgs, global: &GlobalOptions) -> Result<()> {

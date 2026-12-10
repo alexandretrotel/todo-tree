@@ -12,7 +12,7 @@ pub use overrides::Overrides;
 
 use crate::error::Result;
 use crate::model::default_tag_names;
-use crate::render::OutputFormat;
+use crate::output::OutputFormat;
 use de::{flag, list};
 use serde::{Deserialize, Serialize};
 use std::path::Path;

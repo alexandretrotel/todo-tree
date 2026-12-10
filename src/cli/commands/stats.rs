@@ -2,7 +2,7 @@ use crate::cli::args::{GlobalOptions, ReportFormat, StatsArgs};
 use crate::cli::fail_on::check_fail_on;
 use crate::cli::pipeline::Pipeline;
 use crate::model::Priority;
-use crate::render::{format_duration, paint, priority_color};
+use crate::output::{format_duration, paint, priority_color};
 use anyhow::Result;
 use owo_colors::Style;
 use serde_json::json;
