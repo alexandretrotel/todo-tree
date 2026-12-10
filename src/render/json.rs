@@ -2,7 +2,7 @@ use super::PrintOptions;
 use super::style::format_path;
 use crate::model::{Blame, ScanResult, Tag};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::io::{self, Write};
 
 #[derive(Debug, Serialize)]
@@ -35,18 +35,8 @@ pub struct JsonSummary {
     pub total_count: usize,
     pub files_with_todos: usize,
     pub files_scanned: usize,
-    #[serde(serialize_with = "sorted_map")]
-    pub tag_counts: HashMap<Tag, usize>,
+    pub tag_counts: BTreeMap<Tag, usize>,
     pub duration_ms: u128,
-}
-
-fn sorted_map<S: serde::Serializer>(
-    map: &HashMap<Tag, usize>,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    map.iter()
-        .collect::<std::collections::BTreeMap<_, _>>()
-        .serialize(serializer)
 }
 
 pub fn write<W: Write>(
@@ -92,7 +82,7 @@ impl JsonOutput {
             total_count: result.summary.total_count,
             files_with_todos: result.summary.files_with_todos,
             files_scanned: result.summary.files_scanned,
-            tag_counts: result.summary.tag_counts.clone(),
+            tag_counts: result.summary.tag_counts.clone().into_iter().collect(),
             duration_ms: result.summary.duration.as_millis(),
         };
 
