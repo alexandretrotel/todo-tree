@@ -1,10 +1,13 @@
 mod flat;
 mod json;
 mod sarif;
-pub mod style;
+mod style;
 mod summary;
-pub mod text;
+mod text;
 mod tree;
+
+pub use style::{paint, priority_to_color};
+pub use text::format_duration;
 
 use crate::model::ScanResult;
 use serde::{Deserialize, Serialize};

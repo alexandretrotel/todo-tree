@@ -2,7 +2,7 @@ use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::suggest::closest_match;
 use crate::config::Config;
 use crate::model::{Priority, default_tag_names};
-use crate::render::style::{paint, priority_to_color};
+use crate::render::{paint, priority_to_color};
 use anyhow::{Result, bail};
 use owo_colors::Style;
 
