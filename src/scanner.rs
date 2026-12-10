@@ -14,7 +14,6 @@ pub struct ScanOptions {
     pub max_depth: usize,
     pub follow_links: bool,
     pub hidden: bool,
-    pub threads: usize,
     pub respect_gitignore: bool,
 }
 
@@ -26,7 +25,6 @@ impl Default for ScanOptions {
             max_depth: 0,
             follow_links: false,
             hidden: false,
-            threads: 0,
             respect_gitignore: true,
         }
     }
@@ -58,8 +56,7 @@ impl Scanner {
             .git_ignore(options.respect_gitignore)
             .git_global(options.respect_gitignore)
             .git_exclude(options.respect_gitignore)
-            .max_depth((options.max_depth > 0).then_some(options.max_depth))
-            .threads(options.threads);
+            .max_depth((options.max_depth > 0).then_some(options.max_depth));
         if let Some(overrides) = build_overrides(&root, &options.include, &options.exclude)? {
             builder.overrides(overrides);
         }
@@ -156,7 +153,6 @@ mod tests {
         let options = ScanOptions::default();
         assert!(options.respect_gitignore);
         assert_eq!(options.max_depth, 0);
-        assert_eq!(options.threads, 0);
         assert!(!options.hidden);
         assert!(!options.follow_links);
         assert!(options.include.is_empty());
@@ -301,21 +297,6 @@ mod tests {
     }
 
     #[test]
-    fn scan_uses_custom_thread_count() {
-        let dir = temp_dir("threads");
-        fs::write(dir.join("a.rs"), "// TODO: threaded\n").unwrap();
-
-        let options = ScanOptions {
-            threads: 2,
-            ..Default::default()
-        };
-        let result = scanner(options).scan(&dir).unwrap();
-        let _ = fs::remove_dir_all(&dir);
-
-        assert_eq!(result.summary.total_count, 1);
-    }
-
-    #[test]
     fn repeated_scans_apply_include_patterns_each_time() {
         let dir = temp_dir("reused_overrides");
         fs::write(dir.join("a.rs"), "// TODO: rust file\n").unwrap();
@@ -342,11 +323,7 @@ mod tests {
             fs::write(dir.join(format!("f{i}.rs")), format!("// TODO: item {i}\n")).unwrap();
         }
 
-        let options = ScanOptions {
-            threads: 4,
-            ..Default::default()
-        };
-        let result = scanner(options).scan(&dir).unwrap();
+        let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary.total_count, 50);
