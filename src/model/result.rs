@@ -1,5 +1,5 @@
 use super::item::{Tag, TodoItem, UnixTime};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -89,6 +89,20 @@ impl ScanResult {
         self.files
             .iter()
             .flat_map(|(path, items)| items.iter().map(move |item| (path.as_path(), item)))
+    }
+
+    pub fn items_by_tag(&self) -> BTreeMap<&str, Vec<(&Path, &TodoItem)>> {
+        let mut by_tag: BTreeMap<&str, Vec<(&Path, &TodoItem)>> = BTreeMap::new();
+        for (path, item) in self.items() {
+            by_tag
+                .entry(item.tag.as_str())
+                .or_default()
+                .push((path, item));
+        }
+        for items in by_tag.values_mut() {
+            items.sort_by(|a, b| a.0.cmp(b.0).then_with(|| a.1.line.cmp(&b.1.line)));
+        }
+        by_tag
     }
 
     pub fn items_mut(&mut self) -> impl Iterator<Item = (&Path, &mut TodoItem)> {
@@ -181,6 +195,28 @@ mod tests {
         result.add_file(PathBuf::from("b.rs"), vec![item("FIXME", 2)]);
 
         assert_eq!(result.items().count(), 2);
+    }
+
+    #[test]
+    fn items_by_tag_groups_and_orders_by_path_then_line() {
+        let mut result = ScanResult::default();
+        result.add_file(PathBuf::from("b.rs"), vec![item("TODO", 3)]);
+        result.add_file(
+            PathBuf::from("a.rs"),
+            vec![item("TODO", 9), item("FIXME", 1), item("TODO", 2)],
+        );
+
+        let by_tag = result.items_by_tag();
+        let todo: Vec<_> = by_tag["TODO"]
+            .iter()
+            .map(|(path, item)| (path.to_str().unwrap(), item.line))
+            .collect();
+
+        assert_eq!(
+            by_tag.keys().copied().collect::<Vec<_>>(),
+            ["FIXME", "TODO"]
+        );
+        assert_eq!(todo, [("a.rs", 2), ("a.rs", 9), ("b.rs", 3)]);
     }
 
     #[test]

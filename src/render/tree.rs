@@ -5,7 +5,6 @@ use super::style::{
 };
 use crate::model::{ScanResult, TodoItem};
 use owo_colors::Style;
-use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -73,17 +72,7 @@ fn write_by_tag<W: Write>(
     result: &ScanResult,
     options: &PrintOptions,
 ) -> io::Result<()> {
-    let mut by_tag: BTreeMap<&str, Vec<(&Path, &TodoItem)>> = BTreeMap::new();
-    for (path, item) in result.items() {
-        by_tag
-            .entry(item.tag.as_str())
-            .or_default()
-            .push((path, item));
-    }
-    for items in by_tag.values_mut() {
-        items.sort_by(|a, b| a.0.cmp(b.0).then_with(|| a.1.line.cmp(&b.1.line)));
-    }
-
+    let by_tag = result.items_by_tag();
     let total_tags = by_tag.len();
     for (idx, (tag, items)) in by_tag.iter().enumerate() {
         let is_last_tag = idx == total_tags - 1;
