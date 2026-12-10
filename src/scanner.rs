@@ -105,6 +105,7 @@ pub fn build_overrides(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::TagSet;
     use crate::parser::{ParserOptions, TodoParser};
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -120,11 +121,7 @@ mod tests {
     }
 
     fn parser() -> TodoParser {
-        TodoParser::new(
-            &["TODO".to_string(), "FIXME".to_string()],
-            ParserOptions::default(),
-        )
-        .unwrap()
+        TodoParser::new(&TagSet::new(&["TODO", "FIXME"]), ParserOptions::default()).unwrap()
     }
 
     fn scanner(options: ScanOptions) -> Scanner {

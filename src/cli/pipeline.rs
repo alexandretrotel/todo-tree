@@ -1,7 +1,7 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
 use crate::config::{Config, Overrides};
-use crate::domain::{Report, default_tag_names};
+use crate::domain::{Report, TagSet, default_tag_names};
 use crate::output::{HumanOptions, OutputFormat, PrintOptions, Printer};
 use crate::parser::{ParserOptions, TodoParser};
 use crate::post_scan::PostScan;
@@ -35,7 +35,7 @@ impl Pipeline {
         })?;
 
         let mut config = Config::resolve(&path, global.config.as_deref())?;
-        let known_tags = normalize_tags(&[config.tags.clone(), default_tag_names()].concat());
+        let known_tags = TagSet::new(&config.tags).with(&TagSet::new(&default_tag_names()));
         config.apply_overrides(Overrides {
             tags: select.tags.clone(),
             include: select.include.clone(),
@@ -44,11 +44,14 @@ impl Pipeline {
             ignore_case: select.ignore_case,
             no_require_colon: select.no_require_colon,
         });
-        config.tags = normalize_tags(&config.tags);
-        let tag_typos = tag_typos(select.tags.as_deref().unwrap_or_default(), &known_tags);
+        let tags = TagSet::new(&config.tags);
+        let tag_typos = tag_typos(
+            &TagSet::new(select.tags.as_deref().unwrap_or_default()),
+            &known_tags,
+        );
 
         let parser = TodoParser::new(
-            &config.tags,
+            &tags,
             ParserOptions {
                 ignore_case: config.ignore_case,
                 require_colon: config.require_colon,
@@ -132,21 +135,13 @@ pub fn print_result(printer: &Printer, result: &Report, quiet: bool) -> Result<(
     Ok(())
 }
 
-fn normalize_tags(tags: &[String]) -> Vec<String> {
-    let mut seen = std::collections::HashSet::new();
-    tags.iter()
-        .map(|tag| tag.trim().to_uppercase())
-        .filter(|tag| !tag.is_empty() && seen.insert(tag.clone()))
-        .collect()
-}
-
-fn tag_typos(requested: &[String], known: &[String]) -> Vec<(String, String)> {
-    normalize_tags(requested)
-        .into_iter()
+fn tag_typos(requested: &TagSet, known: &TagSet) -> Vec<(String, String)> {
+    requested
+        .iter()
         .filter(|tag| !known.contains(tag))
         .filter_map(|tag| {
-            let suggestion = closest_match(&tag, known.iter().map(String::as_str))?.to_string();
-            Some((tag, suggestion))
+            let suggestion = closest_match(tag, known.iter().map(|known| known.as_str()))?;
+            Some((tag.to_string(), suggestion.to_string()))
         })
         .collect()
 }
@@ -207,8 +202,8 @@ fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    fn tags(names: &[&str]) -> Vec<String> {
-        names.iter().map(|name| name.to_string()).collect()
+    fn tags(names: &[&str]) -> TagSet {
+        TagSet::new(names)
     }
 
     #[test]

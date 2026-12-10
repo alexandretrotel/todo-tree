@@ -75,6 +75,46 @@ impl PartialEq<&str> for Tag {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TagSet(Vec<Tag>);
+
+impl TagSet {
+    pub fn new<S: AsRef<str>>(names: &[S]) -> Self {
+        let mut tags: Vec<Tag> = Vec::new();
+        for name in names {
+            let name = name.as_ref().trim().to_uppercase();
+            if !name.is_empty() && !tags.iter().any(|tag| tag.as_str() == name) {
+                tags.push(Tag::new(name));
+            }
+        }
+        Self(tags)
+    }
+
+    pub fn with(&self, other: &TagSet) -> Self {
+        Self::new(&[self.names(), other.names()].concat())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Tag> {
+        self.0.iter()
+    }
+
+    pub fn contains(&self, name: &str) -> bool {
+        self.0.iter().any(|tag| tag.as_str() == name)
+    }
+
+    pub fn canonical(&self, matched: &str) -> Option<&Tag> {
+        self.0.iter().find(|tag| tag.eq_ignore_ascii_case(matched))
+    }
+
+    fn names(&self) -> Vec<&str> {
+        self.0.iter().map(Tag::as_str).collect()
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Priority {
     Low,
@@ -114,6 +154,27 @@ pub fn default_tag_names() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tag_set_normalizes_and_dedupes() {
+        let set = TagSet::new(&[" todo ", "TODO", "", "Fixme"]);
+        let names: Vec<&str> = set.iter().map(Tag::as_str).collect();
+        assert_eq!(names, ["TODO", "FIXME"]);
+    }
+
+    #[test]
+    fn tag_set_canonical_ignores_case() {
+        let set = TagSet::new(&["TODO"]);
+        assert_eq!(set.canonical("todo").map(Tag::as_str), Some("TODO"));
+        assert!(set.canonical("note").is_none());
+    }
+
+    #[test]
+    fn tag_set_with_keeps_order_and_dedupes() {
+        let set = TagSet::new(&["NOTE", "TODO"]).with(&TagSet::new(&["todo", "BUG"]));
+        let names: Vec<&str> = set.iter().map(Tag::as_str).collect();
+        assert_eq!(names, ["NOTE", "TODO", "BUG"]);
+    }
 
     #[test]
     fn default_tag_names_matches_default_tags() {

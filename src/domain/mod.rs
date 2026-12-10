@@ -4,7 +4,7 @@ mod tag;
 
 pub use item::{Blame, Item, UnixTime};
 pub use report::{Report, SortOrder};
-pub use tag::{Priority, Tag, default_tag_names};
+pub use tag::{Priority, Tag, TagSet, default_tag_names};
 
 #[cfg(test)]
 pub use item::tests::item;

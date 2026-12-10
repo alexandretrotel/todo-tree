@@ -1,4 +1,4 @@
-use crate::domain::{Item, Priority, Tag};
+use crate::domain::{Item, Priority, Tag, TagSet};
 use crate::error::{Error, Result};
 use memchr::{memchr2, memmem};
 use regex::{Regex, RegexBuilder};
@@ -27,12 +27,12 @@ impl Default for ParserOptions<'_> {
 #[derive(Debug, Clone)]
 pub struct TodoParser {
     pattern: Option<Regex>,
-    tags: Vec<String>,
+    tags: TagSet,
     case_sensitive: bool,
 }
 
 impl TodoParser {
-    pub fn new(tags: &[String], options: ParserOptions) -> Result<Self> {
+    pub fn new(tags: &TagSet, options: ParserOptions) -> Result<Self> {
         let pattern = if tags.is_empty() {
             None
         } else {
@@ -40,7 +40,7 @@ impl TodoParser {
         };
         Ok(Self {
             pattern,
-            tags: tags.to_vec(),
+            tags: tags.clone(),
             case_sensitive: !options.ignore_case,
         })
     }
@@ -72,20 +72,15 @@ impl TodoParser {
     fn parse_line(&self, line: &str, line_number: usize) -> Option<Item> {
         let captures = self.pattern.as_ref()?.captures(line)?;
         let tag_match = captures.get(2)?;
-        let tag = tag_match.as_str();
-        let tag = if self.case_sensitive {
-            tag.to_string()
-        } else {
-            self.tags
-                .iter()
-                .find(|t| t.eq_ignore_ascii_case(tag))
-                .cloned()
-                .unwrap_or_else(|| tag.to_string())
-        };
+        let tag = self
+            .tags
+            .canonical(tag_match.as_str())
+            .cloned()
+            .unwrap_or_else(|| Tag::new(tag_match.as_str()));
 
         Some(Item {
             priority: Priority::from_tag(&tag),
-            tag: Tag::new(tag),
+            tag,
             message: captures
                 .get(4)
                 .map(|m| m.as_str().trim().to_string())
@@ -98,7 +93,7 @@ impl TodoParser {
     }
 }
 
-fn build_regex(tags: &[String], options: ParserOptions) -> Result<Regex> {
+fn build_regex(tags: &TagSet, options: ParserOptions) -> Result<Regex> {
     let template = options.custom_pattern.unwrap_or(DEFAULT_REGEX);
     let template = if options.custom_pattern.is_none() && !options.require_colon {
         template.replace(":(.*)", r"(?:\s*$|(?:(?::|\s+)(.*)))")
@@ -155,11 +150,11 @@ mod tests {
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn tags() -> Vec<String> {
-        vec!["TODO".to_string(), "FIXME".to_string(), "BUG".to_string()]
+    fn tags() -> TagSet {
+        TagSet::new(&["TODO", "FIXME", "BUG"])
     }
 
-    fn custom_parser(tags: &[String], case_sensitive: bool) -> TodoParser {
+    fn custom_parser(tags: &TagSet, case_sensitive: bool) -> TodoParser {
         TodoParser::new(
             tags,
             ParserOptions {
@@ -192,7 +187,7 @@ mod tests {
 
     #[test]
     fn empty_tags_disable_parsing() {
-        let parser = TodoParser::new(&[], ParserOptions::default()).unwrap();
+        let parser = TodoParser::new(&TagSet::default(), ParserOptions::default()).unwrap();
 
         assert!(parser.pattern.is_none());
         assert!(parser.parse_line("// TODO: message", 1).is_none());
@@ -260,16 +255,16 @@ mod tests {
     }
 
     #[test]
-    fn case_insensitive_parser_uses_first_matching_configured_tag_spelling() {
-        let tags = vec!["ToDo".to_string(), "FixMe".to_string()];
+    fn case_insensitive_parser_reports_the_configured_tag_spelling() {
+        let tags = TagSet::new(&["ToDo", "FixMe"]);
         let parser = custom_parser(&tags, false);
 
         let item = parser
             .parse_line(" todo: mixed case normalization", 1)
-            .expect("expected ToDo item");
+            .expect("expected TODO item");
 
-        assert_eq!(item.tag, "ToDo");
-        assert_eq!(item.priority, Priority::from_tag("ToDo"));
+        assert_eq!(item.tag, "TODO");
+        assert_eq!(item.priority, Priority::Medium);
     }
 
     #[test]
@@ -485,7 +480,7 @@ ignore
 
     #[test]
     fn custom_regex_can_support_non_default_syntax() {
-        let tags = vec!["TODO".to_string(), "FIXME".to_string()];
+        let tags = TagSet::new(&["TODO", "FIXME"]);
         let parser = TodoParser::new(
             &tags,
             ParserOptions {
