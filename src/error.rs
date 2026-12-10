@@ -66,13 +66,13 @@ pub enum Error {
     #[error("Failed to run git. Is it installed and on PATH?")]
     GitUnavailable(#[source] std::io::Error),
     #[error("git {command} failed: {stderr}")]
-    Git { command: String, stderr: String },
+    GitCommand { command: String, stderr: String },
     #[error("--since requires a git repository, but {} is not inside one", path.display())]
-    NotARepository { path: PathBuf },
+    GitRepoNotFound { path: PathBuf },
     #[error(
         "Could not find a common ancestor of '{reference}' and HEAD. Check that the ref exists (in CI, fetch it with enough history)."
     )]
-    NoMergeBase {
+    GitMergeBaseNotFound {
         reference: String,
         #[source]
         source: Box<Error>,

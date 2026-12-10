@@ -16,7 +16,7 @@ impl Repo {
         let out =
             run(work_dir(path), &["rev-parse", "--show-toplevel"]).map_err(
                 |error| match error {
-                    Error::Git { .. } => Error::NotARepository {
+                    Error::GitCommand { .. } => Error::GitRepoNotFound {
                         path: path.to_path_buf(),
                     },
                     other => other,
@@ -50,7 +50,7 @@ fn run(dir: &Path, args: &[&str]) -> Result<String> {
         .map_err(Error::GitUnavailable)?;
 
     if !output.status.success() {
-        return Err(Error::Git {
+        return Err(Error::GitCommand {
             command: args[0].to_string(),
             stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
         });

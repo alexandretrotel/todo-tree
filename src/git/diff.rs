@@ -34,7 +34,7 @@ impl Repo {
                 "--no-prefix",
                 "--",
             ])
-            .map_err(|source| Error::NoMergeBase {
+            .map_err(|source| Error::GitMergeBaseNotFound {
                 reference: since.to_string(),
                 source: Box::new(source),
             })?;
