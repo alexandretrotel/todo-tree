@@ -1,14 +1,11 @@
-mod color;
-mod fragments;
-mod osc8;
-mod text;
+mod style;
 
 pub mod flat;
 pub mod summary;
 pub mod tree;
 
-pub use color::{paint, priority_color};
-pub use text::format_duration;
+pub use style::color::{paint, priority_color};
+pub use style::text::format_duration;
 
 #[derive(Debug, Clone)]
 pub struct HumanOptions {

@@ -56,7 +56,7 @@ pub fn blame_suffix(item: &TodoItem, options: &PrintOptions) -> String {
 mod tests {
     use super::*;
     use crate::render::HumanOptions;
-    use crate::render::human::osc8::tests::{ENV_LOCK, ForceHyperlinkGuard};
+    use crate::render::human::style::osc8::tests::{ENV_LOCK, ForceHyperlinkGuard};
 
     fn options() -> PrintOptions {
         PrintOptions::default()

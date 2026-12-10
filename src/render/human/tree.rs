@@ -1,5 +1,5 @@
-use super::color::{paint, paint_if_colored};
-use super::fragments::{
+use super::style::color::{paint, paint_if_colored};
+use super::style::fragments::{
     author_prefix, blame_suffix, styled_line_col, styled_line_number, styled_path, styled_tag,
 };
 use crate::model::{ScanResult, TodoItem};
