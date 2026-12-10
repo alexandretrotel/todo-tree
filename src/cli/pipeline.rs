@@ -5,7 +5,7 @@ use crate::git;
 use crate::model::{ScanResult, default_tag_names};
 use crate::output::{HumanOptions, OutputFormat, PrintOptions, Printer};
 use crate::parser::{ParserOptions, TodoParser};
-use crate::refine::Refinements;
+use crate::post_scan::PostScan;
 use crate::scanner::{ScanOptions, Scanner};
 use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
@@ -19,7 +19,7 @@ pub struct Pipeline {
     pub config: Config,
     pub scan_options: ScanOptions,
     scanner: Scanner,
-    refinements: Refinements,
+    post_scan: PostScan,
     tag_typos: Vec<(String, String)>,
     tag_typos_reported: Cell<bool>,
 }
@@ -62,7 +62,7 @@ impl Pipeline {
             follow_links: select.follow_links,
             hidden: select.hidden,
         };
-        let refinements = Refinements::new(
+        let post_scan = PostScan::new(
             &path,
             select.since.clone(),
             select.baseline.as_deref(),
@@ -74,7 +74,7 @@ impl Pipeline {
             scan_options,
             path,
             config,
-            refinements,
+            post_scan,
             tag_typos,
             tag_typos_reported: Cell::new(false),
         })
@@ -82,7 +82,7 @@ impl Pipeline {
 
     pub fn run(&self, quiet: bool) -> Result<ScanResult> {
         let mut result = scan_with_progress(&self.scanner, &self.path, show_progress(quiet))?;
-        self.refinements.apply(&mut result)?;
+        self.post_scan.apply(&mut result)?;
         if !quiet && !self.tag_typos_reported.replace(true) {
             self.report_tag_typos(&result);
         }

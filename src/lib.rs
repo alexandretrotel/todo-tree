@@ -5,7 +5,7 @@ mod git;
 mod model;
 mod output;
 mod parser;
-mod refine;
+mod post_scan;
 mod scanner;
 mod utils;
 

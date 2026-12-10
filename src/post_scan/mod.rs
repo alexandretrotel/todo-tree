@@ -7,14 +7,14 @@ use crate::model::ScanResult;
 use baseline::Baseline;
 use std::path::{Path, PathBuf};
 
-pub struct Refinements {
+pub struct PostScan {
     root: PathBuf,
     since: Option<String>,
     baseline: Option<Baseline>,
     blame: bool,
 }
 
-impl Refinements {
+impl PostScan {
     pub fn new(
         root: &Path,
         since: Option<String>,
