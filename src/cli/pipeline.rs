@@ -1,12 +1,12 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
 use crate::config::{Config, Overrides};
-use crate::git;
 use crate::model::{ScanResult, default_tag_names};
 use crate::output::{HumanOptions, OutputFormat, PrintOptions, Printer};
 use crate::parser::{ParserOptions, TodoParser};
 use crate::post_scan::PostScan;
 use crate::scanner::{ScanOptions, Scanner};
+use crate::utils::git;
 use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::cell::Cell;
@@ -196,9 +196,7 @@ fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
         root
     };
     if format == OutputFormat::Sarif {
-        git::Repo::discover(root)
-            .map(|repo| repo.root().to_path_buf())
-            .unwrap_or_else(|_| base.to_path_buf())
+        git::repo_root(root).unwrap_or_else(|_| base.to_path_buf())
     } else {
         root.to_path_buf()
     }
