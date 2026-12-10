@@ -1,4 +1,4 @@
-use crate::error::{Error, Result};
+use crate::error::{Error, GlobList, Result};
 use crate::model::{ScanResult, TodoItem};
 use crate::parser::TodoParser;
 use ignore::overrides::{Override, OverrideBuilder};
@@ -102,24 +102,24 @@ pub fn build_overrides(
     }
 
     let mut builder = OverrideBuilder::new(root);
-    for pattern in include {
-        builder.add(pattern).map_err(|source| Error::Pattern {
-            kind: "include",
-            pattern: pattern.clone(),
+    for glob in include {
+        builder.add(glob).map_err(|source| Error::Glob {
+            list: GlobList::Include,
+            glob: glob.clone(),
             source,
         })?;
     }
-    for pattern in exclude {
+    for glob in exclude {
         builder
-            .add(&format!("!{pattern}"))
-            .map_err(|source| Error::Pattern {
-                kind: "exclude",
-                pattern: pattern.clone(),
+            .add(&format!("!{glob}"))
+            .map_err(|source| Error::Glob {
+                list: GlobList::Exclude,
+                glob: glob.clone(),
                 source,
             })?;
     }
 
-    builder.build().map(Some).map_err(Error::Overrides)
+    builder.build().map(Some).map_err(Error::GlobMatcher)
 }
 
 #[cfg(test)]

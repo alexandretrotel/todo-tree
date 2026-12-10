@@ -116,8 +116,8 @@ fn build_regex(tags: &[String], options: ParserOptions) -> Result<Regex> {
         .case_insensitive(options.ignore_case)
         .multi_line(true)
         .build()
-        .map_err(|source| Error::CustomPattern {
-            pattern: options.custom_pattern.unwrap_or(DEFAULT_REGEX).to_string(),
+        .map_err(|source| Error::CustomRegex {
+            regex: options.custom_pattern.unwrap_or(DEFAULT_REGEX).to_string(),
             source: Box::new(source),
         })
 }
@@ -187,7 +187,7 @@ mod tests {
             },
         );
 
-        assert!(matches!(result, Err(Error::CustomPattern { .. })));
+        assert!(matches!(result, Err(Error::CustomRegex { .. })));
     }
 
     #[test]

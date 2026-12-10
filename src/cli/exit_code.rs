@@ -23,7 +23,7 @@ impl ExitCode {
 
         for cause in report.chain() {
             match cause.downcast_ref::<Error>() {
-                Some(Error::Config { .. } | Error::Env(_) | Error::CustomPattern { .. }) => {
+                Some(Error::Config { .. } | Error::Env(_) | Error::CustomRegex { .. }) => {
                     return Self::Config;
                 }
                 Some(Error::Read { .. } | Error::Write { .. }) => return Self::Io,
@@ -81,10 +81,10 @@ mod tests {
 
     #[test]
     fn invalid_custom_pattern_exits_with_config_code() {
-        let pattern = String::from("(");
-        let source = regex::Regex::new(&pattern).unwrap_err();
-        let err = Error::CustomPattern {
-            pattern,
+        let regex = String::from("(");
+        let source = regex::Regex::new(&regex).unwrap_err();
+        let err = Error::CustomRegex {
+            regex,
             source: Box::new(source),
         };
         let result: Result<()> = Err(Report::new(err));

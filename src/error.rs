@@ -1,4 +1,20 @@
+use std::fmt;
 use std::path::PathBuf;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlobList {
+    Include,
+    Exclude,
+}
+
+impl fmt::Display for GlobList {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Include => "include",
+            Self::Exclude => "exclude",
+        })
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -30,23 +46,23 @@ pub enum Error {
         #[source]
         source: serde_json::Error,
     },
-    #[error("Invalid {kind} pattern: {pattern}")]
-    Pattern {
-        kind: &'static str,
-        pattern: String,
+    #[error("Invalid {list} pattern: {glob}")]
+    Glob {
+        list: GlobList,
+        glob: String,
         #[source]
         source: ignore::Error,
     },
     #[error(
-        "Invalid custom_pattern: {pattern}. Check custom_pattern in your .todorc or TODO_TREE_CUSTOM_PATTERN."
+        "Invalid custom_pattern: {regex}. Check custom_pattern in your .todorc or TODO_TREE_CUSTOM_PATTERN."
     )]
-    CustomPattern {
-        pattern: String,
+    CustomRegex {
+        regex: String,
         #[source]
         source: Box<regex::Error>,
     },
     #[error("Failed to build include/exclude matcher")]
-    Overrides(#[source] ignore::Error),
+    GlobMatcher(#[source] ignore::Error),
     #[error("Failed to run git. Is it installed and on PATH?")]
     GitUnavailable(#[source] std::io::Error),
     #[error("git {command} failed: {stderr}")]
