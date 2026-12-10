@@ -1,4 +1,4 @@
-use super::Priority;
+use super::{Priority, TagDefinition};
 
 pub const DEFAULT_TAGS: &[TagDefinition] = &[
     TagDefinition {
@@ -90,13 +90,6 @@ pub const DEFAULT_TAGS: &[TagDefinition] = &[
 
 pub fn default_tag_names() -> Vec<String> {
     DEFAULT_TAGS.iter().map(|t| t.name.to_string()).collect()
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct TagDefinition {
-    pub name: &'static str,
-    pub description: &'static str,
-    pub priority: Priority,
 }
 
 #[cfg(test)]

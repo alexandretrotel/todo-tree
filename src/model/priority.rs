@@ -1,4 +1,4 @@
-use super::tags::DEFAULT_TAGS;
+use super::DEFAULT_TAGS;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
