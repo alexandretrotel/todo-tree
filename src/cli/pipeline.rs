@@ -112,7 +112,6 @@ impl Pipeline {
             base_path: Some(output_base(format, &self.path)),
             human: HumanOptions {
                 colored,
-                clickable_links: colored,
                 show_summary: !quiet && format.is_human(),
                 group_by_tag: output.group_by_tag,
             },

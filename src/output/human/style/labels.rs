@@ -91,34 +91,24 @@ mod tests {
         let _lock = ENV_LOCK.lock().unwrap();
         let _guard = ForceHyperlinkGuard::set("1");
 
-        for colored in [true, false] {
-            let opts = PrintOptions {
-                human: HumanOptions {
-                    colored,
-                    ..HumanOptions::default()
-                },
-                ..options()
-            };
-            let path = styled_path(Path::new("Cargo.toml"), 1, &opts);
-            assert!(path.contains("\x1b]8;;file://"));
-            assert!(path.contains("Cargo.toml"));
-        }
+        let path = styled_path(Path::new("Cargo.toml"), 1, &options());
+        assert!(path.contains("\x1b]8;;file://"));
+        assert!(path.contains("Cargo.toml"));
     }
 
     #[test]
-    fn styled_path_is_plain_label_when_links_disabled() {
+    fn styled_path_is_plain_label_when_uncolored() {
+        let _lock = ENV_LOCK.lock().unwrap();
+        let _guard = ForceHyperlinkGuard::set("1");
+
         let opts = PrintOptions {
             human: HumanOptions {
                 colored: false,
-                clickable_links: false,
                 ..HumanOptions::default()
             },
             ..options()
         };
-        assert_eq!(
-            styled_path(Path::new("src/main.rs"), 1, &opts),
-            "src/main.rs"
-        );
+        assert_eq!(styled_path(Path::new("Cargo.toml"), 1, &opts), "Cargo.toml");
     }
 
     #[test]
@@ -126,33 +116,19 @@ mod tests {
         let _lock = ENV_LOCK.lock().unwrap();
         let _guard = ForceHyperlinkGuard::set("1");
 
-        for colored in [true, false] {
-            let opts = PrintOptions {
-                human: HumanOptions {
-                    colored,
-                    ..HumanOptions::default()
-                },
-                ..options()
-            };
-            let line = styled_line_number(Path::new("Cargo.toml"), 42, &opts);
-            assert!(line.contains("\x1b]8;;file://"));
-            assert!(line.contains("L42"));
-        }
+        let line = styled_line_number(Path::new("Cargo.toml"), 42, &options());
+        assert!(line.contains("\x1b]8;;file://"));
+        assert!(line.contains("L42"));
     }
 
     #[test]
-    fn styled_line_number_is_plain_label_when_path_does_not_exist() {
+    fn styled_line_number_has_no_link_when_path_does_not_exist() {
         let _lock = ENV_LOCK.lock().unwrap();
         let _guard = ForceHyperlinkGuard::set("1");
 
-        let opts = PrintOptions {
-            human: HumanOptions {
-                colored: false,
-                ..HumanOptions::default()
-            },
-            ..options()
-        };
         let missing = Path::new("/definitely/not/a/real/path/hopefully.rs");
-        assert_eq!(styled_line_number(missing, 1, &opts), "L1");
+        let line = styled_line_number(missing, 1, &options());
+        assert!(!line.contains("\x1b]8;;"));
+        assert!(line.contains("L1"));
     }
 }

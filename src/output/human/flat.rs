@@ -63,7 +63,6 @@ mod tests {
     fn options() -> PrintOptions {
         PrintOptions {
             human: HumanOptions {
-                clickable_links: false,
                 colored: false,
                 ..HumanOptions::default()
             },
@@ -114,7 +113,6 @@ mod tests {
         let opts = PrintOptions {
             human: HumanOptions {
                 colored: true,
-                clickable_links: false,
                 ..HumanOptions::default()
             },
             ..PrintOptions::default()

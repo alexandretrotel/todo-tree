@@ -67,7 +67,6 @@ mod tests {
             human: HumanOptions {
                 show_summary,
                 colored: false,
-                clickable_links: false,
                 ..HumanOptions::default()
             },
             ..PrintOptions::default()

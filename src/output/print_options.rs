@@ -39,7 +39,6 @@ mod tests {
         assert_eq!(options.format, OutputFormat::Tree);
         assert!(options.base_path.is_none());
         assert!(options.human.colored);
-        assert!(options.human.clickable_links);
         assert!(options.human.show_summary);
         assert!(!options.human.group_by_tag);
     }

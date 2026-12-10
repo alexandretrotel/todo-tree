@@ -2,7 +2,7 @@ use crate::output::PrintOptions;
 use std::path::Path;
 
 pub fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) -> Option<String> {
-    if !options.human.clickable_links || !stdout_supports_osc8() {
+    if !options.human.colored || !stdout_supports_osc8() {
         return None;
     }
     let abs_path = path.canonicalize().ok()?;
@@ -53,10 +53,10 @@ pub mod tests {
     }
 
     #[test]
-    fn osc8_link_none_when_disabled() {
+    fn osc8_link_none_when_uncolored() {
         let opts = PrintOptions {
             human: HumanOptions {
-                clickable_links: false,
+                colored: false,
                 ..HumanOptions::default()
             },
             ..options()
