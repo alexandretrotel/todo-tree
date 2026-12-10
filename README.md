@@ -20,7 +20,7 @@ Installed as both `todo-tree` and `tt`.
 tt                              # scan the current directory
 tt scan ./src --tags TODO,FIXME # scan a directory for specific tags
 tt watch ./src                  # re-scan on file changes
-tt scan --since main            # only TODOs added since main
+tt scan --since main            # only TODOs added or changed since main
 tt scan --blame --sort age      # who added each TODO, oldest first
 tt scan --fail-on FIXME,BUG     # exit with code 5 if any are found
 tt scan --format flat           # one line per TODO

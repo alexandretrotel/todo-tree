@@ -126,7 +126,7 @@ pub struct SelectArgs {
     #[arg(
         long,
         value_name = "REF",
-        help = "Only report TODOs on lines added since REF, e.g. main (includes uncommitted changes)"
+        help = "Only report TODOs on lines added or changed since REF, e.g. main (includes uncommitted changes)"
     )]
     pub since: Option<String>,
     #[arg(
