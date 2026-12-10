@@ -67,7 +67,7 @@ mod tests {
     }
 
     #[test]
-    fn print_flat_reports_empty_result() {
+    fn write_reports_empty_result() {
         let result = ScanResult::default();
         let mut buf = Vec::new();
 
@@ -80,7 +80,7 @@ mod tests {
     }
 
     #[test]
-    fn print_flat_sorts_files_and_keeps_item_order() {
+    fn write_sorts_files_and_keeps_item_order() {
         let mut result = ScanResult::default();
         result.add_file(PathBuf::from("b.rs"), vec![item("TODO", 5, "second file")]);
         result.add_file(
@@ -103,7 +103,7 @@ mod tests {
     }
 
     #[test]
-    fn print_flat_colored_variant_includes_tag_and_message() {
+    fn write_colored_variant_includes_tag_and_message() {
         let mut result = ScanResult::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO", 1, "hello")]);
         let opts = PrintOptions {

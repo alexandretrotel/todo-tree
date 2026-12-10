@@ -136,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn print_to_renders_tree_with_summary() {
+    fn write_renders_tree_with_summary() {
         let printer = Printer::new(opts(OutputFormat::Tree, true));
         let mut buf = Vec::new();
         printer.write(&mut buf, &result_with_one_item()).unwrap();
@@ -147,7 +147,7 @@ mod tests {
     }
 
     #[test]
-    fn print_to_renders_flat_without_summary() {
+    fn write_renders_flat_without_summary() {
         let printer = Printer::new(opts(OutputFormat::Flat, false));
         let mut buf = Vec::new();
         printer.write(&mut buf, &result_with_one_item()).unwrap();
@@ -158,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn print_to_renders_json_and_never_appends_summary() {
+    fn write_renders_json_and_never_appends_summary() {
         let printer = Printer::new(opts(OutputFormat::Json, true));
         let mut buf = Vec::new();
         printer.write(&mut buf, &result_with_one_item()).unwrap();

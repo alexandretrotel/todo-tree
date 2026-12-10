@@ -174,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn print_json_writes_valid_pretty_json() {
+    fn write_writes_valid_pretty_json() {
         let mut result = ScanResult::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO", None)]);
         let mut buf = Vec::new();

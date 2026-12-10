@@ -49,7 +49,7 @@ mod tests {
     }
 
     #[test]
-    fn print_summary_uncolored_reports_counts() {
+    fn write_uncolored_reports_counts() {
         let mut result = ScanResult::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO"), item("FIXME")]);
 
@@ -67,7 +67,7 @@ mod tests {
     }
 
     #[test]
-    fn print_summary_colored_variant() {
+    fn write_colored_variant() {
         let mut result = ScanResult::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO")]);
 
@@ -84,7 +84,7 @@ mod tests {
     }
 
     #[test]
-    fn print_summary_omits_breakdown_line_when_no_tags() {
+    fn write_omits_breakdown_line_when_no_tags() {
         let result = ScanResult::default();
         let opts = PrintOptions::default();
         let mut buf = Vec::new();

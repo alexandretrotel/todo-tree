@@ -9,17 +9,21 @@ use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::path::Path;
 
-const BRANCH: &str = "├──";
-const LAST_BRANCH: &str = "└──";
-const PIPE: &str = "│   ";
-const SPACE: &str = "    ";
+const TEE: &str = "├──";
+const ELBOW: &str = "└──";
+const PIPE_INDENT: &str = "│   ";
+const BLANK_INDENT: &str = "    ";
 
-fn branch(is_last: bool) -> &'static str {
-    if is_last { LAST_BRANCH } else { BRANCH }
+fn connector(is_last: bool) -> &'static str {
+    if is_last { ELBOW } else { TEE }
 }
 
-fn indent(parent_is_last: bool) -> &'static str {
-    if parent_is_last { SPACE } else { PIPE }
+fn child_indent(parent_is_last: bool) -> &'static str {
+    if parent_is_last {
+        BLANK_INDENT
+    } else {
+        PIPE_INDENT
+    }
 }
 
 pub fn write<W: Write>(
@@ -53,11 +57,11 @@ fn write_by_file<W: Write>(
 
     for (idx, (path, items)) in files.iter().enumerate() {
         let is_last_file = idx == total_files - 1;
-        print_file_header(writer, path, items.len(), is_last_file, options)?;
+        write_file_header(writer, path, items.len(), is_last_file, options)?;
 
         for (item_idx, item) in items.iter().enumerate() {
             let is_last_item = item_idx == items.len() - 1;
-            write_item(writer, item, is_last_file, is_last_item, path, options)?;
+            write_file_item(writer, path, item, is_last_file, is_last_item, options)?;
         }
     }
 
@@ -83,34 +87,18 @@ fn write_by_tag<W: Write>(
     let total_tags = by_tag.len();
     for (idx, (tag, items)) in by_tag.iter().enumerate() {
         let is_last_tag = idx == total_tags - 1;
-        writeln!(
-            writer,
-            "{} {} ({})",
-            branch(is_last_tag),
-            styled_tag(tag, options),
-            items.len()
-        )?;
+        write_tag_header(writer, tag, items.len(), is_last_tag, options)?;
 
         for (item_idx, (path, item)) in items.iter().enumerate() {
             let is_last_item = item_idx == items.len() - 1;
-            writeln!(
-                writer,
-                "{}{} {}{} {}{}{}",
-                indent(is_last_tag),
-                branch(is_last_item),
-                styled_path(path, item.line, options),
-                styled_line_col(item, options),
-                author_prefix(item, options),
-                item.message,
-                blame_suffix(item, options)
-            )?;
+            write_tag_item(writer, path, item, is_last_tag, is_last_item, options)?;
         }
     }
 
     Ok(())
 }
 
-fn print_file_header<W: Write>(
+fn write_file_header<W: Write>(
     writer: &mut W,
     path: &Path,
     item_count: usize,
@@ -121,18 +109,18 @@ fn print_file_header<W: Write>(
     writeln!(
         writer,
         "{} {} {}",
-        branch(is_last),
+        connector(is_last),
         styled_path(path, 1, options),
         count
     )
 }
 
-fn write_item<W: Write>(
+fn write_file_item<W: Write>(
     writer: &mut W,
+    path: &Path,
     item: &TodoItem,
     is_last_file: bool,
     is_last_item: bool,
-    path: &Path,
     options: &PrintOptions,
 ) -> io::Result<()> {
     let author = styled_author(item, options)
@@ -142,11 +130,48 @@ fn write_item<W: Write>(
     writeln!(
         writer,
         "{}{} [{}] {}{}: {}{}",
-        indent(is_last_file),
-        branch(is_last_item),
+        child_indent(is_last_file),
+        connector(is_last_item),
         styled_line_number(path, item.line, options),
         styled_tag(&item.tag, options),
         author,
+        item.message,
+        blame_suffix(item, options)
+    )
+}
+
+fn write_tag_header<W: Write>(
+    writer: &mut W,
+    tag: &str,
+    item_count: usize,
+    is_last: bool,
+    options: &PrintOptions,
+) -> io::Result<()> {
+    writeln!(
+        writer,
+        "{} {} ({})",
+        connector(is_last),
+        styled_tag(tag, options),
+        item_count
+    )
+}
+
+fn write_tag_item<W: Write>(
+    writer: &mut W,
+    path: &Path,
+    item: &TodoItem,
+    is_last_tag: bool,
+    is_last_item: bool,
+    options: &PrintOptions,
+) -> io::Result<()> {
+    writeln!(
+        writer,
+        "{}{} {}{} {}{}{}",
+        child_indent(is_last_tag),
+        connector(is_last_item),
+        styled_path(path, item.line, options),
+        styled_line_col(item, options),
+        author_prefix(item, options),
         item.message,
         blame_suffix(item, options)
     )
@@ -192,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_reports_empty_result() {
+    fn write_reports_empty_result() {
         let result = ScanResult::default();
         let mut buf = Vec::new();
 
@@ -205,7 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_by_file_groups_and_orders_by_path() {
+    fn write_by_file_groups_and_orders_by_path() {
         let result = two_file_result();
         let mut buf = Vec::new();
 
@@ -221,7 +246,7 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_by_file_colored_variant_with_author() {
+    fn write_by_file_colored_variant_with_author() {
         let result = two_file_result();
         let opts = PrintOptions {
             colored: true,
@@ -237,7 +262,7 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_by_tag_groups_items_under_tag_headers() {
+    fn write_by_tag_groups_items_under_tag_headers() {
         let result = two_file_result();
         let opts = PrintOptions {
             group_by_tag: true,
@@ -254,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_by_tag_colored_variant() {
+    fn write_by_tag_colored_variant() {
         let result = two_file_result();
         let opts = PrintOptions {
             group_by_tag: true,
@@ -271,7 +296,7 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_by_tag_marks_non_last_items_within_a_tag() {
+    fn write_by_tag_marks_non_last_items_within_a_tag() {
         let result = tag_with_multiple_items_result();
         let opts = PrintOptions {
             group_by_tag: true,
