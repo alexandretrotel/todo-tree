@@ -61,7 +61,6 @@ impl Pipeline {
             max_depth: select.depth.unwrap_or(0),
             follow_links: select.follow_links,
             hidden: select.hidden,
-            respect_gitignore: true,
         };
         let refinements = Refinements::new(
             &path,

@@ -7,27 +7,13 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Instant;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ScanOptions {
     pub include: Vec<String>,
     pub exclude: Vec<String>,
     pub max_depth: usize,
     pub follow_links: bool,
     pub hidden: bool,
-    pub respect_gitignore: bool,
-}
-
-impl Default for ScanOptions {
-    fn default() -> Self {
-        Self {
-            include: Vec::new(),
-            exclude: Vec::new(),
-            max_depth: 0,
-            follow_links: false,
-            hidden: false,
-            respect_gitignore: true,
-        }
-    }
 }
 
 pub struct Scanner {
@@ -53,9 +39,6 @@ impl Scanner {
             .hidden(!options.hidden)
             .filter_entry(|entry| entry.file_name() != ".git")
             .follow_links(options.follow_links)
-            .git_ignore(options.respect_gitignore)
-            .git_global(options.respect_gitignore)
-            .git_exclude(options.respect_gitignore)
             .max_depth((options.max_depth > 0).then_some(options.max_depth));
         if let Some(overrides) = build_overrides(&root, &options.include, &options.exclude)? {
             builder.overrides(overrides);
@@ -149,9 +132,8 @@ mod tests {
     }
 
     #[test]
-    fn default_options_respect_gitignore_and_no_limits() {
+    fn default_options_have_no_limits() {
         let options = ScanOptions::default();
-        assert!(options.respect_gitignore);
         assert_eq!(options.max_depth, 0);
         assert!(!options.hidden);
         assert!(!options.follow_links);

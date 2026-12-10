@@ -109,15 +109,11 @@ struct EventFilter {
 
 impl EventFilter {
     fn build(root: &Path, options: &ScanOptions) -> Result<Self> {
-        let gitignore = if options.respect_gitignore {
-            let mut builder = GitignoreBuilder::new(root);
-            builder.add(root.join(".gitignore"));
-            builder
-                .build()
-                .context("Failed to build .gitignore matcher")?
-        } else {
-            Gitignore::empty()
-        };
+        let mut builder = GitignoreBuilder::new(root);
+        builder.add(root.join(".gitignore"));
+        let gitignore = builder
+            .build()
+            .context("Failed to build .gitignore matcher")?;
 
         let overrides = build_overrides(root, &options.include, &options.exclude)?;
 
