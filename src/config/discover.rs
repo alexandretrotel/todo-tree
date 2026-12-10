@@ -28,20 +28,24 @@ fn global_config() -> Option<PathBuf> {
         .find(|path| path.exists())
 }
 
+pub fn local_target(dir: &Path) -> PathBuf {
+    local_config(dir).unwrap_or_else(|| dir.join(".todorc.json"))
+}
+
 impl Config {
     pub fn load(start_path: &Path) -> Result<Option<Self>> {
         if let Some(path) = local_config(start_path) {
-            return Self::load_from_file(&path).map(Some);
+            return Self::read_file(&path).map(Some);
         }
 
         if let Some(path) = start_path.ancestors().skip(1).find_map(local_config)
-            && let Ok(config) = Self::load_from_file(&path)
+            && let Ok(config) = Self::read_file(&path)
         {
             return Ok(Some(config));
         }
 
         global_config()
-            .map(|path| Self::load_from_file(&path))
+            .map(|path| Self::read_file(&path))
             .transpose()
     }
 }

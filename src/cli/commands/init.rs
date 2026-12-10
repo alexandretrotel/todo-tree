@@ -18,7 +18,7 @@ pub fn run(args: InitArgs, global: &GlobalOptions) -> Result<()> {
     }
 
     let config = Config::default();
-    config.save(&path)?;
+    config.write_file(&path)?;
 
     if global.quiet {
         return Ok(());

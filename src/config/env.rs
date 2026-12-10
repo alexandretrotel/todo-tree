@@ -7,7 +7,7 @@ use figment::providers::{Env, Serialized};
 const ENV_PREFIX: &str = "TODO_TREE_";
 
 impl Config {
-    pub(super) fn apply_env_overrides(&mut self) -> Result<()> {
+    pub(super) fn apply_env(&mut self) -> Result<()> {
         let set = |key: &str| {
             std::env::var_os(format!("{ENV_PREFIX}{}", key.to_ascii_uppercase()))
                 .is_some_and(|value| !value.is_empty())
@@ -69,7 +69,7 @@ mod tests {
         set_env("TODO_TREE_NO_COLOR", Some("true".as_ref()));
         set_env("TODO_TREE_IGNORE_CASE", Some("true".as_ref()));
         set_env("TODO_TREE_REQUIRE_COLON", Some("false".as_ref()));
-        config.apply_env_overrides().unwrap();
+        config.apply_env().unwrap();
         clear_todo_tree_env();
 
         assert_eq!(config.tags, vec!["CUSTOM".to_string(), "OTHER".to_string()]);
@@ -90,7 +90,7 @@ mod tests {
         clear_todo_tree_env();
 
         set_env("TODO_TREE_FORMAT", Some("yaml".as_ref()));
-        let result = Config::default().apply_env_overrides();
+        let result = Config::default().apply_env();
         clear_todo_tree_env();
 
         assert!(matches!(result, Err(Error::Env(_))));
@@ -103,7 +103,7 @@ mod tests {
 
         let before = Config::default();
         let mut config = Config::default();
-        config.apply_env_overrides().unwrap();
+        config.apply_env().unwrap();
 
         assert_eq!(config.tags, before.tags);
         assert_eq!(config.include, before.include);

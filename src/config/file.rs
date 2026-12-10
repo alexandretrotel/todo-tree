@@ -1,12 +1,11 @@
 use super::Config;
-use super::discover::local_config;
 use crate::error::{Error, Result};
 use figment::Figment;
 use figment::providers::{Format, Json, Serialized, Toml};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 impl Config {
-    pub fn load_from_file(path: &Path) -> Result<Self> {
+    pub fn read_file(path: &Path) -> Result<Self> {
         let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
             path: path.to_path_buf(),
             source,
@@ -29,16 +28,7 @@ impl Config {
         })
     }
 
-    pub fn save_in_cwd(&self) -> Result<()> {
-        let current_dir = std::env::current_dir().map_err(|source| Error::Read {
-            path: PathBuf::from("."),
-            source,
-        })?;
-        let path = local_config(&current_dir).unwrap_or_else(|| current_dir.join(".todorc.json"));
-        self.save(&path)
-    }
-
-    pub fn save(&self, path: &Path) -> Result<()> {
+    pub fn write_file(&self, path: &Path) -> Result<()> {
         let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         let content = if extension == "toml" {
             toml::to_string_pretty(self).map_err(|e| Error::SerializeConfig(e.to_string()))?
@@ -65,7 +55,7 @@ mod tests {
         let path = temp_path("json").with_extension("json");
         fs::write(&path, r#"{"tags": ["TODO", "FIXME"], "ignore_case": true}"#).unwrap();
 
-        let config = Config::load_from_file(&path).unwrap();
+        let config = Config::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
         assert_eq!(config.tags, vec!["TODO".to_string(), "FIXME".to_string()]);
@@ -77,7 +67,7 @@ mod tests {
         let path = temp_path("format").with_extension("toml");
         fs::write(&path, "format = \"sarif\"\n").unwrap();
 
-        let config = Config::load_from_file(&path).unwrap();
+        let config = Config::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
         assert_eq!(config.format, Some(OutputFormat::Sarif));
@@ -88,7 +78,7 @@ mod tests {
         let path = temp_path("legacy_json").with_extension("json");
         fs::write(&path, r#"{"json": true}"#).unwrap();
 
-        let result = Config::load_from_file(&path);
+        let result = Config::read_file(&path);
         let _ = fs::remove_file(&path);
 
         let Err(Error::Config { source, .. }) = result else {
@@ -104,7 +94,7 @@ mod tests {
         let path = temp_path("bad_format").with_extension("json");
         fs::write(&path, r#"{"format": "yaml"}"#).unwrap();
 
-        let result = Config::load_from_file(&path);
+        let result = Config::read_file(&path);
         let _ = fs::remove_file(&path);
 
         assert!(result.is_err());
@@ -115,7 +105,7 @@ mod tests {
         let path = temp_path("toml").with_extension("toml");
         fs::write(&path, "tags = [\"TODO\", \"FIXME\"]\nignore_case = true\n").unwrap();
 
-        let config = Config::load_from_file(&path).unwrap();
+        let config = Config::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
         assert_eq!(config.tags, vec!["TODO".to_string(), "FIXME".to_string()]);
@@ -125,7 +115,7 @@ mod tests {
     #[test]
     fn load_from_file_errors_on_missing_file() {
         let path = temp_path("missing").with_extension("json");
-        assert!(Config::load_from_file(&path).is_err());
+        assert!(Config::read_file(&path).is_err());
     }
 
     #[test]
@@ -133,16 +123,16 @@ mod tests {
         let path = temp_path("garbage").with_extension("toml");
         fs::write(&path, "not: valid { toml or json").unwrap();
 
-        let result = Config::load_from_file(&path);
+        let result = Config::read_file(&path);
         let _ = fs::remove_file(&path);
 
         assert!(result.is_err());
     }
 
     #[test]
-    fn save_omits_an_unset_format() {
+    fn write_file_omits_an_unset_format() {
         let path = temp_path("no_format").with_extension("toml");
-        Config::default().save(&path).unwrap();
+        Config::default().write_file(&path).unwrap();
         let content = fs::read_to_string(&path).unwrap();
         let _ = fs::remove_file(&path);
 
@@ -150,26 +140,26 @@ mod tests {
     }
 
     #[test]
-    fn save_then_load_round_trips_toml() {
+    fn write_file_then_load_round_trips_toml() {
         let path = temp_path("roundtrip").with_extension("toml");
         let config = Config {
             tags: vec!["NOTE".to_string()],
             ..Config::default()
         };
 
-        config.save(&path).unwrap();
-        let loaded = Config::load_from_file(&path).unwrap();
+        config.write_file(&path).unwrap();
+        let loaded = Config::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
         assert_eq!(loaded.tags, vec!["NOTE".to_string()]);
     }
 
     #[test]
-    fn save_writes_json_for_non_toml_extension() {
+    fn write_file_writes_json_for_non_toml_extension() {
         let path = temp_path("save_json").with_extension("json");
         let config = Config::default();
 
-        config.save(&path).unwrap();
+        config.write_file(&path).unwrap();
         let content = fs::read_to_string(&path).unwrap();
         let _ = fs::remove_file(&path);
 

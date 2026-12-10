@@ -1,6 +1,6 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
-use crate::config::{CliOptions, Config};
+use crate::config::{Config, Overrides};
 use crate::git;
 use crate::model::{ScanResult, default_tag_names};
 use crate::parser::{ParserOptions, TodoParser};
@@ -34,9 +34,9 @@ impl Pipeline {
             )
         })?;
 
-        let mut config = Config::load_or_default(&path, global.config.as_deref())?;
+        let mut config = Config::resolve(&path, global.config.as_deref())?;
         let known_tags = normalize_tags(&[config.tags.clone(), default_tag_names()].concat());
-        config.merge_with_cli(CliOptions {
+        config.apply_overrides(Overrides {
             tags: select.tags.clone(),
             include: select.include.clone(),
             exclude: select.exclude.clone(),

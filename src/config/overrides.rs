@@ -1,7 +1,7 @@
 use super::Config;
 
 #[derive(Debug, Clone, Default)]
-pub struct CliOptions {
+pub struct Overrides {
     pub tags: Option<Vec<String>>,
     pub include: Option<Vec<String>>,
     pub exclude: Option<Vec<String>>,
@@ -11,19 +11,19 @@ pub struct CliOptions {
 }
 
 impl Config {
-    pub fn merge_with_cli(&mut self, cli: CliOptions) {
-        if let Some(tags) = cli.tags.filter(|tags| !tags.is_empty()) {
+    pub fn apply_overrides(&mut self, overrides: Overrides) {
+        if let Some(tags) = overrides.tags.filter(|tags| !tags.is_empty()) {
             self.tags = tags;
         }
-        if let Some(include) = cli.include.filter(|include| !include.is_empty()) {
+        if let Some(include) = overrides.include.filter(|include| !include.is_empty()) {
             self.include = include;
         }
-        if let Some(exclude) = cli.exclude {
+        if let Some(exclude) = overrides.exclude {
             self.exclude.extend(exclude);
         }
-        self.no_color |= cli.no_color;
-        self.ignore_case |= cli.ignore_case;
-        self.require_colon &= !cli.no_require_colon;
+        self.no_color |= overrides.no_color;
+        self.ignore_case |= overrides.ignore_case;
+        self.require_colon &= !overrides.no_require_colon;
     }
 }
 
@@ -38,7 +38,7 @@ mod tests {
             ..Config::default()
         };
 
-        config.merge_with_cli(CliOptions {
+        config.apply_overrides(Overrides {
             tags: Some(vec!["CUSTOM".to_string()]),
             include: Some(vec!["*.rs".to_string()]),
             exclude: Some(vec!["extra/**".to_string()]),
@@ -63,7 +63,7 @@ mod tests {
         let config_before = Config::default();
         let mut config = Config::default();
 
-        config.merge_with_cli(CliOptions::default());
+        config.apply_overrides(Overrides::default());
 
         assert_eq!(config.tags, config_before.tags);
         assert_eq!(config.include, config_before.include);
@@ -79,7 +79,7 @@ mod tests {
         let mut config = Config::default();
         let original_tags = config.tags.clone();
 
-        config.merge_with_cli(CliOptions {
+        config.apply_overrides(Overrides {
             tags: Some(vec![]),
             include: Some(vec![]),
             exclude: Some(vec![]),

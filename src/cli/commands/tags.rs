@@ -1,6 +1,6 @@
 use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::suggest::closest_match;
-use crate::config::Config;
+use crate::config::{self, Config};
 use crate::model::{Priority, default_tag_names};
 use crate::render::{paint, priority_to_color};
 use anyhow::{Result, bail};
@@ -8,7 +8,7 @@ use owo_colors::Style;
 
 pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
     let current_dir = std::env::current_dir()?;
-    let mut config = Config::load_or_default(&current_dir, global.config.as_deref())?;
+    let mut config = Config::resolve(&current_dir, global.config.as_deref())?;
     let status = |message: String| {
         if !global.quiet {
             println!("{message}");
@@ -21,7 +21,7 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
             status(format!("Tag already exists: {new_tag}"));
         } else {
             config.tags.push(new_tag.clone());
-            config.save_in_cwd()?;
+            config.write_file(&config::local_target(&current_dir))?;
             status(format!("Added tag: {new_tag}"));
         }
         return Ok(());
@@ -39,14 +39,14 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
                 None => bail!("Tag not found: '{remove_tag}'"),
             }
         }
-        config.save_in_cwd()?;
+        config.write_file(&config::local_target(&current_dir))?;
         status(format!("Removed tag: {remove_tag}"));
         return Ok(());
     }
 
     if args.reset {
         config.tags = default_tag_names();
-        config.save_in_cwd()?;
+        config.write_file(&config::local_target(&current_dir))?;
         status("Tags reset to defaults".to_string());
         return Ok(());
     }

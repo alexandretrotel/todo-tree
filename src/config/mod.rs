@@ -6,7 +6,8 @@ mod overrides;
 #[cfg(test)]
 mod testing;
 
-pub use overrides::CliOptions;
+pub use discover::local_target;
+pub use overrides::Overrides;
 
 use crate::error::Result;
 use crate::model::default_tag_names;
@@ -51,12 +52,12 @@ impl Default for Config {
 }
 
 impl Config {
-    pub fn load_or_default(path: &Path, config_path: Option<&Path>) -> Result<Self> {
-        let mut config = match config_path {
-            Some(config_path) => Self::load_from_file(config_path)?,
-            None => Self::load(path)?.unwrap_or_default(),
+    pub fn resolve(start: &Path, explicit: Option<&Path>) -> Result<Self> {
+        let mut config = match explicit {
+            Some(path) => Self::read_file(path)?,
+            None => Self::load(start)?.unwrap_or_default(),
         };
-        config.apply_env_overrides()?;
+        config.apply_env()?;
         Ok(config)
     }
 }
