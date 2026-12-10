@@ -296,6 +296,15 @@ impl From<FormatArg> for crate::render::OutputFormat {
     }
 }
 
+impl From<ConfigFormat> for crate::config::ConfigFormat {
+    fn from(format: ConfigFormat) -> Self {
+        match format {
+            ConfigFormat::Json => Self::Json,
+            ConfigFormat::Toml => Self::Toml,
+        }
+    }
+}
+
 impl From<SortOrder> for crate::model::SortOrder {
     fn from(order: SortOrder) -> Self {
         match order {

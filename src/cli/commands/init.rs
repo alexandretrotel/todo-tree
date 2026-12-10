@@ -1,15 +1,12 @@
-use crate::cli::args::{ConfigFormat, GlobalOptions, InitArgs};
-use crate::config::Config;
+use crate::cli::args::{GlobalOptions, InitArgs};
+use crate::config::{Config, ConfigFormat};
 use anyhow::{Result, bail};
 use dialoguer::Confirm;
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
 pub fn run(args: InitArgs, global: &GlobalOptions) -> Result<()> {
-    let filename = match args.format {
-        ConfigFormat::Json => ".todorc.json",
-        ConfigFormat::Toml => ".todorc.toml",
-    };
+    let filename = ConfigFormat::from(args.format).local_file_name();
 
     let path = PathBuf::from(filename);
 

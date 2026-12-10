@@ -4,6 +4,37 @@ use figment::Figment;
 use figment::providers::{Format, Json, Serialized, Toml};
 use std::path::Path;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigFormat {
+    Json,
+    Toml,
+}
+
+impl ConfigFormat {
+    pub fn local_file_name(self) -> &'static str {
+        match self {
+            Self::Json => ".todorc.json",
+            Self::Toml => ".todorc.toml",
+        }
+    }
+
+    fn from_extension(path: &Path) -> Option<Self> {
+        match path.extension().and_then(|e| e.to_str()) {
+            Some("json") => Some(Self::Json),
+            Some("toml") => Some(Self::Toml),
+            _ => None,
+        }
+    }
+
+    fn sniff(content: &str) -> Self {
+        if serde_json::from_str::<serde_json::Value>(content).is_ok() {
+            Self::Json
+        } else {
+            Self::Toml
+        }
+    }
+}
+
 impl Config {
     pub fn read_file(path: &Path) -> Result<Self> {
         let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
@@ -11,15 +42,13 @@ impl Config {
             source,
         })?;
 
-        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        let is_json = extension == "json"
-            || (extension != "toml" && serde_json::from_str::<serde_json::Value>(&content).is_ok());
+        let format =
+            ConfigFormat::from_extension(path).unwrap_or_else(|| ConfigFormat::sniff(&content));
 
         let figment = Figment::from(Serialized::defaults(Self::default()));
-        let figment = if is_json {
-            figment.merge(Json::string(&content))
-        } else {
-            figment.merge(Toml::string(&content))
+        let figment = match format {
+            ConfigFormat::Json => figment.merge(Json::string(&content)),
+            ConfigFormat::Toml => figment.merge(Toml::string(&content)),
         };
 
         figment.extract().map_err(|source| Error::Config {
@@ -29,12 +58,11 @@ impl Config {
     }
 
     pub fn write_file(&self, path: &Path) -> Result<()> {
-        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        let content = if extension == "toml" {
-            toml::to_string_pretty(self).map_err(|e| Error::SerializeConfig(e.to_string()))?
-        } else {
-            serde_json::to_string_pretty(self).map_err(|e| Error::SerializeConfig(e.to_string()))?
-        };
+        let content = match ConfigFormat::from_extension(path) {
+            Some(ConfigFormat::Toml) => toml::to_string_pretty(self).map_err(|e| e.to_string()),
+            _ => serde_json::to_string_pretty(self).map_err(|e| e.to_string()),
+        }
+        .map_err(Error::SerializeConfig)?;
 
         std::fs::write(path, content).map_err(|source| Error::Write {
             path: path.to_path_buf(),

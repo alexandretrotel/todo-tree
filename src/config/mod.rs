@@ -7,6 +7,7 @@ mod overrides;
 mod testing;
 
 pub use discover::local_target;
+pub use file::ConfigFormat;
 pub use overrides::Overrides;
 
 use crate::error::Result;
