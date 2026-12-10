@@ -5,7 +5,6 @@ mod scan_result;
 mod scan_summary;
 mod sort_order;
 mod tag;
-mod tag_definition;
 mod todo_item;
 mod unix_time;
 
@@ -16,7 +15,6 @@ pub use scan_result::ScanResult;
 pub use scan_summary::ScanSummary;
 pub use sort_order::SortOrder;
 pub use tag::Tag;
-pub use tag_definition::TagDefinition;
 pub use todo_item::TodoItem;
 pub use unix_time::UnixTime;
 

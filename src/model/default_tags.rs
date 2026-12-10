@@ -1,78 +1,30 @@
-use super::{Priority, TagDefinition};
+use super::Priority;
 
-pub const DEFAULT_TAGS: &[TagDefinition] = &[
-    TagDefinition {
-        name: "TODO",
-        priority: Priority::Medium,
-    },
-    TagDefinition {
-        name: "WIP",
-        priority: Priority::Medium,
-    },
-    TagDefinition {
-        name: "MAYBE",
-        priority: Priority::Medium,
-    },
-    TagDefinition {
-        name: "FIXME",
-        priority: Priority::Critical,
-    },
-    TagDefinition {
-        name: "BUG",
-        priority: Priority::Critical,
-    },
-    TagDefinition {
-        name: "ERROR",
-        priority: Priority::Critical,
-    },
-    TagDefinition {
-        name: "HACK",
-        priority: Priority::High,
-    },
-    TagDefinition {
-        name: "WARN",
-        priority: Priority::High,
-    },
-    TagDefinition {
-        name: "WARNING",
-        priority: Priority::High,
-    },
-    TagDefinition {
-        name: "FIX",
-        priority: Priority::High,
-    },
-    TagDefinition {
-        name: "NOTE",
-        priority: Priority::Low,
-    },
-    TagDefinition {
-        name: "XXX",
-        priority: Priority::Low,
-    },
-    TagDefinition {
-        name: "INFO",
-        priority: Priority::Low,
-    },
-    TagDefinition {
-        name: "DOCS",
-        priority: Priority::Low,
-    },
-    TagDefinition {
-        name: "PERF",
-        priority: Priority::Low,
-    },
-    TagDefinition {
-        name: "TEST",
-        priority: Priority::Low,
-    },
-    TagDefinition {
-        name: "IDEA",
-        priority: Priority::Low,
-    },
+pub const DEFAULT_TAGS: &[(&str, Priority)] = &[
+    ("TODO", Priority::Medium),
+    ("WIP", Priority::Medium),
+    ("MAYBE", Priority::Medium),
+    ("FIXME", Priority::Critical),
+    ("BUG", Priority::Critical),
+    ("ERROR", Priority::Critical),
+    ("HACK", Priority::High),
+    ("WARN", Priority::High),
+    ("WARNING", Priority::High),
+    ("FIX", Priority::High),
+    ("NOTE", Priority::Low),
+    ("XXX", Priority::Low),
+    ("INFO", Priority::Low),
+    ("DOCS", Priority::Low),
+    ("PERF", Priority::Low),
+    ("TEST", Priority::Low),
+    ("IDEA", Priority::Low),
 ];
 
 pub fn default_tag_names() -> Vec<String> {
-    DEFAULT_TAGS.iter().map(|t| t.name.to_string()).collect()
+    DEFAULT_TAGS
+        .iter()
+        .map(|(name, _)| name.to_string())
+        .collect()
 }
 
 #[cfg(test)]

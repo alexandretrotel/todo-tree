@@ -15,8 +15,8 @@ impl Priority {
         let tag = tag.to_uppercase();
         DEFAULT_TAGS
             .iter()
-            .find(|definition| definition.name == tag)
-            .map_or(Priority::Medium, |definition| definition.priority)
+            .find(|(name, _)| *name == tag)
+            .map_or(Priority::Medium, |(_, priority)| *priority)
     }
 
     pub fn display_name(&self) -> &'static str {
