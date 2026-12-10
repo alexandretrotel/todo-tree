@@ -9,7 +9,7 @@ use serde_sarif::sarif::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 
-pub fn print_sarif<W: Write>(
+pub fn write<W: Write>(
     writer: &mut W,
     result: &ScanResult,
     options: &PrintOptions,

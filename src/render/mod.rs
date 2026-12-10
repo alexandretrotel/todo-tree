@@ -82,20 +82,20 @@ impl Printer {
     pub fn print(&self, result: &ScanResult) -> io::Result<()> {
         let stdout = io::stdout();
         let mut handle = stdout.lock();
-        self.print_to(&mut handle, result)
+        self.write(&mut handle, result)
     }
 
-    pub fn print_to<W: Write>(&self, writer: &mut W, result: &ScanResult) -> io::Result<()> {
+    pub fn write<W: Write>(&self, writer: &mut W, result: &ScanResult) -> io::Result<()> {
         match self.options.format {
-            OutputFormat::Tree => tree::print_tree(writer, result, &self.options)?,
-            OutputFormat::Flat => flat::print_flat(writer, result, &self.options)?,
-            OutputFormat::Json => json::print_json(writer, result, &self.options)?,
-            OutputFormat::Sarif => sarif::print_sarif(writer, result, &self.options)?,
+            OutputFormat::Tree => tree::write(writer, result, &self.options)?,
+            OutputFormat::Flat => flat::write(writer, result, &self.options)?,
+            OutputFormat::Json => json::write(writer, result, &self.options)?,
+            OutputFormat::Sarif => sarif::write(writer, result, &self.options)?,
         }
 
         if self.options.show_summary && self.options.format.is_human() {
             writeln!(writer)?;
-            summary::print_summary(writer, result, &self.options)?;
+            summary::write(writer, result, &self.options)?;
         }
 
         Ok(())
@@ -139,7 +139,7 @@ mod tests {
     fn print_to_renders_tree_with_summary() {
         let printer = Printer::new(opts(OutputFormat::Tree, true));
         let mut buf = Vec::new();
-        printer.print_to(&mut buf, &result_with_one_item()).unwrap();
+        printer.write(&mut buf, &result_with_one_item()).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("a.rs"));
@@ -150,7 +150,7 @@ mod tests {
     fn print_to_renders_flat_without_summary() {
         let printer = Printer::new(opts(OutputFormat::Flat, false));
         let mut buf = Vec::new();
-        printer.print_to(&mut buf, &result_with_one_item()).unwrap();
+        printer.write(&mut buf, &result_with_one_item()).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("a.rs"));
@@ -161,7 +161,7 @@ mod tests {
     fn print_to_renders_json_and_never_appends_summary() {
         let printer = Printer::new(opts(OutputFormat::Json, true));
         let mut buf = Vec::new();
-        printer.print_to(&mut buf, &result_with_one_item()).unwrap();
+        printer.write(&mut buf, &result_with_one_item()).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.trim_start().starts_with('{'));

@@ -5,7 +5,7 @@ use crate::model::ScanResult;
 use owo_colors::Style;
 use std::io::{self, Write};
 
-pub fn print_summary<W: Write>(
+pub fn write<W: Write>(
     writer: &mut W,
     result: &ScanResult,
     options: &PrintOptions,
@@ -58,7 +58,7 @@ mod tests {
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();
-        print_summary(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 2 TODO items in 1 file ("));
@@ -76,7 +76,7 @@ mod tests {
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();
-        print_summary(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 1 TODO item in"));
@@ -89,7 +89,7 @@ mod tests {
         let opts = PrintOptions::default();
         let mut buf = Vec::new();
 
-        print_summary(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert_eq!(output.lines().count(), 1);

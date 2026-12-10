@@ -22,7 +22,7 @@ fn indent(parent_is_last: bool) -> &'static str {
     if parent_is_last { SPACE } else { PIPE }
 }
 
-pub fn print_tree<W: Write>(
+pub fn write<W: Write>(
     writer: &mut W,
     result: &ScanResult,
     options: &PrintOptions,
@@ -37,13 +37,13 @@ pub fn print_tree<W: Write>(
     }
 
     if options.group_by_tag {
-        print_tree_by_tag(writer, result, options)
+        write_by_tag(writer, result, options)
     } else {
-        print_tree_by_file(writer, result, options)
+        write_by_file(writer, result, options)
     }
 }
 
-fn print_tree_by_file<W: Write>(
+fn write_by_file<W: Write>(
     writer: &mut W,
     result: &ScanResult,
     options: &PrintOptions,
@@ -57,14 +57,14 @@ fn print_tree_by_file<W: Write>(
 
         for (item_idx, item) in items.iter().enumerate() {
             let is_last_item = item_idx == items.len() - 1;
-            print_tree_item(writer, item, is_last_file, is_last_item, path, options)?;
+            write_item(writer, item, is_last_file, is_last_item, path, options)?;
         }
     }
 
     Ok(())
 }
 
-fn print_tree_by_tag<W: Write>(
+fn write_by_tag<W: Write>(
     writer: &mut W,
     result: &ScanResult,
     options: &PrintOptions,
@@ -127,7 +127,7 @@ fn print_file_header<W: Write>(
     )
 }
 
-fn print_tree_item<W: Write>(
+fn write_item<W: Write>(
     writer: &mut W,
     item: &TodoItem,
     is_last_file: bool,
@@ -196,7 +196,7 @@ mod tests {
         let result = ScanResult::default();
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &options()).unwrap();
+        write(&mut buf, &result, &options()).unwrap();
 
         assert_eq!(
             String::from_utf8(buf).unwrap().trim(),
@@ -209,7 +209,7 @@ mod tests {
         let result = two_file_result();
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &options()).unwrap();
+        write(&mut buf, &result, &options()).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         let a_pos = output.find("a.rs").unwrap();
@@ -230,7 +230,7 @@ mod tests {
         };
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("msg"));
@@ -245,7 +245,7 @@ mod tests {
         };
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("FIXME (1)"));
@@ -264,7 +264,7 @@ mod tests {
         };
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("msg"));
@@ -279,7 +279,7 @@ mod tests {
         };
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert_eq!(output.matches("├──").count(), 1);

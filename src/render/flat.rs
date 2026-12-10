@@ -7,7 +7,7 @@ use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;
 
-pub fn print_flat<W: Write>(
+pub fn write<W: Write>(
     writer: &mut W,
     result: &ScanResult,
     options: &PrintOptions,
@@ -23,14 +23,14 @@ pub fn print_flat<W: Write>(
 
     for (path, items) in result.files() {
         for item in items {
-            print_flat_item(writer, path, item, options)?;
+            write_item(writer, path, item, options)?;
         }
     }
 
     Ok(())
 }
 
-fn print_flat_item<W: Write>(
+fn write_item<W: Write>(
     writer: &mut W,
     path: &Path,
     item: &TodoItem,
@@ -73,7 +73,7 @@ mod tests {
         let result = ScanResult::default();
         let mut buf = Vec::new();
 
-        print_flat(&mut buf, &result, &options()).unwrap();
+        write(&mut buf, &result, &options()).unwrap();
 
         assert_eq!(
             String::from_utf8(buf).unwrap().trim(),
@@ -94,7 +94,7 @@ mod tests {
         );
         let mut buf = Vec::new();
 
-        print_flat(&mut buf, &result, &options()).unwrap();
+        write(&mut buf, &result, &options()).unwrap();
         let output = String::from_utf8(buf).unwrap();
         let lines: Vec<&str> = output.lines().collect();
 
@@ -115,7 +115,7 @@ mod tests {
         };
         let mut buf = Vec::new();
 
-        print_flat(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("TODO"));

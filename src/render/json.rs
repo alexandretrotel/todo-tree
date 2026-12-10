@@ -49,7 +49,7 @@ fn sorted_map<S: serde::Serializer>(
         .serialize(serializer)
 }
 
-pub fn print_json<W: Write>(
+pub fn write<W: Write>(
     writer: &mut W,
     result: &ScanResult,
     options: &PrintOptions,
@@ -189,7 +189,7 @@ mod tests {
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO", None)]);
         let mut buf = Vec::new();
 
-        print_json(&mut buf, &result, &PrintOptions::default()).unwrap();
+        write(&mut buf, &result, &PrintOptions::default()).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
