@@ -1,6 +1,6 @@
 use std::path::Path;
 
-pub fn report_path(path: &Path, base: Option<&Path>) -> String {
+pub fn path_relative_to(path: &Path, base: Option<&Path>) -> String {
     let Some(base) = base else {
         return path.display().to_string();
     };
@@ -21,7 +21,7 @@ mod tests {
     #[test]
     fn strips_base() {
         assert_eq!(
-            report_path(Path::new("/repo/src/main.rs"), Some(Path::new("/repo"))),
+            path_relative_to(Path::new("/repo/src/main.rs"), Some(Path::new("/repo"))),
             "src/main.rs"
         );
     }
@@ -29,14 +29,14 @@ mod tests {
     #[test]
     fn uses_file_name_when_base_is_the_file() {
         let path = Path::new("/repo/src/main.rs");
-        assert_eq!(report_path(path, Some(path)), "main.rs");
+        assert_eq!(path_relative_to(path, Some(path)), "main.rs");
     }
 
     #[test]
     fn falls_back_to_full_path_outside_base() {
         let path = Path::new("/repo/src/main.rs");
         assert_eq!(
-            report_path(path, Some(Path::new("/other"))),
+            path_relative_to(path, Some(Path::new("/other"))),
             path.display().to_string()
         );
     }
@@ -44,6 +44,6 @@ mod tests {
     #[test]
     fn uses_full_path_without_base() {
         let path = Path::new("src/main.rs");
-        assert_eq!(report_path(path, None), path.display().to_string());
+        assert_eq!(path_relative_to(path, None), path.display().to_string());
     }
 }

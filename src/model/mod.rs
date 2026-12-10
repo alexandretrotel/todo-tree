@@ -1,6 +1,5 @@
 mod blame;
 mod default_tags;
-mod path;
 mod priority;
 mod scan_result;
 mod scan_summary;
@@ -12,7 +11,6 @@ mod unix_time;
 
 pub use blame::Blame;
 pub use default_tags::{DEFAULT_TAGS, default_tag_names};
-pub use path::report_path;
 pub use priority::Priority;
 pub use scan_result::ScanResult;
 pub use scan_summary::ScanSummary;

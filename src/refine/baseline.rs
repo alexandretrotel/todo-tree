@@ -1,6 +1,6 @@
 use crate::error::{Error, Result};
 use crate::model::ScanResult;
-use crate::model::report_path;
+use crate::utils::path::path_relative_to;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -43,7 +43,7 @@ impl Baseline {
         let mut drop: HashSet<(PathBuf, usize)> = HashSet::new();
 
         for (path, items) in result.files() {
-            let display = report_path(path, Some(root));
+            let display = path_relative_to(path, Some(root));
             for (idx, item) in items.iter().enumerate() {
                 let key = BaselineKey {
                     path: display.clone(),

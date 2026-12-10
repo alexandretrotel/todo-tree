@@ -7,6 +7,7 @@ mod parser;
 mod refine;
 mod render;
 mod scanner;
+mod utils;
 
 #[doc(hidden)]
 pub use cli::main;
