@@ -45,7 +45,31 @@ impl TodoParser {
         })
     }
 
-    pub fn parse_line(&self, line: &str, line_number: usize) -> Option<TodoItem> {
+    pub fn parse_file(&self, path: &Path) -> std::io::Result<Vec<TodoItem>> {
+        let bytes = std::fs::read(path)?;
+
+        let mentions_tag = self
+            .tags
+            .iter()
+            .any(|tag| contains_tag(&bytes, tag.as_bytes(), self.case_sensitive));
+        if !mentions_tag {
+            return Ok(Vec::new());
+        }
+
+        let content = String::from_utf8(bytes)
+            .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
+        Ok(self.parse_content(&content))
+    }
+
+    fn parse_content(&self, content: &str) -> Vec<TodoItem> {
+        content
+            .lines()
+            .enumerate()
+            .filter_map(|(idx, line)| self.parse_line(line, idx + 1))
+            .collect()
+    }
+
+    fn parse_line(&self, line: &str, line_number: usize) -> Option<TodoItem> {
         let captures = self.pattern.as_ref()?.captures(line)?;
         let tag_match = captures.get(2)?;
         let tag = tag_match.as_str();
@@ -71,30 +95,6 @@ impl TodoParser {
             author: captures.get(3).map(|m| m.as_str().to_string()),
             blame: None,
         })
-    }
-
-    pub fn parse_content(&self, content: &str) -> Vec<TodoItem> {
-        content
-            .lines()
-            .enumerate()
-            .filter_map(|(idx, line)| self.parse_line(line, idx + 1))
-            .collect()
-    }
-
-    pub fn parse_file(&self, path: &Path) -> std::io::Result<Vec<TodoItem>> {
-        let bytes = std::fs::read(path)?;
-
-        let mentions_tag = self
-            .tags
-            .iter()
-            .any(|tag| contains_tag(&bytes, tag.as_bytes(), self.case_sensitive));
-        if !mentions_tag {
-            return Ok(Vec::new());
-        }
-
-        let content = String::from_utf8(bytes)
-            .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
-        Ok(self.parse_content(&content))
     }
 }
 
