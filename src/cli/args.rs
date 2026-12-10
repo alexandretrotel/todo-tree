@@ -2,6 +2,8 @@ use clap::{ArgGroup, Args, Parser, Subcommand, ValueHint};
 use clap_complete::Shell;
 use std::path::PathBuf;
 
+const GLOBAL: &str = "Global options";
+
 #[derive(Parser, Debug)]
 #[command(
     name = "todo-tree",
@@ -24,8 +26,6 @@ pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Command>,
 }
-
-const GLOBAL: &str = "Global options";
 
 #[derive(Args, Debug, Clone)]
 pub struct GlobalOptions {
@@ -90,6 +90,12 @@ pub enum Command {
     Completions(CompletionsArgs),
     #[command(about = "Generate a man page")]
     Man,
+}
+
+impl Default for Command {
+    fn default() -> Self {
+        Command::Scan(ScanArgs::default())
+    }
 }
 
 #[derive(Args, Debug, Clone)]
@@ -265,6 +271,17 @@ pub enum SortOrder {
     Age,
 }
 
+impl From<SortOrder> for crate::model::SortOrder {
+    fn from(order: SortOrder) -> Self {
+        match order {
+            SortOrder::File => Self::File,
+            SortOrder::Line => Self::Line,
+            SortOrder::Priority => Self::Priority,
+            SortOrder::Age => Self::Age,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum FormatArg {
     #[value(help = "File-grouped tree")]
@@ -275,14 +292,6 @@ pub enum FormatArg {
     Json,
     #[value(help = "SARIF 2.1.0, for GitHub code scanning")]
     Sarif,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
-pub enum ReportFormat {
-    #[value(help = "Human-readable text")]
-    Text,
-    #[value(help = "JSON")]
-    Json,
 }
 
 impl From<FormatArg> for crate::render::OutputFormat {
@@ -296,24 +305,12 @@ impl From<FormatArg> for crate::render::OutputFormat {
     }
 }
 
-impl From<ConfigFormat> for crate::config::ConfigFormat {
-    fn from(format: ConfigFormat) -> Self {
-        match format {
-            ConfigFormat::Json => Self::Json,
-            ConfigFormat::Toml => Self::Toml,
-        }
-    }
-}
-
-impl From<SortOrder> for crate::model::SortOrder {
-    fn from(order: SortOrder) -> Self {
-        match order {
-            SortOrder::File => Self::File,
-            SortOrder::Line => Self::Line,
-            SortOrder::Priority => Self::Priority,
-            SortOrder::Age => Self::Age,
-        }
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ReportFormat {
+    #[value(help = "Human-readable text")]
+    Text,
+    #[value(help = "JSON")]
+    Json,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
@@ -325,8 +322,11 @@ pub enum ConfigFormat {
     Toml,
 }
 
-impl Default for Command {
-    fn default() -> Self {
-        Command::Scan(ScanArgs::default())
+impl From<ConfigFormat> for crate::config::ConfigFormat {
+    fn from(format: ConfigFormat) -> Self {
+        match format {
+            ConfigFormat::Json => Self::Json,
+            ConfigFormat::Toml => Self::Toml,
+        }
     }
 }

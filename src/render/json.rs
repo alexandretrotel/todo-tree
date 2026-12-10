@@ -11,45 +11,6 @@ pub struct JsonOutput {
     pub summary: JsonSummary,
 }
 
-#[derive(Debug, Serialize)]
-pub struct JsonFileEntry {
-    pub path: String,
-    pub items: Vec<JsonTodoItem>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct JsonTodoItem {
-    pub tag: Tag,
-    pub message: String,
-    pub line: usize,
-    pub column: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub author: Option<String>,
-    pub priority: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blame: Option<Blame>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct JsonSummary {
-    pub total_count: usize,
-    pub files_with_todos: usize,
-    pub files_scanned: usize,
-    pub tag_counts: BTreeMap<Tag, usize>,
-    pub duration_ms: u128,
-}
-
-pub fn write<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    let json_result = JsonOutput::from_scan_result(result, options);
-    let json_str = serde_json::to_string_pretty(&json_result).map_err(io::Error::other)?;
-    writeln!(writer, "{}", json_str)?;
-    Ok(())
-}
-
 impl JsonOutput {
     pub fn from_scan_result(result: &ScanResult, options: &PrintOptions) -> Self {
         let mut files: Vec<JsonFileEntry> = result
@@ -88,6 +49,45 @@ impl JsonOutput {
 
         Self { files, summary }
     }
+}
+
+#[derive(Debug, Serialize)]
+pub struct JsonFileEntry {
+    pub path: String,
+    pub items: Vec<JsonTodoItem>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct JsonTodoItem {
+    pub tag: Tag,
+    pub message: String,
+    pub line: usize,
+    pub column: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    pub priority: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blame: Option<Blame>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct JsonSummary {
+    pub total_count: usize,
+    pub files_with_todos: usize,
+    pub files_scanned: usize,
+    pub tag_counts: BTreeMap<Tag, usize>,
+    pub duration_ms: u128,
+}
+
+pub fn write<W: Write>(
+    writer: &mut W,
+    result: &ScanResult,
+    options: &PrintOptions,
+) -> io::Result<()> {
+    let json_result = JsonOutput::from_scan_result(result, options);
+    let json_str = serde_json::to_string_pretty(&json_result).map_err(io::Error::other)?;
+    writeln!(writer, "{}", json_str)?;
+    Ok(())
 }
 
 #[cfg(test)]
