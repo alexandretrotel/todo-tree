@@ -112,7 +112,6 @@ impl Pipeline {
         Ok(Printer::new(PrintOptions {
             format,
             base_path: Some(output_base(format, &self.path)),
-            full_paths: false,
             human: HumanOptions {
                 colored,
                 clickable_links: colored,

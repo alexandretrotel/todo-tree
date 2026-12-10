@@ -121,23 +121,6 @@ mod tests {
     }
 
     #[test]
-    fn from_scan_result_uses_full_paths_when_requested() {
-        let mut result = ScanResult::default();
-        result.add_file(PathBuf::from("a.rs"), vec![item("TODO", None)]);
-
-        let opts = PrintOptions {
-            full_paths: true,
-            ..PrintOptions::default()
-        };
-        let output = JsonOutput::from_scan_result(&result, &opts);
-
-        assert_eq!(
-            output.files[0].path,
-            PathBuf::from("a.rs").display().to_string()
-        );
-    }
-
-    #[test]
     fn from_scan_result_strips_base_path_when_set() {
         let mut result = ScanResult::default();
         result.add_file(PathBuf::from("/repo/src/a.rs"), vec![item("TODO", None)]);

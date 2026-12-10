@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 pub struct PrintOptions {
     pub format: OutputFormat,
     pub base_path: Option<PathBuf>,
-    pub full_paths: bool,
     pub human: HumanOptions,
 }
 
@@ -15,7 +14,6 @@ impl Default for PrintOptions {
         Self {
             format: OutputFormat::Tree,
             base_path: None,
-            full_paths: false,
             human: HumanOptions::default(),
         }
     }
@@ -23,11 +21,7 @@ impl Default for PrintOptions {
 
 impl PrintOptions {
     pub fn display_path(&self, path: &Path) -> String {
-        if self.full_paths {
-            path.display().to_string()
-        } else {
-            path_relative_to(path, self.base_path.as_deref())
-        }
+        path_relative_to(path, self.base_path.as_deref())
     }
 }
 
@@ -44,21 +38,10 @@ mod tests {
         let options = PrintOptions::default();
         assert_eq!(options.format, OutputFormat::Tree);
         assert!(options.base_path.is_none());
-        assert!(!options.full_paths);
         assert!(options.human.colored);
         assert!(options.human.clickable_links);
         assert!(options.human.show_summary);
         assert!(!options.human.group_by_tag);
-    }
-
-    #[test]
-    fn display_path_uses_full_path_when_requested() {
-        let opts = PrintOptions {
-            full_paths: true,
-            ..options()
-        };
-        let path = PathBuf::from("src/main.rs");
-        assert_eq!(opts.display_path(&path), path.display().to_string());
     }
 
     #[test]
