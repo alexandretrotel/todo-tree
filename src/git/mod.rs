@@ -1,7 +1,7 @@
 mod blame;
 mod diff;
 
-pub use blame::blame_result;
+pub use blame::blame;
 
 use crate::error::{Error, Result};
 use std::path::{Path, PathBuf};

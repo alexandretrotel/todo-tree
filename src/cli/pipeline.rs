@@ -1,10 +1,10 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
-use crate::baseline::Baseline;
 use crate::config::{CliOptions, Config};
 use crate::git;
 use crate::model::{ScanResult, default_tag_names};
 use crate::parser::{ParserOptions, TodoParser};
+use crate::refine::Refinements;
 use crate::render::{OutputFormat, PrintOptions, Printer};
 use crate::scanner::{ScanOptions, Scanner};
 use anyhow::{Context, Result, bail};
@@ -64,7 +64,12 @@ impl Pipeline {
             threads: 0,
             respect_gitignore: true,
         };
-        let refinements = Refinements::new(select, blame, &path)?;
+        let refinements = Refinements::new(
+            &path,
+            select.since.clone(),
+            select.baseline.as_deref(),
+            blame,
+        )?;
 
         Ok(Self {
             scanner: Scanner::new(parser, scan_options.clone()),
@@ -156,38 +161,6 @@ fn tag_typos(requested: &[String], known: &[String]) -> Vec<(String, String)> {
             Some((tag, suggestion))
         })
         .collect()
-}
-
-struct Refinements {
-    root: PathBuf,
-    since: Option<String>,
-    baseline: Option<Baseline>,
-    blame: bool,
-}
-
-impl Refinements {
-    fn new(select: &SelectArgs, blame: bool, root: &Path) -> Result<Self> {
-        Ok(Self {
-            root: root.to_path_buf(),
-            since: select.since.clone(),
-            baseline: select.baseline.as_deref().map(Baseline::load).transpose()?,
-            blame,
-        })
-    }
-
-    fn apply(&self, result: &mut ScanResult) -> Result<()> {
-        if let Some(since) = &self.since {
-            let changed = git::Repo::discover(&self.root)?.changed_lines(since)?;
-            result.retain(|path, item| changed.contains(path, item.line));
-        }
-        if let Some(baseline) = &self.baseline {
-            baseline.subtract(result, &self.root);
-        }
-        if self.blame {
-            git::blame_result(result);
-        }
-        Ok(())
-    }
 }
 
 fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
