@@ -5,7 +5,7 @@ pub mod summary;
 pub mod tree;
 
 pub use style::color::{paint, priority_color};
-pub use style::text::format_duration;
+pub use style::humanize::format_duration;
 
 #[derive(Debug, Clone)]
 pub struct HumanOptions {

@@ -1,6 +1,6 @@
 use super::style::color::paint_if_colored;
 use super::style::fragments::styled_tag;
-use super::style::text::{format_duration, plural};
+use super::style::humanize::{format_duration, plural};
 use crate::model::ScanResult;
 use crate::output::PrintOptions;
 use owo_colors::Style;

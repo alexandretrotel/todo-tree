@@ -1,6 +1,6 @@
 use super::color::{paint, paint_if_colored, priority_color};
+use super::humanize::format_blame;
 use super::osc8::osc8_link;
-use super::text::format_blame;
 use crate::model::{Priority, TodoItem, UnixTime};
 use crate::output::PrintOptions;
 use owo_colors::Style;
