@@ -1,7 +1,5 @@
 use super::style::color::paint;
-use super::style::fragments::{
-    author_prefix, blame_suffix, styled_line_col, styled_path, styled_tag,
-};
+use super::style::labels::{author_prefix, blame_suffix, styled_line_col, styled_path, styled_tag};
 use crate::model::{ScanResult, TodoItem};
 use crate::output::PrintOptions;
 use owo_colors::Style;

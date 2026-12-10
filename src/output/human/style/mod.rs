@@ -1,4 +1,4 @@
 pub mod color;
-pub mod fragments;
 pub mod humanize;
+pub mod labels;
 pub mod osc8;
