@@ -1,4 +1,4 @@
-use super::item::{Tag, TodoItem, UnixTime};
+use super::{Tag, TodoItem, UnixTime};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -146,7 +146,7 @@ impl ScanResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::item::item;
+    use crate::model::item;
 
     fn summary(total_count: usize, files_with_todos: usize) -> ScanSummary {
         ScanSummary {

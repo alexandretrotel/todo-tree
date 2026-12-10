@@ -1,4 +1,4 @@
-use super::item::Priority;
+use super::Priority;
 
 pub const DEFAULT_TAGS: &[TagDefinition] = &[
     TagDefinition {
