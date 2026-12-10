@@ -21,7 +21,7 @@ pub fn format_age(timestamp: UnixTime, now: UnixTime) -> String {
 }
 
 pub fn format_blame(blame: &Blame, now: UnixTime) -> String {
-    if blame.is_uncommitted() {
+    if blame.commit.is_none() {
         return "uncommitted".to_string();
     }
     let author = blame.author.as_deref().unwrap_or("unknown");

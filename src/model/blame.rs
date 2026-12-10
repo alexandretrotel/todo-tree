@@ -10,9 +10,3 @@ pub struct Blame {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timestamp: Option<UnixTime>,
 }
-
-impl Blame {
-    pub fn is_uncommitted(&self) -> bool {
-        self.commit.is_none()
-    }
-}
