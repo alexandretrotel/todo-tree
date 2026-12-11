@@ -1,7 +1,7 @@
 mod blame;
 mod diff;
 
-pub use blame::blame_file;
+pub use blame::attach_blame;
 pub use diff::ChangedLines;
 
 use crate::error::{Error, Result};

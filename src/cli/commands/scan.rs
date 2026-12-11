@@ -1,18 +1,12 @@
 use crate::cli::args::{GlobalOptions, ScanArgs};
 use crate::cli::fail_on::check_fail_on;
-use crate::cli::pipeline::{Pipeline, print_result};
-use crate::domain::OutputFormat;
+use crate::cli::settings::Settings;
 use anyhow::Result;
 
 pub fn run(args: ScanArgs, global: &GlobalOptions) -> Result<()> {
-    let output = &args.output;
-    let pipeline = Pipeline::new(&args.select, global, output.wants_blame())?;
-
-    let mut result = pipeline.run(global.quiet)?;
-    result.sort_by(output.sort);
-
-    let printer = pipeline.printer(output, OutputFormat::Tree, global.quiet)?;
-    print_result(&printer, &result, global.quiet)?;
-
-    check_fail_on(&result, args.fail_on.tags())
+    let settings = Settings::resolve(&args.select, &args.output, global)?;
+    let report = settings.scan()?;
+    settings.report_tag_typos(&report);
+    settings.print(&report)?;
+    check_fail_on(&report, args.fail_on.tags())
 }

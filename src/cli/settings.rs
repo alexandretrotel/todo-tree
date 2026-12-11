@@ -1,79 +1,116 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
+use crate::baseline::Baseline;
 use crate::config::{Config, Layer};
-use crate::domain::OutputFormat;
-use crate::domain::{Report, TagSet, default_tag_names};
-use crate::git;
+use crate::domain::{OutputFormat, Report, SortOrder, TagSet, default_tag_names};
+use crate::git::{self, Repo};
 use crate::output::{HumanOptions, PrintOptions, Printer};
-use crate::post_scan::PostScan;
 use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
 use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
-use std::cell::Cell;
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-pub struct Pipeline {
-    pub path: PathBuf,
+pub struct Settings {
+    pub root: PathBuf,
     pub config: Config,
+    pub printer: Printer,
     scanner: Scanner,
-    post_scan: PostScan,
+    repo: Option<Repo>,
+    since: Option<String>,
+    baseline: Option<Baseline>,
+    blame: bool,
+    sort: SortOrder,
+    quiet: bool,
     tag_typos: Vec<(String, String)>,
-    tag_typos_reported: Cell<bool>,
 }
 
-impl Pipeline {
-    pub fn new(select: &SelectArgs, global: &GlobalOptions, blame: bool) -> Result<Self> {
-        let path = select.path.clone().unwrap_or_else(|| PathBuf::from("."));
-        let path = path.canonicalize().with_context(|| {
+impl Settings {
+    pub fn resolve(
+        select: &SelectArgs,
+        output: &OutputArgs,
+        global: &GlobalOptions,
+    ) -> Result<Self> {
+        let root = select.path.clone().unwrap_or_else(|| PathBuf::from("."));
+        let root = root.canonicalize().with_context(|| {
             format!(
                 "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
-                path.display()
+                root.display()
             )
         })?;
 
-        let config = Config::resolve(&path, global.config.as_deref())?;
+        let config = Config::resolve(&root, global.config.as_deref())?;
         let known_tags = TagSet::new(&config.tags).with(&TagSet::new(&default_tag_names()));
         let config = config.apply(Layer {
             tags: select.tags.clone().filter(|tags| !tags.is_empty()),
             include: select.include.clone().filter(|include| !include.is_empty()),
             exclude: select.exclude.clone(),
+            format: output.format,
             no_color: global.no_color.then_some(true),
             ignore_case: select.ignore_case.then_some(true),
             require_colon: select.no_require_colon.then_some(false),
             ..Layer::default()
         });
-        let tags = TagSet::new(&config.tags);
         let tag_typos = tag_typos(
             &TagSet::new(select.tags.as_deref().unwrap_or_default()),
             &known_tags,
         );
 
-        let parser = Matcher::new(
-            &tags,
+        let format = config.format.unwrap_or(OutputFormat::Tree);
+        if output.group_by_tag && format != OutputFormat::Tree {
+            bail!(
+                "--group-by-tag only applies to the tree format, but the output format is {}",
+                format.name()
+            );
+        }
+
+        let matcher = Matcher::new(
+            &TagSet::new(&config.tags),
             MatchOptions {
                 ignore_case: config.ignore_case,
                 require_colon: config.require_colon,
                 custom_pattern: config.custom_pattern.as_deref(),
             },
         )?;
-        let scan_options = ScanOptions {
-            include: config.include.clone(),
-            exclude: config.exclude.clone(),
-            max_depth: select.depth.unwrap_or(0),
-            follow_links: select.follow_links,
-            hidden: select.hidden,
+        let filter = FileFilter::new(
+            &root,
+            ScanOptions {
+                include: config.include.clone(),
+                exclude: config.exclude.clone(),
+                max_depth: select.depth.unwrap_or(0),
+                follow_links: select.follow_links,
+                hidden: select.hidden,
+            },
+        )?;
+        let repo = match (&select.since, format) {
+            (Some(_), _) => Some(Repo::discover(&root)?),
+            (None, OutputFormat::Sarif) => Repo::discover(&root).ok(),
+            (None, _) => None,
         };
-        let post_scan = PostScan::new(select.since.clone(), select.baseline.as_deref(), blame)?;
+        let baseline = select.baseline.as_deref().map(Baseline::load).transpose()?;
+        let printer = Printer::new(PrintOptions {
+            format,
+            repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
+            human: HumanOptions {
+                colored: !config.no_color,
+                show_summary: !global.quiet && format.is_human(),
+                group_by_tag: output.group_by_tag,
+            },
+        });
 
         Ok(Self {
-            scanner: Scanner::new(parser, FileFilter::new(&path, scan_options)?),
-            path,
+            scanner: Scanner::new(matcher, filter),
+            root,
             config,
-            post_scan,
+            printer,
+            repo,
+            since: select.since.clone(),
+            baseline,
+            blame: output.wants_blame(),
+            sort: output.sort,
+            quiet: global.quiet,
             tag_typos,
-            tag_typos_reported: Cell::new(false),
         })
     }
 
@@ -81,59 +118,42 @@ impl Pipeline {
         self.scanner.filter()
     }
 
-    pub fn run(&self, quiet: bool) -> Result<Report> {
-        let mut result = scan_with_progress(&self.scanner, &self.path, show_progress(quiet))?;
-        self.post_scan.apply(&mut result)?;
-        if !quiet && !self.tag_typos_reported.replace(true) {
-            self.report_tag_typos(&result);
+    pub fn scan(&self) -> Result<Report> {
+        let mut report = scan_with_progress(&self.scanner, &self.root, show_progress(self.quiet))?;
+        if let (Some(since), Some(repo)) = (&self.since, &self.repo) {
+            let changed = repo.changed_lines(since)?;
+            let root = report.root().to_path_buf();
+            report.retain(|path, item| changed.contains(&root.join(path), item.line));
         }
-        Ok(result)
+        if let Some(baseline) = &self.baseline {
+            baseline.subtract(&mut report);
+        }
+        if self.blame {
+            git::attach_blame(&mut report);
+        }
+        report.sort_by(self.sort);
+        Ok(report)
     }
 
-    pub fn printer(
-        &self,
-        output: &OutputArgs,
-        default: OutputFormat,
-        quiet: bool,
-    ) -> Result<Printer> {
-        let format = output.format.or(self.config.format).unwrap_or(default);
-        if output.group_by_tag && format != OutputFormat::Tree {
-            bail!(
-                "--group-by-tag only applies to the tree format, but the output format is {}",
-                format.name()
-            );
+    pub fn print(&self, report: &Report) -> Result<()> {
+        if self.quiet && report.is_empty() && self.printer.format().is_human() {
+            return Ok(());
         }
-        let colored = !self.config.no_color;
-        Ok(Printer::new(PrintOptions {
-            format,
-            repo_root: (format == OutputFormat::Sarif)
-                .then(|| git::Repo::discover(&self.path).ok())
-                .flatten()
-                .map(|repo| repo.root().to_path_buf()),
-            human: HumanOptions {
-                colored,
-                show_summary: !quiet && format.is_human(),
-                group_by_tag: output.group_by_tag,
-            },
-        }))
+        self.printer.print(report)?;
+        Ok(())
     }
 
-    fn report_tag_typos(&self, result: &Report) {
-        let summary = result.summary();
+    pub fn report_tag_typos(&self, report: &Report) {
+        if self.quiet {
+            return;
+        }
+        let summary = report.summary();
         for (tag, suggestion) in &self.tag_typos {
             if !summary.tag_counts.contains_key(tag.as_str()) {
                 eprintln!("No matches for tag '{tag}' (did you mean '{suggestion}'?)");
             }
         }
     }
-}
-
-pub fn print_result(printer: &Printer, result: &Report, quiet: bool) -> Result<()> {
-    if quiet && result.is_empty() && printer.format().is_human() {
-        return Ok(());
-    }
-    printer.print(result)?;
-    Ok(())
 }
 
 fn tag_typos(requested: &TagSet, known: &TagSet) -> Vec<(String, String)> {

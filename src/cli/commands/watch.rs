@@ -1,8 +1,6 @@
 use crate::cli::args::{GlobalOptions, WatchArgs};
-use crate::cli::pipeline::{Pipeline, print_result};
+use crate::cli::settings::Settings;
 use crate::domain::OutputFormat;
-use crate::domain::SortOrder;
-use crate::output::Printer;
 use anyhow::{Context, Result, bail};
 use notify_debouncer_mini::notify::RecursiveMode;
 use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, new_debouncer};
@@ -11,22 +9,15 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<()> {
-    let output = &args.output;
-    let pipeline = Pipeline::new(&args.select, global, output.wants_blame())?;
-    let path = pipeline.path.clone();
-
-    let printer = pipeline.printer(output, OutputFormat::Tree, global.quiet)?;
-    if printer.format() == OutputFormat::Sarif {
+    let settings = Settings::resolve(&args.select, &args.output, global)?;
+    if settings.printer.format() == OutputFormat::Sarif {
         bail!("watch does not support the sarif format; use scan --format sarif");
     }
-    let session = Session {
-        pipeline,
-        sort: output.sort,
-        printer,
-        quiet: global.quiet,
-    };
+    let path = settings.root.clone();
 
-    session.rescan()?;
+    let report = settings.scan()?;
+    settings.report_tag_typos(&report);
+    settings.print(&report)?;
 
     let (tx, rx) = mpsc::channel::<DebounceEventResult>();
     let mut debouncer = new_debouncer(Duration::from_millis(args.debounce_ms), tx)
@@ -52,12 +43,12 @@ pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<()> {
                 let should_rescan = match batch {
                     DebouncedEventBatch::Events(events) => events
                         .iter()
-                        .any(|event| session.pipeline.filter().is_relevant(&event.path)),
+                        .any(|event| settings.filter().is_relevant(&event.path)),
                     DebouncedEventBatch::Rescan => true,
                     _ => false,
                 };
                 if should_rescan {
-                    session.rescan()?;
+                    settings.print(&settings.scan()?)?;
                 }
             }
             Err(err) => {
@@ -79,19 +70,4 @@ pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<()> {
     }
 
     Ok(())
-}
-
-struct Session {
-    pipeline: Pipeline,
-    sort: SortOrder,
-    printer: Printer,
-    quiet: bool,
-}
-
-impl Session {
-    fn rescan(&self) -> Result<()> {
-        let mut result = self.pipeline.run(self.quiet)?;
-        result.sort_by(self.sort);
-        print_result(&self.printer, &result, self.quiet)
-    }
 }

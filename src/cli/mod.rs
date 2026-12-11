@@ -2,7 +2,7 @@ mod args;
 mod commands;
 mod exit_code;
 mod fail_on;
-mod pipeline;
+mod settings;
 mod suggest;
 
 use anyhow::{Error, Result};
