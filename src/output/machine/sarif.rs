@@ -7,6 +7,7 @@ use serde_sarif::sarif::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
+use std::path::Path;
 
 pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
     let log = sarif_log(result, options);
@@ -19,7 +20,7 @@ fn sarif_log(result: &Report, options: &PrintOptions) -> Sarif {
     let mut results = Vec::new();
 
     for (path, items) in result.files() {
-        let uri = encode_uri(&options.display_path(path).replace('\\', "/"));
+        let uri = encode_uri(&repo_relative(result.root(), path, options).replace('\\', "/"));
         for item in items {
             tags.insert(item.tag.clone());
             let region = Region::builder()
@@ -91,6 +92,17 @@ fn sarif_log(result: &Report, options: &PrintOptions) -> Sarif {
         .build()
 }
 
+fn repo_relative(root: &Path, path: &Path, options: &PrintOptions) -> String {
+    let absolute = root.join(path);
+    options
+        .repo_root
+        .as_deref()
+        .and_then(|repo| absolute.strip_prefix(repo).ok())
+        .unwrap_or(path)
+        .display()
+        .to_string()
+}
+
 fn encode_uri(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for byte in path.bytes() {
@@ -129,9 +141,9 @@ mod tests {
 
     #[test]
     fn sarif_log_has_rules_results_and_relative_uris() {
-        let mut result = Report::default();
+        let mut result = Report::new(PathBuf::from("/repo/src"));
         result.add_file(
-            PathBuf::from("/repo/src/my file.rs"),
+            PathBuf::from("my file.rs"),
             vec![Item {
                 message: "broken".to_string(),
                 column: 5,
@@ -139,7 +151,7 @@ mod tests {
             }],
         );
         let options = PrintOptions {
-            base_path: Some(PathBuf::from("/repo")),
+            repo_root: Some(PathBuf::from("/repo")),
             ..PrintOptions::default()
         };
 

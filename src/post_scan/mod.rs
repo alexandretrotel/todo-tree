@@ -5,24 +5,17 @@ mod since;
 use crate::domain::Report;
 use crate::error::Result;
 use baseline::Baseline;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub struct PostScan {
-    root: PathBuf,
     since: Option<String>,
     baseline: Option<Baseline>,
     blame: bool,
 }
 
 impl PostScan {
-    pub fn new(
-        root: &Path,
-        since: Option<String>,
-        baseline: Option<&Path>,
-        blame: bool,
-    ) -> Result<Self> {
+    pub fn new(since: Option<String>, baseline: Option<&Path>, blame: bool) -> Result<Self> {
         Ok(Self {
-            root: root.to_path_buf(),
             since,
             baseline: baseline.map(Baseline::load).transpose()?,
             blame,
@@ -31,10 +24,10 @@ impl PostScan {
 
     pub fn apply(&self, result: &mut Report) -> Result<()> {
         if let Some(since) = &self.since {
-            since::retain_changed(result, &self.root, since)?;
+            since::retain_changed(result, since)?;
         }
         if let Some(baseline) = &self.baseline {
-            baseline.subtract(result, &self.root);
+            baseline.subtract(result);
         }
         if self.blame {
             blame::attach(result);

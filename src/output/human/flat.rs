@@ -18,7 +18,7 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
 
     for (path, items) in result.files() {
         for item in items {
-            write_item(writer, path, item, options)?;
+            write_item(writer, result.root(), path, item, options)?;
         }
     }
 
@@ -27,6 +27,7 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
 
 fn write_item<W: Write>(
     writer: &mut W,
+    root: &Path,
     path: &Path,
     item: &Item,
     options: &PrintOptions,
@@ -34,7 +35,7 @@ fn write_item<W: Write>(
     writeln!(
         writer,
         "{}{} [{}] {}{}{}",
-        styled_path(path, item.line, options),
+        styled_path(root, path, item.line, options),
         styled_line_col(item, options),
         styled_tag(&item.tag, options),
         author_prefix(item, options),

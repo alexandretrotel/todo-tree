@@ -40,11 +40,23 @@ impl OutputFormat {
 #[derive(Debug, Clone, Default)]
 pub struct Report {
     pub files_scanned: usize,
+    root: PathBuf,
     pub duration: Duration,
     files: BTreeMap<PathBuf, Vec<Item>>,
 }
 
 impl Report {
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root,
+            ..Self::default()
+        }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn is_empty(&self) -> bool {
         self.files.is_empty()
     }

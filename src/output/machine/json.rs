@@ -1,5 +1,4 @@
 use crate::domain::{Blame, Report, Tag};
-use crate::output::PrintOptions;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::{self, Write};
@@ -11,11 +10,11 @@ pub struct JsonOutput {
 }
 
 impl JsonOutput {
-    pub fn from_scan_result(result: &Report, options: &PrintOptions) -> Self {
+    pub fn from_scan_result(result: &Report) -> Self {
         let mut files: Vec<JsonFileEntry> = result
             .files()
             .map(|(path, items)| JsonFileEntry {
-                path: options.display_path(path),
+                path: path.display().to_string(),
                 items: items
                     .iter()
                     .map(|item| JsonItem {
@@ -74,8 +73,8 @@ pub struct JsonSummary {
     pub duration_ms: u128,
 }
 
-pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
-    let json_result = JsonOutput::from_scan_result(result, options);
+pub fn write<W: Write>(writer: &mut W, result: &Report) -> io::Result<()> {
+    let json_result = JsonOutput::from_scan_result(result);
     let json_str = serde_json::to_string_pretty(&json_result).map_err(io::Error::other)?;
     writeln!(writer, "{}", json_str)?;
     Ok(())
@@ -102,7 +101,7 @@ mod tests {
             vec![item("TODO", Some("alice")), item("FIXME", None)],
         );
 
-        let output = JsonOutput::from_scan_result(&result, &PrintOptions::default());
+        let output = JsonOutput::from_scan_result(&result);
 
         assert_eq!(output.files.len(), 1);
         assert_eq!(output.files[0].items.len(), 2);
@@ -117,43 +116,12 @@ mod tests {
     }
 
     #[test]
-    fn from_scan_result_strips_base_path_when_set() {
-        let mut result = Report::default();
-        result.add_file(PathBuf::from("/repo/src/a.rs"), vec![item("TODO", None)]);
-
-        let opts = PrintOptions {
-            base_path: Some(PathBuf::from("/repo")),
-            ..PrintOptions::default()
-        };
-        let output = JsonOutput::from_scan_result(&result, &opts);
-
-        assert_eq!(output.files[0].path, "src/a.rs");
-    }
-
-    #[test]
-    fn from_scan_result_falls_back_when_strip_prefix_fails() {
-        let mut result = Report::default();
-        result.add_file(PathBuf::from("/repo/src/a.rs"), vec![item("TODO", None)]);
-
-        let opts = PrintOptions {
-            base_path: Some(PathBuf::from("/other")),
-            ..PrintOptions::default()
-        };
-        let output = JsonOutput::from_scan_result(&result, &opts);
-
-        assert_eq!(
-            output.files[0].path,
-            PathBuf::from("/repo/src/a.rs").display().to_string()
-        );
-    }
-
-    #[test]
     fn write_writes_valid_pretty_json() {
         let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO", None)]);
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &PrintOptions::default()).unwrap();
+        write(&mut buf, &result).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();

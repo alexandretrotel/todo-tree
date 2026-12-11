@@ -66,12 +66,7 @@ impl Pipeline {
             follow_links: select.follow_links,
             hidden: select.hidden,
         };
-        let post_scan = PostScan::new(
-            &path,
-            select.since.clone(),
-            select.baseline.as_deref(),
-            blame,
-        )?;
+        let post_scan = PostScan::new(select.since.clone(), select.baseline.as_deref(), blame)?;
 
         Ok(Self {
             scanner: Scanner::new(parser, scan_options.clone()),
@@ -109,7 +104,9 @@ impl Pipeline {
         let colored = !self.config.no_color;
         Ok(Printer::new(PrintOptions {
             format,
-            base_path: Some(output_base(format, &self.path)),
+            repo_root: (format == OutputFormat::Sarif)
+                .then(|| git::repo_root(&self.path).ok())
+                .flatten(),
             human: HumanOptions {
                 colored,
                 show_summary: !quiet && format.is_human(),
@@ -183,19 +180,6 @@ fn is_ci() -> bool {
     match std::env::var("CI") {
         Ok(value) => !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"),
         Err(_) => false,
-    }
-}
-
-fn output_base(format: OutputFormat, root: &Path) -> PathBuf {
-    let base = if root.is_file() {
-        root.parent().unwrap_or(root)
-    } else {
-        root
-    };
-    if format == OutputFormat::Sarif {
-        git::repo_root(root).unwrap_or_else(|_| base.to_path_buf())
-    } else {
-        root.to_path_buf()
     }
 }
 

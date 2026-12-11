@@ -6,9 +6,9 @@ use crate::output::PrintOptions;
 use owo_colors::Style;
 use std::path::Path;
 
-pub fn styled_path(path: &Path, line: usize, options: &PrintOptions) -> String {
-    let label = paint_if_colored(options.display_path(path), Style::new().bold(), options);
-    osc8_link(path, line, &label, options).unwrap_or(label)
+pub fn styled_path(root: &Path, path: &Path, line: usize, options: &PrintOptions) -> String {
+    let label = paint_if_colored(path.display().to_string(), Style::new().bold(), options);
+    osc8_link(&root.join(path), line, &label, options).unwrap_or(label)
 }
 
 pub fn styled_line_col(item: &Item, options: &PrintOptions) -> String {
@@ -19,9 +19,9 @@ pub fn styled_line_col(item: &Item, options: &PrintOptions) -> String {
     )
 }
 
-pub fn styled_line_number(path: &Path, line: usize, options: &PrintOptions) -> String {
+pub fn styled_line_number(root: &Path, path: &Path, line: usize, options: &PrintOptions) -> String {
     let label = paint_if_colored(format!("L{line}"), Style::new().cyan(), options);
-    osc8_link(path, line, &label, options).unwrap_or(label)
+    osc8_link(&root.join(path), line, &label, options).unwrap_or(label)
 }
 
 pub fn styled_tag(tag: &str, options: &PrintOptions) -> String {
@@ -91,7 +91,7 @@ mod tests {
         let _lock = ENV_LOCK.lock().unwrap();
         let _guard = ForceHyperlinkGuard::set("1");
 
-        let path = styled_path(Path::new("Cargo.toml"), 1, &options());
+        let path = styled_path(Path::new(""), Path::new("Cargo.toml"), 1, &options());
         assert!(path.contains("\x1b]8;;file://"));
         assert!(path.contains("Cargo.toml"));
     }
@@ -108,7 +108,10 @@ mod tests {
             },
             ..options()
         };
-        assert_eq!(styled_path(Path::new("Cargo.toml"), 1, &opts), "Cargo.toml");
+        assert_eq!(
+            styled_path(Path::new(""), Path::new("Cargo.toml"), 1, &opts),
+            "Cargo.toml"
+        );
     }
 
     #[test]
@@ -116,7 +119,7 @@ mod tests {
         let _lock = ENV_LOCK.lock().unwrap();
         let _guard = ForceHyperlinkGuard::set("1");
 
-        let line = styled_line_number(Path::new("Cargo.toml"), 42, &options());
+        let line = styled_line_number(Path::new(""), Path::new("Cargo.toml"), 42, &options());
         assert!(line.contains("\x1b]8;;file://"));
         assert!(line.contains("L42"));
     }
@@ -127,7 +130,7 @@ mod tests {
         let _guard = ForceHyperlinkGuard::set("1");
 
         let missing = Path::new("/definitely/not/a/real/path/hopefully.rs");
-        let line = styled_line_number(missing, 1, &options());
+        let line = styled_line_number(Path::new(""), missing, 1, &options());
         assert!(!line.contains("\x1b]8;;"));
         assert!(line.contains("L1"));
     }

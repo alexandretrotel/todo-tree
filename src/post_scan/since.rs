@@ -5,9 +5,10 @@ use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-pub fn retain_changed(result: &mut Report, root: &Path, since: &str) -> Result<()> {
-    let changed = changed_lines(&git::repo_root(root)?, since)?;
-    result.retain(|path, item| changed.contains(path, item.line));
+pub fn retain_changed(result: &mut Report, since: &str) -> Result<()> {
+    let root = result.root().to_path_buf();
+    let changed = changed_lines(&git::repo_root(&root)?, since)?;
+    result.retain(|path, item| changed.contains(&root.join(path), item.line));
     Ok(())
 }
 

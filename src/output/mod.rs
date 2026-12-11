@@ -34,7 +34,7 @@ impl Printer {
         match self.options.format {
             OutputFormat::Tree => human::tree::write(writer, result, &self.options)?,
             OutputFormat::Flat => human::flat::write(writer, result, &self.options)?,
-            OutputFormat::Json => machine::json::write(writer, result, &self.options)?,
+            OutputFormat::Json => machine::json::write(writer, result)?,
             OutputFormat::Sarif => machine::sarif::write(writer, result, &self.options)?,
         }
 

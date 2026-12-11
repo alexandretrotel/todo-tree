@@ -44,6 +44,11 @@ impl Scanner {
             builder.overrides(overrides);
         }
 
+        let base = if root.is_file() {
+            root.parent().unwrap_or(&root).to_path_buf()
+        } else {
+            root.clone()
+        };
         let (tx, rx) = mpsc::channel::<(PathBuf, Vec<Item>)>();
         builder.build_parallel().run(|| {
             let parser = self.parser.clone();
@@ -63,8 +68,11 @@ impl Scanner {
         });
         drop(tx);
 
-        let mut result = Report::default();
+        let mut result = Report::new(base.clone());
         for (path, items) in rx {
+            let path = path
+                .strip_prefix(&base)
+                .map_or(path.clone(), Path::to_path_buf);
             result.add_file(path, items);
         }
         result.duration = start.elapsed();

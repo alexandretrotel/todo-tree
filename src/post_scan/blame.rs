@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub fn attach(result: &mut Report) {
+    let root = result.root().to_path_buf();
     let files: Vec<(PathBuf, Vec<usize>)> = result
         .files()
-        .map(|(path, items)| (path.to_path_buf(), items.iter().map(|i| i.line).collect()))
+        .map(|(path, items)| (root.join(path), items.iter().map(|i| i.line).collect()))
         .collect();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let chunk = files.len().div_ceil(threads).max(1);
@@ -30,7 +31,9 @@ pub fn attach(result: &mut Report) {
     });
 
     for (path, item) in result.items_mut() {
-        let blame = blamed.get(path).and_then(|lines| lines.get(&item.line));
+        let blame = blamed
+            .get(root.join(path).as_path())
+            .and_then(|lines| lines.get(&item.line));
         item.blame = Some(blame.cloned().unwrap_or_default());
     }
 }

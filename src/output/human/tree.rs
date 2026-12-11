@@ -43,7 +43,15 @@ fn write_by_tag<W: Write>(
 
         for (item_idx, (path, item)) in items.iter().enumerate() {
             let is_last_item = item_idx == items.len() - 1;
-            write_tag_item(writer, path, item, is_last_tag, is_last_item, options)?;
+            write_tag_item(
+                writer,
+                result.root(),
+                path,
+                item,
+                is_last_tag,
+                is_last_item,
+                options,
+            )?;
         }
     }
 
@@ -68,6 +76,7 @@ fn write_tag_header<W: Write>(
 
 fn write_tag_item<W: Write>(
     writer: &mut W,
+    root: &Path,
     path: &Path,
     item: &Item,
     is_last_tag: bool,
@@ -79,7 +88,7 @@ fn write_tag_item<W: Write>(
         "{}{} {}{} {}{}{}",
         child_indent(is_last_tag),
         connector(is_last_item),
-        styled_path(path, item.line, options),
+        styled_path(root, path, item.line, options),
         styled_line_col(item, options),
         author_prefix(item, options),
         item.message,
@@ -97,11 +106,26 @@ fn write_by_file<W: Write>(
 
     for (idx, (path, items)) in files.enumerate() {
         let is_last_file = idx == total_files - 1;
-        write_file_header(writer, path, items.len(), is_last_file, options)?;
+        write_file_header(
+            writer,
+            result.root(),
+            path,
+            items.len(),
+            is_last_file,
+            options,
+        )?;
 
         for (item_idx, item) in items.iter().enumerate() {
             let is_last_item = item_idx == items.len() - 1;
-            write_file_item(writer, path, item, is_last_file, is_last_item, options)?;
+            write_file_item(
+                writer,
+                result.root(),
+                path,
+                item,
+                is_last_file,
+                is_last_item,
+                options,
+            )?;
         }
     }
 
@@ -110,6 +134,7 @@ fn write_by_file<W: Write>(
 
 fn write_file_header<W: Write>(
     writer: &mut W,
+    root: &Path,
     path: &Path,
     item_count: usize,
     is_last: bool,
@@ -120,13 +145,14 @@ fn write_file_header<W: Write>(
         writer,
         "{} {} {}",
         connector(is_last),
-        styled_path(path, 1, options),
+        styled_path(root, path, 1, options),
         count
     )
 }
 
 fn write_file_item<W: Write>(
     writer: &mut W,
+    root: &Path,
     path: &Path,
     item: &Item,
     is_last_file: bool,
@@ -138,7 +164,7 @@ fn write_file_item<W: Write>(
         "{}{} [{}] {}: {}{}{}",
         child_indent(is_last_file),
         connector(is_last_item),
-        styled_line_number(path, item.line, options),
+        styled_line_number(root, path, item.line, options),
         styled_tag(&item.tag, options),
         author_prefix(item, options),
         item.message,

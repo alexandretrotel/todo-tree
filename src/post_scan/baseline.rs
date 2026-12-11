@@ -1,6 +1,5 @@
 use crate::domain::Report;
 use crate::error::{Error, Result};
-use crate::utils::path::path_relative_to;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -38,12 +37,12 @@ impl Baseline {
         Ok(Self { counts })
     }
 
-    pub fn subtract(&self, result: &mut Report, root: &Path) {
+    pub fn subtract(&self, result: &mut Report) {
         let mut remaining = self.counts.clone();
         let mut drop: HashSet<(PathBuf, usize)> = HashSet::new();
 
         for (path, items) in result.files() {
-            let display = path_relative_to(path, Some(root));
+            let display = path.display().to_string();
             for (idx, item) in items.iter().enumerate() {
                 let key = BaselineKey {
                     path: display.clone(),
@@ -116,11 +115,11 @@ mod tests {
 
         let mut result = Report::default();
         result.add_file(
-            PathBuf::from("/repo/a.rs"),
+            PathBuf::from("a.rs"),
             vec![todo("old", 40), todo("new", 41)],
         );
 
-        baseline.subtract(&mut result, Path::new("/repo"));
+        baseline.subtract(&mut result);
 
         let items: Vec<_> = result.items().collect();
         assert_eq!(items.len(), 1);
@@ -136,12 +135,9 @@ mod tests {
         .unwrap();
 
         let mut result = Report::default();
-        result.add_file(
-            PathBuf::from("/repo/a.rs"),
-            vec![todo("dup", 1), todo("dup", 2)],
-        );
+        result.add_file(PathBuf::from("a.rs"), vec![todo("dup", 1), todo("dup", 2)]);
 
-        baseline.subtract(&mut result, Path::new("/repo"));
+        baseline.subtract(&mut result);
 
         assert_eq!(result.summary().total_count, 1);
     }
