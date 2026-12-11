@@ -8,13 +8,13 @@ pub const DEFAULT_REGEX: &str =
     r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?:(.*)"#;
 
 #[derive(Debug, Clone, Copy)]
-pub struct ParserOptions<'a> {
+pub struct MatchOptions<'a> {
     pub ignore_case: bool,
     pub require_colon: bool,
     pub custom_pattern: Option<&'a str>,
 }
 
-impl Default for ParserOptions<'_> {
+impl Default for MatchOptions<'_> {
     fn default() -> Self {
         Self {
             ignore_case: false,
@@ -25,14 +25,14 @@ impl Default for ParserOptions<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct TodoParser {
+pub struct Matcher {
     pattern: Option<Regex>,
     tags: TagSet,
     case_sensitive: bool,
 }
 
-impl TodoParser {
-    pub fn new(tags: &TagSet, options: ParserOptions) -> Result<Self> {
+impl Matcher {
+    pub fn new(tags: &TagSet, options: MatchOptions) -> Result<Self> {
         let pattern = if tags.is_empty() {
             None
         } else {
@@ -93,7 +93,7 @@ impl TodoParser {
     }
 }
 
-fn build_regex(tags: &TagSet, options: ParserOptions) -> Result<Regex> {
+fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
     let template = options.custom_pattern.unwrap_or(DEFAULT_REGEX);
     let template = if options.custom_pattern.is_none() && !options.require_colon {
         template.replace(":(.*)", r"(?:\s*$|(?:(?::|\s+)(.*)))")
@@ -154,13 +154,13 @@ mod tests {
         TagSet::new(&["TODO", "FIXME", "BUG"])
     }
 
-    fn custom_parser(tags: &TagSet, case_sensitive: bool) -> TodoParser {
-        TodoParser::new(
+    fn custom_parser(tags: &TagSet, case_sensitive: bool) -> Matcher {
+        Matcher::new(
             tags,
-            ParserOptions {
+            MatchOptions {
                 ignore_case: !case_sensitive,
                 custom_pattern: Some(r"(^|\s)($TAGS)(?:\(([^)]+)\))?(?::(.*))?$"),
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap()
@@ -168,17 +168,17 @@ mod tests {
 
     #[test]
     fn new_uses_default_options() {
-        let parser = TodoParser::new(&tags(), ParserOptions::default()).unwrap();
+        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
         assert!(parser.pattern.is_some());
     }
 
     #[test]
     fn invalid_custom_pattern_is_an_error() {
-        let result = TodoParser::new(
+        let result = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 custom_pattern: Some("(($TAGS)"),
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         );
 
@@ -187,7 +187,7 @@ mod tests {
 
     #[test]
     fn empty_tags_disable_parsing() {
-        let parser = TodoParser::new(&TagSet::default(), ParserOptions::default()).unwrap();
+        let parser = Matcher::new(&TagSet::default(), MatchOptions::default()).unwrap();
 
         assert!(parser.pattern.is_none());
         assert!(parser.parse_line("// TODO: message", 1).is_none());
@@ -339,7 +339,7 @@ ignore
 
     #[test]
     fn parse_file_fast_skip_avoids_utf8_error_when_no_tag_present() {
-        let parser = TodoParser::new(&tags(), ParserOptions::default()).unwrap();
+        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
         let path = temp_file_path("no_tag_invalid_utf8");
 
         fs::write(&path, [0xFF, 0xFE, 0xFD, b'x', b'y', b'z']).unwrap();
@@ -352,7 +352,7 @@ ignore
 
     #[test]
     fn parse_file_still_errors_on_invalid_utf8_when_tag_bytes_present() {
-        let parser = TodoParser::new(&tags(), ParserOptions::default()).unwrap();
+        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
         let path = temp_file_path("tag_present_invalid_utf8");
 
         let mut content = b"TODO".to_vec();
@@ -367,11 +367,11 @@ ignore
 
     #[test]
     fn parse_file_fast_skip_finds_case_insensitive_mixed_case_tag() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -388,11 +388,11 @@ ignore
 
     #[test]
     fn require_colon_true_does_not_match_default_pattern_without_colon() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -403,12 +403,12 @@ ignore
 
     #[test]
     fn require_colon_false_matches_default_pattern_with_or_without_colon() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
                 require_colon: false,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -438,12 +438,12 @@ ignore
 
     #[test]
     fn require_colon_false_rejects_false_positives() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
                 require_colon: false,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -460,12 +460,12 @@ ignore
 
     #[test]
     fn require_colon_false_documents_double_colon_behavior() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
                 require_colon: false,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -481,12 +481,12 @@ ignore
     #[test]
     fn custom_regex_can_support_non_default_syntax() {
         let tags = TagSet::new(&["TODO", "FIXME"]);
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags,
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
                 custom_pattern: Some(r"(^|\s)\[($TAGS)\](?:\{([^}]+)\})?:(.*)$"),
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -504,11 +504,11 @@ ignore
 
     #[test]
     fn default_regex_smoke_test_common_comment_styles() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -530,11 +530,11 @@ ignore
 
     #[test]
     fn default_regex_matches_double_colon_at_line_start() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -549,11 +549,11 @@ ignore
 
     #[test]
     fn default_regex_matches_double_colon_after_whitespace() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();
@@ -568,11 +568,11 @@ ignore
 
     #[test]
     fn default_regex_rejects_double_colon_scope_resolution() {
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags(),
-            ParserOptions {
+            MatchOptions {
                 ignore_case: true,
-                ..ParserOptions::default()
+                ..MatchOptions::default()
             },
         )
         .unwrap();

@@ -4,9 +4,8 @@ mod domain;
 mod error;
 mod git;
 mod output;
-mod parser;
 mod post_scan;
-mod scanner;
+mod scan;
 
 #[doc(hidden)]
 pub use cli::main;

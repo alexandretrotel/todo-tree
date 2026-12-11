@@ -1,57 +1,42 @@
+mod file_filter;
+mod matcher;
+
+pub use file_filter::{FileFilter, ScanOptions};
+pub use matcher::{MatchOptions, Matcher};
+
 use crate::domain::{Item, Report};
-use crate::error::{Error, GlobList, Result};
-use crate::parser::TodoParser;
-use ignore::overrides::{Override, OverrideBuilder};
-use ignore::{WalkBuilder, WalkState};
+use crate::error::Result;
+use ignore::WalkState;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Instant;
 
-#[derive(Debug, Clone, Default)]
-pub struct ScanOptions {
-    pub include: Vec<String>,
-    pub exclude: Vec<String>,
-    pub max_depth: usize,
-    pub follow_links: bool,
-    pub hidden: bool,
-}
-
 pub struct Scanner {
-    parser: TodoParser,
-    options: ScanOptions,
+    matcher: Matcher,
+    filter: FileFilter,
 }
 
 impl Scanner {
-    pub fn new(parser: TodoParser, options: ScanOptions) -> Self {
-        Self { parser, options }
+    pub fn new(matcher: Matcher, filter: FileFilter) -> Self {
+        Self { matcher, filter }
     }
 
-    pub fn scan(&self, root: &Path) -> Result<Report> {
+    pub fn filter(&self) -> &FileFilter {
+        &self.filter
+    }
+
+    pub fn scan(&self) -> Result<Report> {
         let start = Instant::now();
-        let root = root.canonicalize().map_err(|source| Error::Read {
-            path: root.to_path_buf(),
-            source,
-        })?;
-
-        let options = &self.options;
-        let mut builder = WalkBuilder::new(&root);
-        builder
-            .hidden(!options.hidden)
-            .filter_entry(|entry| entry.file_name() != ".git")
-            .follow_links(options.follow_links)
-            .max_depth((options.max_depth > 0).then_some(options.max_depth));
-        if let Some(overrides) = build_overrides(&root, &options.include, &options.exclude)? {
-            builder.overrides(overrides);
-        }
-
+        let root = self.filter.root();
         let base = if root.is_file() {
-            root.parent().unwrap_or(&root).to_path_buf()
+            root.parent().unwrap_or(root)
         } else {
-            root.clone()
+            root
         };
+
         let (tx, rx) = mpsc::channel::<(PathBuf, Vec<Item>)>();
-        builder.build_parallel().run(|| {
-            let parser = self.parser.clone();
+        self.filter.walker().build_parallel().run(|| {
+            let matcher = self.matcher.clone();
             let tx = tx.clone();
             Box::new(move |entry| {
                 let Ok(entry) = entry else {
@@ -61,17 +46,17 @@ impl Scanner {
                 if path.is_dir() || entry.file_type().is_some_and(|t| !t.is_file()) {
                     return WalkState::Continue;
                 }
-                let items = parser.parse_file(path).unwrap_or_default();
+                let items = matcher.parse_file(path).unwrap_or_default();
                 let _ = tx.send((path.to_path_buf(), items));
                 WalkState::Continue
             })
         });
         drop(tx);
 
-        let mut result = Report::new(base.clone());
+        let mut result = Report::new(base.to_path_buf());
         for (path, items) in rx {
             let path = path
-                .strip_prefix(&base)
+                .strip_prefix(base)
                 .map_or(path.clone(), Path::to_path_buf);
             result.add_file(path, items);
         }
@@ -80,41 +65,10 @@ impl Scanner {
     }
 }
 
-pub fn build_overrides(
-    root: &Path,
-    include: &[String],
-    exclude: &[String],
-) -> Result<Option<Override>> {
-    if include.is_empty() && exclude.is_empty() {
-        return Ok(None);
-    }
-
-    let mut builder = OverrideBuilder::new(root);
-    for glob in include {
-        builder.add(glob).map_err(|source| Error::Glob {
-            list: GlobList::Include,
-            glob: glob.clone(),
-            source,
-        })?;
-    }
-    for glob in exclude {
-        builder
-            .add(&format!("!{glob}"))
-            .map_err(|source| Error::Glob {
-                list: GlobList::Exclude,
-                glob: glob.clone(),
-                source,
-            })?;
-    }
-
-    builder.build().map(Some).map_err(Error::GlobMatcher)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::TagSet;
-    use crate::parser::{ParserOptions, TodoParser};
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -128,12 +82,12 @@ mod tests {
         dir
     }
 
-    fn parser() -> TodoParser {
-        TodoParser::new(&TagSet::new(&["TODO", "FIXME"]), ParserOptions::default()).unwrap()
+    fn parser() -> Matcher {
+        Matcher::new(&TagSet::new(&["TODO", "FIXME"]), MatchOptions::default()).unwrap()
     }
 
-    fn scanner(options: ScanOptions) -> Scanner {
-        Scanner::new(parser(), options)
+    fn scanner(dir: &Path, options: ScanOptions) -> Result<Scanner> {
+        Ok(Scanner::new(parser(), FileFilter::new(dir, options)?))
     }
 
     #[test]
@@ -152,7 +106,9 @@ mod tests {
         fs::write(dir.join("a.rs"), "// TODO: fix this\nfn main() {}\n").unwrap();
         fs::write(dir.join("b.rs"), "fn main() {}\n").unwrap();
 
-        let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
+        let result = scanner(&dir, ScanOptions::default())
+            .and_then(|s| s.scan())
+            .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -164,7 +120,7 @@ mod tests {
     fn scan_errors_on_nonexistent_path() {
         let dir =
             std::env::temp_dir().join("todo_tree_scanner_test_missing_dir_definitely_not_here");
-        let result = scanner(ScanOptions::default()).scan(&dir);
+        let result = scanner(&dir, ScanOptions::default()).and_then(|s| s.scan());
         assert!(result.is_err());
     }
 
@@ -175,7 +131,9 @@ mod tests {
         fs::write(dir.join("real.rs"), "// TODO: real file\n").unwrap();
         std::os::unix::fs::symlink(dir.join("does_not_exist.rs"), dir.join("dangling.rs")).unwrap();
 
-        let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
+        let result = scanner(&dir, ScanOptions::default())
+            .and_then(|s| s.scan())
+            .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -191,7 +149,7 @@ mod tests {
             include: vec!["*.rs".to_string()],
             ..Default::default()
         };
-        let result = scanner(options).scan(&dir).unwrap();
+        let result = scanner(&dir, options).and_then(|s| s.scan()).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -207,7 +165,7 @@ mod tests {
             exclude: vec!["b.rs".to_string()],
             ..Default::default()
         };
-        let result = scanner(options).scan(&dir).unwrap();
+        let result = scanner(&dir, options).and_then(|s| s.scan()).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -221,7 +179,7 @@ mod tests {
             include: vec!["[".to_string()],
             ..Default::default()
         };
-        let result = scanner(options).scan(&dir);
+        let result = scanner(&dir, options).and_then(|s| s.scan());
         let _ = fs::remove_dir_all(&dir);
 
         assert!(result.is_err());
@@ -232,7 +190,9 @@ mod tests {
         let dir = temp_dir("hidden");
         fs::write(dir.join(".hidden.rs"), "// TODO: hidden\n").unwrap();
 
-        let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
+        let result = scanner(&dir, ScanOptions::default())
+            .and_then(|s| s.scan())
+            .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 0);
@@ -247,7 +207,7 @@ mod tests {
             hidden: true,
             ..Default::default()
         };
-        let result = scanner(options).scan(&dir).unwrap();
+        let result = scanner(&dir, options).and_then(|s| s.scan()).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -265,7 +225,7 @@ mod tests {
             max_depth: 1,
             ..Default::default()
         };
-        let result = scanner(options).scan(&dir).unwrap();
+        let result = scanner(&dir, options).and_then(|s| s.scan()).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -276,7 +236,9 @@ mod tests {
         let dir = temp_dir("bad_utf8");
         fs::write(dir.join("bad.rs"), [0xFF, 0xFE, 0xFD]).unwrap();
 
-        let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
+        let result = scanner(&dir, ScanOptions::default())
+            .and_then(|s| s.scan())
+            .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().files_scanned, 1);
@@ -293,10 +255,10 @@ mod tests {
             include: vec!["*.rs".to_string()],
             ..Default::default()
         };
-        let s = scanner(options);
+        let s = scanner(&dir, options).unwrap();
 
-        let first = s.scan(&dir).unwrap();
-        let second = s.scan(&dir).unwrap();
+        let first = s.scan().unwrap();
+        let second = s.scan().unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(first.summary().total_count, 1);
@@ -310,7 +272,9 @@ mod tests {
             fs::write(dir.join(format!("f{i}.rs")), format!("// TODO: item {i}\n")).unwrap();
         }
 
-        let result = scanner(ScanOptions::default()).scan(&dir).unwrap();
+        let result = scanner(&dir, ScanOptions::default())
+            .and_then(|s| s.scan())
+            .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 50);

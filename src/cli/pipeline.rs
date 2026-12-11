@@ -5,9 +5,8 @@ use crate::domain::OutputFormat;
 use crate::domain::{Report, TagSet, default_tag_names};
 use crate::git;
 use crate::output::{HumanOptions, PrintOptions, Printer};
-use crate::parser::{ParserOptions, TodoParser};
 use crate::post_scan::PostScan;
-use crate::scanner::{ScanOptions, Scanner};
+use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
 use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::cell::Cell;
@@ -18,7 +17,6 @@ use std::time::{Duration, Instant};
 pub struct Pipeline {
     pub path: PathBuf,
     pub config: Config,
-    pub scan_options: ScanOptions,
     scanner: Scanner,
     post_scan: PostScan,
     tag_typos: Vec<(String, String)>,
@@ -51,9 +49,9 @@ impl Pipeline {
             &known_tags,
         );
 
-        let parser = TodoParser::new(
+        let parser = Matcher::new(
             &tags,
-            ParserOptions {
+            MatchOptions {
                 ignore_case: config.ignore_case,
                 require_colon: config.require_colon,
                 custom_pattern: config.custom_pattern.as_deref(),
@@ -69,14 +67,17 @@ impl Pipeline {
         let post_scan = PostScan::new(select.since.clone(), select.baseline.as_deref(), blame)?;
 
         Ok(Self {
-            scanner: Scanner::new(parser, scan_options.clone()),
-            scan_options,
+            scanner: Scanner::new(parser, FileFilter::new(&path, scan_options)?),
             path,
             config,
             post_scan,
             tag_typos,
             tag_typos_reported: Cell::new(false),
         })
+    }
+
+    pub fn filter(&self) -> &FileFilter {
+        self.scanner.filter()
     }
 
     pub fn run(&self, quiet: bool) -> Result<Report> {
@@ -147,11 +148,11 @@ fn tag_typos(requested: &TagSet, known: &TagSet) -> Vec<(String, String)> {
 
 fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<Report> {
     if !enabled {
-        return Ok(scanner.scan(path)?);
+        return Ok(scanner.scan()?);
     }
 
     std::thread::scope(|scope| {
-        let handle = scope.spawn(|| scanner.scan(path));
+        let handle = scope.spawn(|| scanner.scan());
         let start = Instant::now();
         let spinner = ProgressBar::hidden();
 
