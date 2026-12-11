@@ -1,3 +1,6 @@
+pub mod stats;
+pub mod tags;
+
 mod flat;
 mod json;
 mod sarif;
@@ -5,7 +8,7 @@ mod style;
 mod summary;
 mod tree;
 
-pub use style::{format_duration, paint, priority_color};
+pub use style::paint;
 
 use crate::domain::{OutputFormat, Report};
 use std::io::{self, Write};

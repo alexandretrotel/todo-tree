@@ -1,10 +1,9 @@
 use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::suggest::closest_match;
 use crate::config::{self, Config, Layer};
-use crate::domain::{Priority, default_tag_names};
-use crate::render::{paint, priority_color};
+use crate::domain::default_tag_names;
+use crate::render::tags;
 use anyhow::{Result, bail};
-use owo_colors::Style;
 use std::path::Path;
 
 pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
@@ -56,24 +55,14 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
         return Ok(());
     }
 
+    let mut stdout = std::io::stdout().lock();
     if args.format == Some(ReportFormat::Json) {
-        let json = serde_json::json!({
-            "tags": config.tags,
-            "default_tags": default_tag_names(),
-        });
-        println!("{}", serde_json::to_string_pretty(&json)?);
-        return Ok(());
+        tags::write_json(&mut stdout, &config.tags)?;
+    } else {
+        let colored =
+            !config.no_color && crate::cli::supports_color(supports_color::Stream::Stdout);
+        tags::write_text(&mut stdout, &config.tags, colored, global.quiet)?;
     }
-
-    let colored = !config.no_color && crate::cli::supports_color(supports_color::Stream::Stdout);
-    if !global.quiet {
-        println!("{}", paint("Configured tags", Style::new().bold(), colored));
-    }
-    for tag in &config.tags {
-        let color = priority_color(Priority::from_tag(tag));
-        println!("  - {}", paint(tag, Style::new().color(color), colored));
-    }
-
     Ok(())
 }
 
