@@ -1,16 +1,16 @@
 mod args;
 mod commands;
-mod exit_code;
-mod fail_on;
+mod exit;
 mod settings;
 mod suggest;
 
+use crate::error::{Error, Result};
 use crate::render::paint;
-use anyhow::{Error, Result};
 use args::{Cli, Command};
 use clap::Parser;
-use exit_code::ExitCode;
+use exit::{ExitCode, Outcome};
 use owo_colors::Style;
+use std::error::Error as _;
 use supports_color::Stream;
 
 pub fn main(bin_name: &'static str) -> ! {
@@ -25,14 +25,19 @@ pub fn main(bin_name: &'static str) -> ! {
     }
 
     let result = run(&cli, bin_name);
-    if let Err(report) = &result {
-        let colored = !cli.global.no_color && supports_color(Stream::Stderr);
-        report_error(report, cli.global.verbose, colored);
+    let colored = !cli.global.no_color && supports_color(Stream::Stderr);
+    match &result {
+        Ok(outcome) => {
+            if let Some(message) = outcome.message() {
+                eprintln!("{} {message}", error_label(colored));
+            }
+        }
+        Err(error) => report_error(error, cli.global.verbose, colored),
     }
-    std::process::exit(ExitCode::for_result(&result) as i32);
+    std::process::exit(ExitCode::of(&result) as i32);
 }
 
-fn run(cli: &Cli, bin_name: &'static str) -> Result<()> {
+fn run(cli: &Cli, bin_name: &'static str) -> Result<Outcome> {
     let global = &cli.global;
     match cli.command.clone().unwrap_or_default() {
         Command::Scan(args) => commands::scan::run(args, global),
@@ -45,18 +50,21 @@ fn run(cli: &Cli, bin_name: &'static str) -> Result<()> {
     }
 }
 
-fn report_error(report: &Error, verbose: bool, colored: bool) {
+fn report_error(error: &Error, verbose: bool, colored: bool) {
+    eprintln!("{} {error}", error_label(colored));
+    let mut cause = error.source();
+    while let Some(current) = cause {
+        eprintln!("  caused by: {current}");
+        cause = current.source();
+    }
     let backtrace = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
-    let label = paint("error:", Style::new().red().bold(), colored);
     if verbose || backtrace {
-        eprintln!("{label} {report:?}");
-        return;
+        eprintln!("\n{error:#?}");
     }
+}
 
-    eprintln!("{label} {report}");
-    for cause in report.chain().skip(1) {
-        eprintln!("  caused by: {cause}");
-    }
+fn error_label(colored: bool) -> String {
+    paint("error:", Style::new().red().bold(), colored)
 }
 
 fn supports_color(stream: Stream) -> bool {

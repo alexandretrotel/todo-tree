@@ -1,17 +1,20 @@
 use crate::cli::args::{GlobalOptions, WatchArgs};
+use crate::cli::exit::Outcome;
 use crate::cli::settings::Settings;
 use crate::domain::OutputFormat;
-use anyhow::{Context, Result, bail};
+use crate::error::{Error, Result};
 use notify_debouncer_mini::notify::RecursiveMode;
 use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, new_debouncer};
 use std::io::{self, Write};
 use std::sync::mpsc;
 use std::time::Duration;
 
-pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<()> {
+pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<Outcome> {
     let settings = Settings::resolve(&args.select, &args.output, global)?;
     if settings.printer.format() == OutputFormat::Sarif {
-        bail!("watch does not support the sarif format; use scan --format sarif");
+        return Err(Error::Usage(
+            "watch does not support the sarif format; use scan --format sarif".to_string(),
+        ));
     }
     let path = settings.root.clone();
 
@@ -20,12 +23,15 @@ pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<()> {
     settings.print(&report)?;
 
     let (tx, rx) = mpsc::channel::<DebounceEventResult>();
-    let mut debouncer = new_debouncer(Duration::from_millis(args.debounce_ms), tx)
-        .context("Failed to start file watcher")?;
+    let mut debouncer =
+        new_debouncer(Duration::from_millis(args.debounce_ms), tx).map_err(Error::WatchStart)?;
     debouncer
         .watcher()
         .watch(&path, RecursiveMode::Recursive)
-        .with_context(|| format!("Failed to watch {}", path.display()))?;
+        .map_err(|source| Error::Watch {
+            path: path.clone(),
+            source,
+        })?;
 
     if !global.quiet {
         eprintln!(
@@ -69,5 +75,5 @@ pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<()> {
         }
     }
 
-    Ok(())
+    Ok(Outcome::Clean)
 }

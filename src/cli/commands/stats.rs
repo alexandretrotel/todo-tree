@@ -1,20 +1,21 @@
 use crate::cli::args::OutputArgs;
 use crate::cli::args::{GlobalOptions, ReportFormat, StatsArgs};
-use crate::cli::fail_on::check_fail_on;
+use crate::cli::exit::Outcome;
 use crate::cli::settings::Settings;
+use crate::error::{Error, Result};
 use crate::render::stats;
-use anyhow::Result;
 
-pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
+pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
     let settings = Settings::resolve(&args.select, &OutputArgs::default(), global)?;
     let result = settings.scan()?;
     settings.report_tag_typos(&result);
     let summary = result.summary();
     let mut stdout = std::io::stdout().lock();
     if args.format == Some(ReportFormat::Json) {
-        stats::write_json(&mut stdout, &summary)?;
+        stats::write_json(&mut stdout, &summary).map_err(Error::Output)?;
     } else {
-        stats::write_text(&mut stdout, &summary, settings.colored, global.quiet)?;
+        stats::write_text(&mut stdout, &summary, settings.colored, global.quiet)
+            .map_err(Error::Output)?;
     }
-    check_fail_on(&result, args.fail_on.tags())
+    Ok(Outcome::fail_on(&result, args.fail_on.tags()))
 }

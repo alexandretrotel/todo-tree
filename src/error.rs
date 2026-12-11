@@ -18,6 +18,28 @@ impl fmt::Display for GlobList {
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("{0}")]
+    Usage(String),
+    #[error("Failed to resolve path: {}. Check that it exists and you have permission to read it.", path.display())]
+    ResolvePath {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("Failed to read the current directory")]
+    CurrentDir(#[source] std::io::Error),
+    #[error("Failed to write output")]
+    Output(#[source] std::io::Error),
+    #[error("Failed to read confirmation")]
+    Prompt(#[source] dialoguer::Error),
+    #[error("Failed to start file watcher")]
+    WatchStart(#[source] notify_debouncer_mini::notify::Error),
+    #[error("Failed to watch {}", path.display())]
+    Watch {
+        path: PathBuf,
+        #[source]
+        source: notify_debouncer_mini::notify::Error,
+    },
     #[error("Failed to read {}. Check that it exists and you have permission to read it.", path.display())]
     Read {
         path: PathBuf,

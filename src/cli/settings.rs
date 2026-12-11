@@ -3,10 +3,10 @@ use super::suggest::closest_match;
 use crate::baseline::Baseline;
 use crate::config::{Config, Layer};
 use crate::domain::{OutputFormat, Report, SortOrder, TagSet, default_tag_names};
+use crate::error::{Error, Result};
 use crate::git::{self, Repo};
 use crate::render::{HumanOptions, PrintOptions, Printer};
 use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
-use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
@@ -33,12 +33,9 @@ impl Settings {
         global: &GlobalOptions,
     ) -> Result<Self> {
         let root = select.path.clone().unwrap_or_else(|| PathBuf::from("."));
-        let root = root.canonicalize().with_context(|| {
-            format!(
-                "Failed to resolve path: {}. Check that it exists and you have permission to read it.",
-                root.display()
-            )
-        })?;
+        let root = root
+            .canonicalize()
+            .map_err(|source| Error::ResolvePath { path: root, source })?;
 
         let config = Config::resolve(&root, global.config.as_deref())?;
         let known_tags = TagSet::new(&config.tags).with(&TagSet::new(&default_tag_names()));
@@ -59,10 +56,10 @@ impl Settings {
 
         let format = config.format.unwrap_or(OutputFormat::Tree);
         if output.group_by_tag && format != OutputFormat::Tree {
-            bail!(
+            return Err(Error::Usage(format!(
                 "--group-by-tag only applies to the tree format, but the output format is {}",
                 format.name()
-            );
+            )));
         }
 
         let matcher = Matcher::new(
@@ -140,8 +137,7 @@ impl Settings {
         if self.quiet && report.is_empty() && self.printer.format().is_human() {
             return Ok(());
         }
-        self.printer.print(report)?;
-        Ok(())
+        self.printer.print(report).map_err(Error::Output)
     }
 
     pub fn report_tag_typos(&self, report: &Report) {
@@ -170,7 +166,7 @@ fn tag_typos(requested: &TagSet, known: &TagSet) -> Vec<(String, String)> {
 
 fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<Report> {
     if !enabled {
-        return Ok(scanner.scan()?);
+        return scanner.scan();
     }
 
     std::thread::scope(|scope| {
@@ -192,7 +188,7 @@ fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<R
         }
 
         spinner.finish_and_clear();
-        Ok(handle.join().expect("scan thread panicked")?)
+        handle.join().expect("scan thread panicked")
     })
 }
 
