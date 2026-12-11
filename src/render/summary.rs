@@ -1,8 +1,6 @@
-use super::style::color::paint;
-use super::style::humanize::{format_duration, plural};
-use super::style::labels::styled_tag;
+use super::style::{format_duration, paint, plural, styled_tag};
 use crate::domain::Report;
-use crate::output::PrintOptions;
+use crate::render::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 
@@ -39,7 +37,7 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
 mod tests {
     use super::*;
     use crate::domain::{Item, item as model_item};
-    use crate::output::HumanOptions;
+    use crate::render::HumanOptions;
     use std::path::PathBuf;
 
     fn item(tag: &str) -> Item {

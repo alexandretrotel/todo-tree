@@ -4,7 +4,7 @@ mod config;
 mod domain;
 mod error;
 mod git;
-mod output;
+mod render;
 mod scan;
 
 #[doc(hidden)]

@@ -2,7 +2,7 @@ use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::suggest::closest_match;
 use crate::config::{self, Config, Layer};
 use crate::domain::{Priority, default_tag_names};
-use crate::output::{paint, priority_color};
+use crate::render::{paint, priority_color};
 use anyhow::{Result, bail};
 use owo_colors::Style;
 use std::path::Path;

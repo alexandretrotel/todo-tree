@@ -4,7 +4,7 @@ use crate::baseline::Baseline;
 use crate::config::{Config, Layer};
 use crate::domain::{OutputFormat, Report, SortOrder, TagSet, default_tag_names};
 use crate::git::{self, Repo};
-use crate::output::{HumanOptions, PrintOptions, Printer};
+use crate::render::{HumanOptions, PrintOptions, Printer};
 use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
 use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};

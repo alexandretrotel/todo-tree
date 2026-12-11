@@ -1,9 +1,9 @@
-use super::style::color::paint;
-use super::style::labels::{
-    author_prefix, blame_suffix, styled_line_col, styled_line_number, styled_path, styled_tag,
+use super::style::{
+    author_prefix, blame_suffix, paint, styled_line_col, styled_line_number, styled_path,
+    styled_tag,
 };
 use crate::domain::{Item, Report};
-use crate::output::PrintOptions;
+use crate::render::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;
@@ -195,7 +195,7 @@ fn child_indent(parent_is_last: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::output::HumanOptions;
+    use crate::render::HumanOptions;
     use std::path::PathBuf;
 
     fn item(tag: &str, line: usize, author: Option<&str>) -> Item {

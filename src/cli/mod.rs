@@ -5,7 +5,7 @@ mod fail_on;
 mod settings;
 mod suggest;
 
-use crate::output::paint;
+use crate::render::paint;
 use anyhow::{Error, Result};
 use args::{Cli, Command};
 use clap::Parser;

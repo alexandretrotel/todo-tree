@@ -1,7 +1,6 @@
-use super::style::color::paint;
-use super::style::labels::{author_prefix, blame_suffix, styled_line_col, styled_path, styled_tag};
+use super::style::{author_prefix, blame_suffix, paint, styled_line_col, styled_path, styled_tag};
 use crate::domain::{Item, Report};
-use crate::output::PrintOptions;
+use crate::render::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
 use std::path::Path;
@@ -51,7 +50,7 @@ fn write_item<W: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::output::HumanOptions;
+    use crate::render::HumanOptions;
     use std::path::PathBuf;
 
     fn item(tag: &str, line: usize, message: &str) -> Item {
