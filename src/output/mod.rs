@@ -14,9 +14,6 @@ pub struct Printer {
 
 impl Printer {
     pub fn new(options: PrintOptions) -> Self {
-        if !options.human.colored {
-            owo_colors::set_override(false);
-        }
         Self { options }
     }
 
@@ -102,13 +99,6 @@ mod tests {
 
         assert!(output.trim_start().starts_with('{'));
         assert!(!output.contains("Found"));
-    }
-
-    #[test]
-    fn new_disables_global_color_override_when_uncolored() {
-        let _printer = Printer::new(opts(OutputFormat::Tree, false));
-        assert_eq!(human::paint("x", owo_colors::Style::new().bold()), "x");
-        owo_colors::unset_override();
     }
 
     #[test]

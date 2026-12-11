@@ -5,39 +5,34 @@ mod fail_on;
 mod settings;
 mod suggest;
 
+use crate::output::paint;
 use anyhow::{Error, Result};
 use args::{Cli, Command};
 use clap::Parser;
 use exit_code::ExitCode;
-use owo_colors::{OwoColorize, Stream, Style};
-use std::sync::atomic::{AtomicBool, Ordering};
-
-static VERBOSE: AtomicBool = AtomicBool::new(false);
+use owo_colors::Style;
+use supports_color::Stream;
 
 pub fn main(bin_name: &'static str) -> ! {
-    let result = run(bin_name);
-    if let Err(report) = &result {
-        report_error(report);
-    }
-    std::process::exit(ExitCode::for_result(&result) as i32);
-}
-
-fn run(bin_name: &'static str) -> Result<()> {
     #[cfg(unix)]
     unsafe {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
 
     let mut cli = Cli::parse();
-
     if std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()) {
         cli.global.no_color = true;
     }
-    if cli.global.no_color {
-        owo_colors::set_override(false);
-    }
-    VERBOSE.store(cli.global.verbose, Ordering::Relaxed);
 
+    let result = run(&cli, bin_name);
+    if let Err(report) = &result {
+        let colored = !cli.global.no_color && supports_color(Stream::Stderr);
+        report_error(report, cli.global.verbose, colored);
+    }
+    std::process::exit(ExitCode::for_result(&result) as i32);
+}
+
+fn run(cli: &Cli, bin_name: &'static str) -> Result<()> {
     let global = &cli.global;
     match cli.command.clone().unwrap_or_default() {
         Command::Scan(args) => commands::scan::run(args, global),
@@ -50,10 +45,10 @@ fn run(bin_name: &'static str) -> Result<()> {
     }
 }
 
-fn report_error(report: &Error) {
+fn report_error(report: &Error, verbose: bool, colored: bool) {
     let backtrace = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
-    let label = "error:".if_supports_color(Stream::Stderr, |t| t.style(Style::new().red().bold()));
-    if VERBOSE.load(Ordering::Relaxed) || backtrace {
+    let label = paint("error:", Style::new().red().bold(), colored);
+    if verbose || backtrace {
         eprintln!("{label} {report:?}");
         return;
     }
@@ -62,4 +57,8 @@ fn report_error(report: &Error) {
     for cause in report.chain().skip(1) {
         eprintln!("  caused by: {cause}");
     }
+}
+
+fn supports_color(stream: Stream) -> bool {
+    supports_color::on_cached(stream).is_some()
 }

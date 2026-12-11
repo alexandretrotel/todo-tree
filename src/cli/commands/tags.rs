@@ -65,15 +65,13 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
         return Ok(());
     }
 
-    if config.no_color {
-        owo_colors::set_override(false);
-    }
+    let colored = !config.no_color && crate::cli::supports_color(supports_color::Stream::Stdout);
     if !global.quiet {
-        println!("{}", paint("Configured tags", Style::new().bold()));
+        println!("{}", paint("Configured tags", Style::new().bold(), colored));
     }
     for tag in &config.tags {
         let color = priority_color(Priority::from_tag(tag));
-        println!("  - {}", paint(tag, Style::new().color(color)));
+        println!("  - {}", paint(tag, Style::new().color(color), colored));
     }
 
     Ok(())

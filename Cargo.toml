@@ -33,7 +33,7 @@ supports-hyperlinks = "3.2"
 memchr = "2.8"
 notify-debouncer-mini = "0.8"
 directories = "6"
-owo-colors = { version = "4.4", features = ["supports-colors"] }
+owo-colors = "4.4"
 thiserror = "2"
 figment = { version = "0.10", features = ["env", "json", "toml"] }
 strsim = "0.11"
@@ -42,6 +42,7 @@ anyhow = "1.0.105"
 indicatif = "0.18"
 dialoguer = { version = "0.12", default-features = false }
 aho-corasick = "1.1"
+supports-color = "3"
 
 [profile.release]
 lto = true

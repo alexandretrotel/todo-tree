@@ -1,11 +1,13 @@
 use crate::domain::Priority;
-use crate::output::PrintOptions;
-use owo_colors::{AnsiColors, OwoColorize, Stream, Style};
+use owo_colors::{AnsiColors, Style};
 use std::fmt::Display;
 
-pub fn paint<T: Display>(text: T, style: Style) -> String {
-    text.if_supports_color(Stream::Stdout, |t| t.style(style))
-        .to_string()
+pub fn paint<T: Display>(text: T, style: Style, colored: bool) -> String {
+    if colored {
+        style.style(text).to_string()
+    } else {
+        text.to_string()
+    }
 }
 
 pub fn priority_color(priority: Priority) -> AnsiColors {
@@ -17,17 +19,16 @@ pub fn priority_color(priority: Priority) -> AnsiColors {
     }
 }
 
-pub fn paint_if_colored(text: String, style: Style, options: &PrintOptions) -> String {
-    if options.human.colored {
-        paint(&text, style)
-    } else {
-        text
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paint_styles_only_when_colored() {
+        let style = Style::new().bold();
+        assert_eq!(paint("x", style, false), "x");
+        assert_eq!(paint("x", style, true), "\u{1b}[1mx\u{1b}[0m");
+    }
 
     #[test]
     fn priority_color_maps_every_priority() {

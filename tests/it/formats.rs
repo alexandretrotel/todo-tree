@@ -81,3 +81,18 @@ fn non_utf8_and_binary_files() {
     std::fs::write(project.join("blob.bin"), b"\x00\x01// TODO: in binary\n").unwrap();
     assert_cli_snapshot!(project.run(&["scan", "--format", "flat"]));
 }
+
+#[test]
+fn force_color_and_no_color_flag() {
+    let project = Project::new().file("a.rs", "// FIXME: colored\n");
+    let mut colored = project.cmd();
+    colored.env_remove("NO_COLOR").env("FORCE_COLOR", "1");
+    let mut plain = project.cmd();
+    plain
+        .env_remove("NO_COLOR")
+        .env("FORCE_COLOR", "1")
+        .arg("--no-color");
+    let colored = project.render(colored.args(["scan", "--format", "flat"]));
+    let plain = project.render(plain.args(["scan", "--format", "flat"]));
+    assert_cli_snapshot!(format!("{colored}=== --no-color\n{plain}").replace('\x1b', "\\e"));
+}

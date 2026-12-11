@@ -11,7 +11,11 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
         writeln!(
             writer,
             "{}",
-            paint("No TODO items found.", Style::new().dimmed())
+            paint(
+                "No TODO items found.",
+                Style::new().dimmed(),
+                options.human.colored
+            )
         )?;
         return Ok(());
     }

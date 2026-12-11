@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 
 pub struct Settings {
     pub root: PathBuf,
-    pub config: Config,
     pub printer: Printer,
+    pub colored: bool,
     scanner: Scanner,
     repo: Option<Repo>,
     since: Option<String>,
@@ -89,11 +89,12 @@ impl Settings {
             (None, _) => None,
         };
         let baseline = select.baseline.as_deref().map(Baseline::load).transpose()?;
+        let colored = !config.no_color && super::supports_color(supports_color::Stream::Stdout);
         let printer = Printer::new(PrintOptions {
             format,
             repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
             human: HumanOptions {
-                colored: !config.no_color,
+                colored,
                 show_summary: !global.quiet && format.is_human(),
                 group_by_tag: output.group_by_tag,
             },
@@ -102,8 +103,8 @@ impl Settings {
         Ok(Self {
             scanner: Scanner::new(matcher, filter),
             root,
-            config,
             printer,
+            colored,
             repo,
             since: select.since.clone(),
             baseline,

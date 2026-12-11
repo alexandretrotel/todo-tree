@@ -1,4 +1,4 @@
-use super::style::color::paint_if_colored;
+use super::style::color::paint;
 use super::style::humanize::{format_duration, plural};
 use super::style::labels::styled_tag;
 use crate::domain::Report;
@@ -19,7 +19,7 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
     writeln!(
         writer,
         "{}",
-        paint_if_colored(summary_line, Style::new().bold(), options)
+        paint(summary_line, Style::new().bold(), options.human.colored)
     )?;
 
     if !summary.tag_counts.is_empty() {

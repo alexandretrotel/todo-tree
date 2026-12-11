@@ -1,4 +1,4 @@
-use super::color::{paint, paint_if_colored, priority_color};
+use super::color::{paint, priority_color};
 use super::humanize::format_blame;
 use super::osc8::osc8_link;
 use crate::domain::{Item, Priority, UnixTime};
@@ -7,20 +7,28 @@ use owo_colors::Style;
 use std::path::Path;
 
 pub fn styled_path(root: &Path, path: &Path, line: usize, options: &PrintOptions) -> String {
-    let label = paint_if_colored(path.display().to_string(), Style::new().bold(), options);
+    let label = paint(
+        path.display().to_string(),
+        Style::new().bold(),
+        options.human.colored,
+    );
     osc8_link(&root.join(path), line, &label, options).unwrap_or(label)
 }
 
 pub fn styled_line_col(item: &Item, options: &PrintOptions) -> String {
-    paint_if_colored(
+    paint(
         format!(":{}:{}", item.line, item.column),
         Style::new().cyan(),
-        options,
+        options.human.colored,
     )
 }
 
 pub fn styled_line_number(root: &Path, path: &Path, line: usize, options: &PrintOptions) -> String {
-    let label = paint_if_colored(format!("L{line}"), Style::new().cyan(), options);
+    let label = paint(
+        format!("L{line}"),
+        Style::new().cyan(),
+        options.human.colored,
+    );
     osc8_link(&root.join(path), line, &label, options).unwrap_or(label)
 }
 
@@ -30,14 +38,18 @@ pub fn styled_tag(tag: &str, options: &PrintOptions) -> String {
     }
 
     let color = priority_color(Priority::from_tag(tag));
-    paint(tag, Style::new().color(color).bold())
+    paint(tag, Style::new().color(color).bold(), true)
 }
 
 pub fn author_prefix(item: &Item, options: &PrintOptions) -> String {
     let Some(author) = &item.author else {
         return String::new();
     };
-    let author = paint_if_colored(format!("({author})"), Style::new().yellow(), options);
+    let author = paint(
+        format!("({author})"),
+        Style::new().yellow(),
+        options.human.colored,
+    );
     format!("{author} ")
 }
 
@@ -45,10 +57,10 @@ pub fn blame_suffix(item: &Item, options: &PrintOptions) -> String {
     let Some(blame) = &item.blame else {
         return String::new();
     };
-    paint_if_colored(
+    paint(
         format!(" · {}", format_blame(blame, UnixTime::now())),
         Style::new().dimmed(),
-        options,
+        options.human.colored,
     )
 }
 

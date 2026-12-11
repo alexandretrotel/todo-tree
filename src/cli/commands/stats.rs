@@ -15,9 +15,7 @@ pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
     let summary = result.summary();
     let tags = summary.sorted_tag_counts();
 
-    if settings.config.no_color {
-        owo_colors::set_override(false);
-    }
+    let colored = settings.colored;
 
     if args.format == Some(ReportFormat::Json) {
         let tag_counts: serde_json::Map<String, serde_json::Value> = tags
@@ -38,7 +36,7 @@ pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
 
     let heading = |text: &str| {
         if !global.quiet {
-            println!("{}", paint(text, Style::new().bold()));
+            println!("{}", paint(text, Style::new().bold(), colored));
         }
     };
 
@@ -70,8 +68,8 @@ pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<()> {
         let color = priority_color(Priority::from_tag(tag));
         println!(
             "  {} {count:>4} ({percentage:>5.1}%) {}",
-            paint(&label, Style::new().color(color)),
-            paint(&bar, Style::new().dimmed())
+            paint(&label, Style::new().color(color), colored),
+            paint(&bar, Style::new().dimmed(), colored)
         );
     }
 

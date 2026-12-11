@@ -1,4 +1,4 @@
-use super::style::color::{paint, paint_if_colored};
+use super::style::color::paint;
 use super::style::labels::{
     author_prefix, blame_suffix, styled_line_col, styled_line_number, styled_path, styled_tag,
 };
@@ -18,7 +18,11 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
         writeln!(
             writer,
             "{}",
-            paint("No TODO items found.", Style::new().dimmed())
+            paint(
+                "No TODO items found.",
+                Style::new().dimmed(),
+                options.human.colored
+            )
         )?;
         return Ok(());
     }
@@ -140,7 +144,11 @@ fn write_file_header<W: Write>(
     is_last: bool,
     options: &PrintOptions,
 ) -> io::Result<()> {
-    let count = paint_if_colored(format!("({item_count})"), Style::new().dimmed(), options);
+    let count = paint(
+        format!("({item_count})"),
+        Style::new().dimmed(),
+        options.human.colored,
+    );
     writeln!(
         writer,
         "{} {} {}",
@@ -279,6 +287,7 @@ mod tests {
         let opts = PrintOptions {
             human: HumanOptions {
                 group_by_tag: true,
+                colored: false,
                 ..HumanOptions::default()
             },
             ..options()
