@@ -7,22 +7,13 @@ authors = ["Alexandre Trotel"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/alexandretrotel/todo-tree"
 description = "A CLI tool to find and display TODO-style comments in your codebase"
-readme = "README.md"
 keywords = ["todo", "cli", "developer-tools", "productivity"]
 categories = ["command-line-utilities", "development-tools"]
 default-run = "todo-tree"
-include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE", "CHANGELOG.md"]
-
-[[bin]]
-name = "todo-tree"
-path = "src/main.rs"
-
-[[bin]]
-name = "tt"
-path = "src/bin/tt.rs"
+include = ["src/", "LICENSE", "CHANGELOG.md"]
 
 [dependencies]
-clap = { version = "4.6", features = ["derive", "env"] }
+clap = { version = "4.6", features = ["derive"] }
 clap_complete = "4.6"
 clap_mangen = "0.3"
 regex = "1.13"
@@ -53,9 +44,9 @@ strip = true
 libc = "0.2"
 
 [dev-dependencies]
-assert_cmd = "2.2.2"
-insta = { version = "1.49.0", features = ["filters"] }
-tempfile = "3.27.0"
+assert_cmd = "2"
+insta = { version = "1", features = ["filters"] }
+tempfile = "3"
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/todo-tree-{ target }.tar.gz"
