@@ -2,38 +2,29 @@ mod de;
 mod discover;
 mod env;
 mod file;
-mod overrides;
+mod layer;
 #[cfg(test)]
 mod testing;
 
 pub use discover::local_target;
 pub use file::ConfigFormat;
-pub use overrides::Overrides;
+pub use layer::Layer;
 
-use crate::domain::OutputFormat;
-use crate::domain::default_tag_names;
+use crate::domain::{OutputFormat, default_tag_names};
 use crate::error::Result;
-use de::{flag, list};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::path::Path;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Config {
-    #[serde(deserialize_with = "list")]
     pub tags: Vec<String>,
-    #[serde(deserialize_with = "list")]
     pub include: Vec<String>,
-    #[serde(deserialize_with = "list")]
     pub exclude: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
-    #[serde(deserialize_with = "flag")]
     pub no_color: bool,
     pub custom_pattern: Option<String>,
-    #[serde(deserialize_with = "flag")]
     pub ignore_case: bool,
-    #[serde(deserialize_with = "flag")]
     pub require_colon: bool,
 }
 
@@ -54,21 +45,58 @@ impl Default for Config {
 
 impl Config {
     pub fn resolve(start: &Path, explicit: Option<&Path>) -> Result<Self> {
-        let path = explicit
-            .map(Path::to_path_buf)
-            .or_else(|| discover::find(start));
-        let mut config = path
-            .map(|path| Self::read_file(&path))
-            .transpose()?
-            .unwrap_or_default();
-        config.apply_env()?;
-        Ok(config)
+        let paths = match explicit {
+            Some(path) => vec![path.to_path_buf()],
+            None => discover::files(start),
+        };
+        let mut layer = Layer::default();
+        for path in paths {
+            layer = layer.merge(Layer::read_file(&path)?);
+        }
+        Ok(Self::default().apply(layer.merge(Layer::from_env()?)))
+    }
+
+    pub fn apply(self, layer: Layer) -> Self {
+        Self {
+            tags: layer.tags.unwrap_or(self.tags),
+            include: layer.include.unwrap_or(self.include),
+            exclude: [self.exclude, layer.exclude.unwrap_or_default()].concat(),
+            format: layer.format.or(self.format),
+            no_color: layer.no_color.unwrap_or(self.no_color),
+            custom_pattern: layer.custom_pattern.or(self.custom_pattern),
+            ignore_case: layer.ignore_case.unwrap_or(self.ignore_case),
+            require_colon: layer.require_colon.unwrap_or(self.require_colon),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn apply_replaces_set_fields_and_appends_exclude() {
+        let config = Config {
+            exclude: vec!["existing/**".to_string()],
+            ..Config::default()
+        }
+        .apply(Layer {
+            tags: Some(vec!["CUSTOM".to_string()]),
+            exclude: Some(vec!["extra/**".to_string()]),
+            ignore_case: Some(true),
+            require_colon: Some(false),
+            ..Layer::default()
+        });
+
+        assert_eq!(config.tags, vec!["CUSTOM".to_string()]);
+        assert_eq!(
+            config.exclude,
+            vec!["existing/**".to_string(), "extra/**".to_string()]
+        );
+        assert!(config.ignore_case);
+        assert!(!config.require_colon);
+        assert!(!config.no_color);
+    }
 
     #[test]
     fn default_returns_strict_defaults() {

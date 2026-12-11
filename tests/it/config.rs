@@ -115,3 +115,17 @@ fn init_force_overwrites() {
         project.read(".todorc.json")
     ));
 }
+
+#[test]
+fn local_config_layers_over_global() {
+    let project = Project::sample()
+        .global_config(
+            "config.toml",
+            "format = \"flat\"\nexclude = [\"scripts/**\"]\n",
+        )
+        .file(
+            ".todorc.json",
+            r#"{"tags": ["TODO", "NOTE"], "exclude": ["src/main.rs"]}"#,
+        );
+    assert_cli_snapshot!(project.run(&["scan"]));
+}

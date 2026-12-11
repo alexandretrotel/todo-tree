@@ -1,6 +1,6 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
-use crate::config::{Config, Overrides};
+use crate::config::{Config, Layer};
 use crate::domain::OutputFormat;
 use crate::domain::{Report, TagSet, default_tag_names};
 use crate::git;
@@ -33,15 +33,16 @@ impl Pipeline {
             )
         })?;
 
-        let mut config = Config::resolve(&path, global.config.as_deref())?;
+        let config = Config::resolve(&path, global.config.as_deref())?;
         let known_tags = TagSet::new(&config.tags).with(&TagSet::new(&default_tag_names()));
-        config.apply_overrides(Overrides {
-            tags: select.tags.clone(),
-            include: select.include.clone(),
+        let config = config.apply(Layer {
+            tags: select.tags.clone().filter(|tags| !tags.is_empty()),
+            include: select.include.clone().filter(|include| !include.is_empty()),
             exclude: select.exclude.clone(),
-            no_color: global.no_color,
-            ignore_case: select.ignore_case,
-            no_require_colon: select.no_require_colon,
+            no_color: global.no_color.then_some(true),
+            ignore_case: select.ignore_case.then_some(true),
+            require_colon: select.no_require_colon.then_some(false),
+            ..Layer::default()
         });
         let tags = TagSet::new(&config.tags);
         let tag_typos = tag_typos(

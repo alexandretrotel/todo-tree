@@ -1,32 +1,19 @@
-use super::Config;
-use super::de::split_list;
+use super::Layer;
 use crate::error::{Error, Result};
 use figment::Figment;
-use figment::providers::{Env, Serialized};
+use figment::providers::Env;
 
 const ENV_PREFIX: &str = "TODO_TREE_";
 
-impl Config {
-    pub(super) fn apply_env(&mut self) -> Result<()> {
+impl Layer {
+    pub(super) fn from_env() -> Result<Self> {
         let set = |key: &str| {
             std::env::var_os(format!("{ENV_PREFIX}{}", key.to_ascii_uppercase()))
                 .is_some_and(|value| !value.is_empty())
         };
-        let env = Env::prefixed(ENV_PREFIX)
-            .ignore(&["exclude"])
-            .filter(move |key| set(key.as_str()));
-
-        let mut config: Self = Figment::from(Serialized::defaults(&*self))
-            .merge(env)
+        Figment::from(Env::prefixed(ENV_PREFIX).filter(move |key| set(key.as_str())))
             .extract()
-            .map_err(|source| Error::Env(Box::new(source)))?;
-
-        if let Ok(extra) = std::env::var(format!("{ENV_PREFIX}EXCLUDE")) {
-            config.exclude.extend(split_list(&extra));
-        }
-
-        *self = config;
-        Ok(())
+            .map_err(|source| Error::Env(Box::new(source)))
     }
 }
 
@@ -57,11 +44,6 @@ mod tests {
         let _lock = TODO_TREE_ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
-        let mut config = Config {
-            exclude: vec!["existing/**".to_string()],
-            ..Config::default()
-        };
-
         set_env("TODO_TREE_TAGS", Some("CUSTOM, OTHER".as_ref()));
         set_env("TODO_TREE_INCLUDE", Some("*.rs".as_ref()));
         set_env("TODO_TREE_EXCLUDE", Some("extra/**".as_ref()));
@@ -69,19 +51,19 @@ mod tests {
         set_env("TODO_TREE_NO_COLOR", Some("true".as_ref()));
         set_env("TODO_TREE_IGNORE_CASE", Some("true".as_ref()));
         set_env("TODO_TREE_REQUIRE_COLON", Some("false".as_ref()));
-        config.apply_env().unwrap();
+        let layer = Layer::from_env().unwrap();
         clear_todo_tree_env();
 
-        assert_eq!(config.tags, vec!["CUSTOM".to_string(), "OTHER".to_string()]);
-        assert_eq!(config.include, vec!["*.rs".to_string()]);
         assert_eq!(
-            config.exclude,
-            vec!["existing/**".to_string(), "extra/**".to_string()]
+            layer.tags,
+            Some(vec!["CUSTOM".to_string(), "OTHER".to_string()])
         );
-        assert_eq!(config.format, Some(OutputFormat::Flat));
-        assert!(config.no_color);
-        assert!(config.ignore_case);
-        assert!(!config.require_colon);
+        assert_eq!(layer.include, Some(vec!["*.rs".to_string()]));
+        assert_eq!(layer.exclude, Some(vec!["extra/**".to_string()]));
+        assert_eq!(layer.format, Some(OutputFormat::Flat));
+        assert_eq!(layer.no_color, Some(true));
+        assert_eq!(layer.ignore_case, Some(true));
+        assert_eq!(layer.require_colon, Some(false));
     }
 
     #[test]
@@ -90,7 +72,7 @@ mod tests {
         clear_todo_tree_env();
 
         set_env("TODO_TREE_FORMAT", Some("yaml".as_ref()));
-        let result = Config::default().apply_env();
+        let result = Layer::from_env();
         clear_todo_tree_env();
 
         assert!(matches!(result, Err(Error::Env(_))));
@@ -101,16 +83,6 @@ mod tests {
         let _lock = TODO_TREE_ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
-        let before = Config::default();
-        let mut config = Config::default();
-        config.apply_env().unwrap();
-
-        assert_eq!(config.tags, before.tags);
-        assert_eq!(config.include, before.include);
-        assert_eq!(config.exclude, before.exclude);
-        assert_eq!(config.format, before.format);
-        assert_eq!(config.no_color, before.no_color);
-        assert_eq!(config.ignore_case, before.ignore_case);
-        assert_eq!(config.require_colon, before.require_colon);
+        assert_eq!(Layer::from_env().unwrap(), Layer::default());
     }
 }

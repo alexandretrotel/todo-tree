@@ -1,7 +1,7 @@
-use super::Config;
+use super::{Config, Layer};
 use crate::error::{Error, Result};
 use figment::Figment;
-use figment::providers::{Format, Json, Serialized, Toml};
+use figment::providers::{Format, Json, Toml};
 use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +35,7 @@ impl ConfigFormat {
     }
 }
 
-impl Config {
+impl Layer {
     pub fn read_file(path: &Path) -> Result<Self> {
         let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
             path: path.to_path_buf(),
@@ -45,10 +45,9 @@ impl Config {
         let format =
             ConfigFormat::from_extension(path).unwrap_or_else(|| ConfigFormat::sniff(&content));
 
-        let figment = Figment::from(Serialized::defaults(Self::default()));
         let figment = match format {
-            ConfigFormat::Json => figment.merge(Json::string(&content)),
-            ConfigFormat::Toml => figment.merge(Toml::string(&content)),
+            ConfigFormat::Json => Figment::from(Json::string(&content)),
+            ConfigFormat::Toml => Figment::from(Toml::string(&content)),
         };
 
         figment.extract().map_err(|source| Error::Config {
@@ -56,7 +55,9 @@ impl Config {
             source: Box::new(source),
         })
     }
+}
 
+impl Config {
     pub fn write_file(&self, path: &Path) -> Result<()> {
         let content = match ConfigFormat::from_extension(path) {
             Some(ConfigFormat::Toml) => toml::to_string_pretty(self).map_err(|e| e.to_string()),
@@ -83,11 +84,14 @@ mod tests {
         let path = temp_path("json").with_extension("json");
         fs::write(&path, r#"{"tags": ["TODO", "FIXME"], "ignore_case": true}"#).unwrap();
 
-        let config = Config::read_file(&path).unwrap();
+        let layer = Layer::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
-        assert_eq!(config.tags, vec!["TODO".to_string(), "FIXME".to_string()]);
-        assert!(config.ignore_case);
+        assert_eq!(
+            layer.tags,
+            Some(vec!["TODO".to_string(), "FIXME".to_string()])
+        );
+        assert_eq!(layer.ignore_case, Some(true));
     }
 
     #[test]
@@ -95,10 +99,10 @@ mod tests {
         let path = temp_path("format").with_extension("toml");
         fs::write(&path, "format = \"sarif\"\n").unwrap();
 
-        let config = Config::read_file(&path).unwrap();
+        let layer = Layer::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
-        assert_eq!(config.format, Some(OutputFormat::Sarif));
+        assert_eq!(layer.format, Some(OutputFormat::Sarif));
     }
 
     #[test]
@@ -106,7 +110,7 @@ mod tests {
         let path = temp_path("legacy_json").with_extension("json");
         fs::write(&path, r#"{"json": true}"#).unwrap();
 
-        let result = Config::read_file(&path);
+        let result = Layer::read_file(&path);
         let _ = fs::remove_file(&path);
 
         let Err(Error::Config { source, .. }) = result else {
@@ -122,7 +126,7 @@ mod tests {
         let path = temp_path("bad_format").with_extension("json");
         fs::write(&path, r#"{"format": "yaml"}"#).unwrap();
 
-        let result = Config::read_file(&path);
+        let result = Layer::read_file(&path);
         let _ = fs::remove_file(&path);
 
         assert!(result.is_err());
@@ -133,17 +137,20 @@ mod tests {
         let path = temp_path("toml").with_extension("toml");
         fs::write(&path, "tags = [\"TODO\", \"FIXME\"]\nignore_case = true\n").unwrap();
 
-        let config = Config::read_file(&path).unwrap();
+        let layer = Layer::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
-        assert_eq!(config.tags, vec!["TODO".to_string(), "FIXME".to_string()]);
-        assert!(config.ignore_case);
+        assert_eq!(
+            layer.tags,
+            Some(vec!["TODO".to_string(), "FIXME".to_string()])
+        );
+        assert_eq!(layer.ignore_case, Some(true));
     }
 
     #[test]
     fn load_from_file_errors_on_missing_file() {
         let path = temp_path("missing").with_extension("json");
-        assert!(Config::read_file(&path).is_err());
+        assert!(Layer::read_file(&path).is_err());
     }
 
     #[test]
@@ -151,7 +158,7 @@ mod tests {
         let path = temp_path("garbage").with_extension("toml");
         fs::write(&path, "not: valid { toml or json").unwrap();
 
-        let result = Config::read_file(&path);
+        let result = Layer::read_file(&path);
         let _ = fs::remove_file(&path);
 
         assert!(result.is_err());
@@ -176,10 +183,10 @@ mod tests {
         };
 
         config.write_file(&path).unwrap();
-        let loaded = Config::read_file(&path).unwrap();
+        let loaded = Layer::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
-        assert_eq!(loaded.tags, vec!["NOTE".to_string()]);
+        assert_eq!(loaded.tags, Some(vec!["NOTE".to_string()]));
     }
 
     #[test]

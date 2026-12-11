@@ -1,0 +1,11 @@
+---
+source: tests/it/config.rs
+expression: "project.run(&[\"scan\"])"
+---
+exit: 0
+--- stdout
+src/lib.rs:3:4 [NOTE] keep in sync with docs
+
+Found 1 TODO item in 1 file (2 files scanned in [duration])
+  NOTE: 1
+--- stderr
