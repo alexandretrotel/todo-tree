@@ -1,9 +1,9 @@
 mod baseline;
 mod blame;
-mod since;
 
 use crate::domain::Report;
 use crate::error::Result;
+use crate::git;
 use baseline::Baseline;
 use std::path::Path;
 
@@ -24,7 +24,9 @@ impl PostScan {
 
     pub fn apply(&self, result: &mut Report) -> Result<()> {
         if let Some(since) = &self.since {
-            since::retain_changed(result, since)?;
+            let root = result.root().to_path_buf();
+            let changed = git::Repo::discover(&root)?.changed_lines(since)?;
+            result.retain(|path, item| changed.contains(&root.join(path), item.line));
         }
         if let Some(baseline) = &self.baseline {
             baseline.subtract(result);

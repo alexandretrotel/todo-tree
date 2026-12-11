@@ -1,20 +1,27 @@
-use crate::domain::Report;
+use super::run;
 use crate::error::{Error, Result};
-use crate::utils::git;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-pub fn retain_changed(result: &mut Report, since: &str) -> Result<()> {
-    let root = result.root().to_path_buf();
-    let changed = changed_lines(&git::repo_root(&root)?, since)?;
-    result.retain(|path, item| changed.contains(&root.join(path), item.line));
-    Ok(())
+#[derive(Debug, Default)]
+pub struct ChangedLines(HashMap<PathBuf, Vec<RangeInclusive<usize>>>);
+
+impl ChangedLines {
+    pub fn contains(&self, file: &Path, line: usize) -> bool {
+        self.0
+            .get(file)
+            .is_some_and(|ranges| ranges.iter().any(|r| r.contains(&line)))
+    }
+
+    fn add(&mut self, file: PathBuf, lines: RangeInclusive<usize>) {
+        self.0.entry(file).or_default().push(lines);
+    }
 }
 
-fn changed_lines(root: &Path, since: &str) -> Result<ChangedLines> {
-    let untracked = git::run(root, &["ls-files", "--others", "--exclude-standard", "-z"])?;
-    let diff = git::run(
+pub(super) fn changed_lines(root: &Path, since: &str) -> Result<ChangedLines> {
+    let untracked = run(root, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let diff = run(
         root,
         &[
             "diff",
@@ -38,21 +45,6 @@ fn changed_lines(root: &Path, since: &str) -> Result<ChangedLines> {
         changed.add(root.join(file), 1..=usize::MAX);
     }
     Ok(changed)
-}
-
-#[derive(Debug, Default)]
-struct ChangedLines(HashMap<PathBuf, Vec<RangeInclusive<usize>>>);
-
-impl ChangedLines {
-    fn contains(&self, file: &Path, line: usize) -> bool {
-        self.0
-            .get(file)
-            .is_some_and(|ranges| ranges.iter().any(|r| r.contains(&line)))
-    }
-
-    fn add(&mut self, file: PathBuf, lines: RangeInclusive<usize>) {
-        self.0.entry(file).or_default().push(lines);
-    }
 }
 
 fn parse_unified_diff(diff: &str, root: &Path) -> ChangedLines {

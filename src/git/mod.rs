@@ -1,8 +1,33 @@
+mod blame;
+mod diff;
+
+pub use blame::blame_file;
+pub use diff::ChangedLines;
+
 use crate::error::{Error, Result};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub fn repo_root(path: &Path) -> Result<PathBuf> {
+#[derive(Debug, Clone)]
+pub struct Repo {
+    root: PathBuf,
+}
+
+impl Repo {
+    pub fn discover(path: &Path) -> Result<Self> {
+        repo_root(path).map(|root| Self { root })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn changed_lines(&self, since: &str) -> Result<ChangedLines> {
+        diff::changed_lines(&self.root, since)
+    }
+}
+
+fn repo_root(path: &Path) -> Result<PathBuf> {
     let out =
         run(work_dir(path), &["rev-parse", "--show-toplevel"]).map_err(|error| match error {
             Error::GitCommand { .. } => Error::GitRepoNotFound {
@@ -18,7 +43,7 @@ pub fn repo_root(path: &Path) -> Result<PathBuf> {
         })
 }
 
-pub fn run(dir: &Path, args: &[&str]) -> Result<String> {
+fn run(dir: &Path, args: &[&str]) -> Result<String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -37,7 +62,7 @@ pub fn run(dir: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-pub fn work_dir(path: &Path) -> &Path {
+fn work_dir(path: &Path) -> &Path {
     if path.is_file() {
         path.parent().unwrap_or(path)
     } else {

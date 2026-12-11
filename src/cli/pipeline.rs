@@ -3,11 +3,11 @@ use super::suggest::closest_match;
 use crate::config::{Config, Overrides};
 use crate::domain::OutputFormat;
 use crate::domain::{Report, TagSet, default_tag_names};
+use crate::git;
 use crate::output::{HumanOptions, PrintOptions, Printer};
 use crate::parser::{ParserOptions, TodoParser};
 use crate::post_scan::PostScan;
 use crate::scanner::{ScanOptions, Scanner};
-use crate::utils::git;
 use anyhow::{Context, Result, bail};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::cell::Cell;
@@ -105,8 +105,9 @@ impl Pipeline {
         Ok(Printer::new(PrintOptions {
             format,
             repo_root: (format == OutputFormat::Sarif)
-                .then(|| git::repo_root(&self.path).ok())
-                .flatten(),
+                .then(|| git::Repo::discover(&self.path).ok())
+                .flatten()
+                .map(|repo| repo.root().to_path_buf()),
             human: HumanOptions {
                 colored,
                 show_summary: !quiet && format.is_human(),
