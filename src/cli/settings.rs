@@ -2,7 +2,7 @@ use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
 use crate::baseline::Baseline;
 use crate::config::{Config, Layer};
-use crate::domain::{OutputFormat, Report, SortOrder, TagSet, default_tag_names};
+use crate::domain::{OutputFormat, Report, SortOrder, Tag, TagSet, default_tag_names};
 use crate::error::{Error, Result};
 use crate::git::{self, Repo};
 use crate::render::{HumanOptions, PrintOptions, Printer};
@@ -117,7 +117,7 @@ impl Settings {
     }
 
     pub fn scan(&self) -> Result<Report> {
-        let mut report = scan_with_progress(&self.scanner, &self.root, show_progress(self.quiet))?;
+        let mut report = scan_with_progress(&self.scanner, &self.root, show_progress(self.quiet));
         if let (Some(since), Some(repo)) = (&self.since, &self.repo) {
             let changed = repo.changed_lines(since)?;
             let root = report.root().to_path_buf();
@@ -158,13 +158,13 @@ fn tag_typos(requested: &TagSet, known: &TagSet) -> Vec<(String, String)> {
         .iter()
         .filter(|tag| !known.contains(tag))
         .filter_map(|tag| {
-            let suggestion = closest_match(tag, known.iter().map(|known| known.as_str()))?;
+            let suggestion = closest_match(tag, known.iter().map(Tag::as_str))?;
             Some((tag.to_string(), suggestion.to_string()))
         })
         .collect()
 }
 
-fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Result<Report> {
+fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Report {
     if !enabled {
         return scanner.scan();
     }

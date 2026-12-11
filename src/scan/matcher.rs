@@ -140,7 +140,7 @@ fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
 fn build_prefilter(tags: &TagSet, options: MatchOptions) -> AhoCorasick {
     AhoCorasick::builder()
         .ascii_case_insensitive(options.ignore_case)
-        .build(tags.iter().map(|tag| tag.as_str()))
+        .build(tags.iter().map(Tag::as_str))
         .expect("tag literals always build an automaton")
 }
 

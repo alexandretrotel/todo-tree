@@ -25,7 +25,7 @@ pub fn priority_color(priority: Priority) -> AnsiColors {
 pub fn format_duration(duration: Duration) -> String {
     let ms = duration.as_millis();
     if ms < 1000 {
-        format!("{}ms", ms)
+        format!("{ms}ms")
     } else {
         format!("{:.2}s", ms as f64 / 1000.0)
     }

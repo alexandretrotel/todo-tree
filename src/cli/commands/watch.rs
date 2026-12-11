@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use std::sync::mpsc;
 use std::time::Duration;
 
-pub fn run(args: WatchArgs, global: &GlobalOptions) -> Result<Outcome> {
+pub fn run(args: &WatchArgs, global: &GlobalOptions) -> Result<Outcome> {
     let settings = Settings::resolve(&args.select, &args.output, global)?;
     if settings.printer.format() == OutputFormat::Sarif {
         return Err(Error::Usage(

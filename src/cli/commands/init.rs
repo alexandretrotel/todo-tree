@@ -6,7 +6,7 @@ use dialoguer::Confirm;
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
-pub fn run(args: InitArgs, global: &GlobalOptions) -> Result<Outcome> {
+pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
     let filename = args.format.local_file_name();
 
     let path = PathBuf::from(filename);

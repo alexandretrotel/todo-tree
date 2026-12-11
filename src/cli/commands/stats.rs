@@ -5,7 +5,7 @@ use crate::cli::settings::Settings;
 use crate::error::{Error, Result};
 use crate::render::stats;
 
-pub fn run(args: StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
+pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
     let settings = Settings::resolve(&args.select, &OutputArgs::default(), global)?;
     let result = settings.scan()?;
     settings.report_tag_typos(&result);

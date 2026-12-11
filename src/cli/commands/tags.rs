@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 use crate::render::tags;
 use std::path::Path;
 
-pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
+pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
     let current_dir = std::env::current_dir().map_err(Error::CurrentDir)?;
     let mut config = Config::resolve(&current_dir, global.config.as_deref())?;
     let target = global

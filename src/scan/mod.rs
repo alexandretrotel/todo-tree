@@ -5,7 +5,6 @@ pub use file_filter::{FileFilter, ScanOptions};
 pub use matcher::{MatchOptions, Matcher};
 
 use crate::domain::{Item, Report};
-use crate::error::Result;
 use ignore::WalkState;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -25,7 +24,7 @@ impl Scanner {
         &self.filter
     }
 
-    pub fn scan(&self) -> Result<Report> {
+    pub fn scan(&self) -> Report {
         let start = Instant::now();
         let root = self.filter.root();
         let base = if root.is_file() {
@@ -61,7 +60,7 @@ impl Scanner {
             result.add_file(path, items);
         }
         result.duration = start.elapsed();
-        Ok(result)
+        result
     }
 }
 
@@ -69,10 +68,11 @@ impl Scanner {
 mod tests {
     use super::*;
     use crate::domain::TagSet;
+    use crate::error::Result;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn temp_dir(name: &str) -> std::path::PathBuf {
+    fn temp_dir(name: &str) -> PathBuf {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
@@ -107,7 +107,7 @@ mod tests {
         fs::write(dir.join("b.rs"), "fn main() {}\n").unwrap();
 
         let result = scanner(&dir, ScanOptions::default())
-            .and_then(|s| s.scan())
+            .map(|s| s.scan())
             .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
@@ -120,7 +120,7 @@ mod tests {
     fn scan_errors_on_nonexistent_path() {
         let dir =
             std::env::temp_dir().join("todo_tree_scanner_test_missing_dir_definitely_not_here");
-        let result = scanner(&dir, ScanOptions::default()).and_then(|s| s.scan());
+        let result = scanner(&dir, ScanOptions::default()).map(|s| s.scan());
         assert!(result.is_err());
     }
 
@@ -132,7 +132,7 @@ mod tests {
         std::os::unix::fs::symlink(dir.join("does_not_exist.rs"), dir.join("dangling.rs")).unwrap();
 
         let result = scanner(&dir, ScanOptions::default())
-            .and_then(|s| s.scan())
+            .map(|s| s.scan())
             .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
@@ -149,7 +149,7 @@ mod tests {
             include: vec!["*.rs".to_string()],
             ..Default::default()
         };
-        let result = scanner(&dir, options).and_then(|s| s.scan()).unwrap();
+        let result = scanner(&dir, options).map(|s| s.scan()).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -165,7 +165,7 @@ mod tests {
             exclude: vec!["b.rs".to_string()],
             ..Default::default()
         };
-        let result = scanner(&dir, options).and_then(|s| s.scan()).unwrap();
+        let result = scanner(&dir, options).map(|s| s.scan()).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -179,7 +179,7 @@ mod tests {
             include: vec!["[".to_string()],
             ..Default::default()
         };
-        let result = scanner(&dir, options).and_then(|s| s.scan());
+        let result = scanner(&dir, options).map(|s| s.scan());
         let _ = fs::remove_dir_all(&dir);
 
         assert!(result.is_err());
@@ -191,7 +191,7 @@ mod tests {
         fs::write(dir.join(".hidden.rs"), "// TODO: hidden\n").unwrap();
 
         let result = scanner(&dir, ScanOptions::default())
-            .and_then(|s| s.scan())
+            .map(|s| s.scan())
             .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
@@ -207,7 +207,7 @@ mod tests {
             hidden: true,
             ..Default::default()
         };
-        let result = scanner(&dir, options).and_then(|s| s.scan()).unwrap();
+        let result = scanner(&dir, options).map(|s| s.scan()).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -225,7 +225,7 @@ mod tests {
             max_depth: 1,
             ..Default::default()
         };
-        let result = scanner(&dir, options).and_then(|s| s.scan()).unwrap();
+        let result = scanner(&dir, options).map(|s| s.scan()).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
@@ -237,7 +237,7 @@ mod tests {
         fs::write(dir.join("bad.rs"), [0xFF, 0xFE, 0xFD]).unwrap();
 
         let result = scanner(&dir, ScanOptions::default())
-            .and_then(|s| s.scan())
+            .map(|s| s.scan())
             .unwrap();
         let _ = fs::remove_dir_all(&dir);
 
@@ -257,8 +257,8 @@ mod tests {
         };
         let s = scanner(&dir, options).unwrap();
 
-        let first = s.scan().unwrap();
-        let second = s.scan().unwrap();
+        let first = s.scan();
+        let second = s.scan();
         let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(first.summary().total_count, 1);
@@ -273,7 +273,7 @@ mod tests {
         }
 
         let result = scanner(&dir, ScanOptions::default())
-            .and_then(|s| s.scan())
+            .map(|s| s.scan())
             .unwrap();
         let _ = fs::remove_dir_all(&dir);
 

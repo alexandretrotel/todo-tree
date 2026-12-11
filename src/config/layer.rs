@@ -48,27 +48,27 @@ impl Layer {
 mod tests {
     use super::*;
 
-    fn list(items: &[&str]) -> Option<Vec<String>> {
-        Some(items.iter().map(|item| item.to_string()).collect())
+    fn list(items: &[&str]) -> Vec<String> {
+        items.iter().map(ToString::to_string).collect()
     }
 
     #[test]
     fn merge_prefers_the_upper_layer() {
         let base = Layer {
-            tags: list(&["TODO"]),
+            tags: Some(list(&["TODO"])),
             format: Some(OutputFormat::Tree),
             ignore_case: Some(true),
             ..Layer::default()
         };
         let over = Layer {
-            tags: list(&["NOTE"]),
+            tags: Some(list(&["NOTE"])),
             format: Some(OutputFormat::Flat),
             ..Layer::default()
         };
 
         let merged = base.merge(over);
 
-        assert_eq!(merged.tags, list(&["NOTE"]));
+        assert_eq!(merged.tags, Some(list(&["NOTE"])));
         assert_eq!(merged.format, Some(OutputFormat::Flat));
         assert_eq!(merged.ignore_case, Some(true));
     }
@@ -76,22 +76,22 @@ mod tests {
     #[test]
     fn merge_appends_exclude_lists() {
         let base = Layer {
-            exclude: list(&["a/**"]),
+            exclude: Some(list(&["a/**"])),
             ..Layer::default()
         };
         let over = Layer {
-            exclude: list(&["b/**"]),
+            exclude: Some(list(&["b/**"])),
             ..Layer::default()
         };
 
-        assert_eq!(base.merge(over).exclude, list(&["a/**", "b/**"]));
+        assert_eq!(base.merge(over).exclude, Some(list(&["a/**", "b/**"])));
     }
 
     #[test]
     fn merge_with_empty_layer_is_identity() {
         let base = Layer {
-            tags: list(&["TODO"]),
-            exclude: list(&["a/**"]),
+            tags: Some(list(&["TODO"])),
+            exclude: Some(list(&["a/**"])),
             require_colon: Some(false),
             ..Layer::default()
         };

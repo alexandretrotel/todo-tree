@@ -2,6 +2,7 @@
 name = "todo-tree"
 version = "4.0.0"
 edition = "2024"
+rust-version = "1.91"
 authors = ["Alexandre Trotel"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/alexandretrotel/todo-tree"

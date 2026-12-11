@@ -40,12 +40,12 @@ pub fn main(bin_name: &'static str) -> ! {
 fn run(cli: &Cli, bin_name: &'static str) -> Result<Outcome> {
     let global = &cli.global;
     match cli.command.clone().unwrap_or_default() {
-        Command::Scan(args) => commands::scan::run(args, global),
-        Command::Watch(args) => commands::watch::run(args, global),
-        Command::Tags(args) => commands::tags::run(args, global),
-        Command::Init(args) => commands::init::run(args, global),
-        Command::Stats(args) => commands::stats::run(args, global),
-        Command::Completions(args) => commands::completions::run(args, bin_name),
+        Command::Scan(args) => commands::scan::run(&args, global),
+        Command::Watch(args) => commands::watch::run(&args, global),
+        Command::Tags(args) => commands::tags::run(&args, global),
+        Command::Init(args) => commands::init::run(&args, global),
+        Command::Stats(args) => commands::stats::run(&args, global),
+        Command::Completions(args) => Ok(commands::completions::run(&args, bin_name)),
         Command::Man => commands::man::run(bin_name),
     }
 }

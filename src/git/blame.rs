@@ -9,7 +9,7 @@ pub fn attach_blame(result: &mut Report) {
         .files()
         .map(|(path, items)| (root.join(path), items.iter().map(|i| i.line).collect()))
         .collect();
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
     let chunk = files.len().div_ceil(threads).max(1);
 
     let blamed: HashMap<&Path, HashMap<usize, Blame>> = std::thread::scope(|scope| {
