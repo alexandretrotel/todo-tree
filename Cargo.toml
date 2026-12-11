@@ -41,6 +41,7 @@ serde-sarif = "0.8"
 anyhow = "1.0.105"
 indicatif = "0.18"
 dialoguer = { version = "0.12", default-features = false }
+aho-corasick = "1.1"
 
 [profile.release]
 lto = true

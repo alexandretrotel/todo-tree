@@ -1109,6 +1109,7 @@ dependencies = [
 name = "todo-tree"
 version = "4.0.0"
 dependencies = [
+ "aho-corasick",
  "anyhow",
  "assert_cmd",
  "clap",

@@ -1,11 +1,14 @@
 use crate::domain::{Item, Priority, Tag, TagSet};
 use crate::error::{Error, Result};
-use memchr::{memchr2, memmem};
-use regex::{Regex, RegexBuilder};
+use aho_corasick::AhoCorasick;
+use memchr::{memchr, memchr_iter, memrchr};
+use regex::bytes::{Regex, RegexBuilder};
 use std::path::Path;
 
+const BINARY_SNIFF_LEN: usize = 8192;
+
 pub const DEFAULT_REGEX: &str =
-    r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?:(.*)"#;
+    r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?:((?-u:.)*)"#;
 
 #[derive(Debug, Clone, Copy)]
 pub struct MatchOptions<'a> {
@@ -27,67 +30,84 @@ impl Default for MatchOptions<'_> {
 #[derive(Debug, Clone)]
 pub struct Matcher {
     pattern: Option<Regex>,
+    prefilter: Option<AhoCorasick>,
     tags: TagSet,
-    case_sensitive: bool,
 }
 
 impl Matcher {
     pub fn new(tags: &TagSet, options: MatchOptions) -> Result<Self> {
-        let pattern = if tags.is_empty() {
-            None
-        } else {
-            Some(build_regex(tags, options)?)
-        };
+        if tags.is_empty() {
+            return Ok(Self {
+                pattern: None,
+                prefilter: None,
+                tags: tags.clone(),
+            });
+        }
         Ok(Self {
-            pattern,
+            pattern: Some(build_regex(tags, options)?),
+            prefilter: Some(build_prefilter(tags, options)),
             tags: tags.clone(),
-            case_sensitive: !options.ignore_case,
         })
     }
 
     pub fn parse_file(&self, path: &Path) -> std::io::Result<Vec<Item>> {
         let bytes = std::fs::read(path)?;
-
-        let mentions_tag = self
-            .tags
-            .iter()
-            .any(|tag| contains_tag(&bytes, tag.as_bytes(), self.case_sensitive));
-        if !mentions_tag {
+        if is_binary(&bytes) {
             return Ok(Vec::new());
         }
-
-        let content = String::from_utf8(bytes)
-            .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
-        Ok(self.parse_content(&content))
+        Ok(self.parse_content(&bytes))
     }
 
-    fn parse_content(&self, content: &str) -> Vec<Item> {
-        content
-            .lines()
-            .enumerate()
-            .filter_map(|(idx, line)| self.parse_line(line, idx + 1))
-            .collect()
+    fn parse_content(&self, content: &[u8]) -> Vec<Item> {
+        let Some(prefilter) = &self.prefilter else {
+            return Vec::new();
+        };
+        let mut items = Vec::new();
+        let mut line_number = 1;
+        let mut counted_to = 0;
+        let mut next_line_start = 0;
+        for hit in prefilter.find_iter(content) {
+            if hit.start() < next_line_start {
+                continue;
+            }
+            let start = memrchr(b'\n', &content[..hit.start()]).map_or(0, |i| i + 1);
+            let end =
+                memchr(b'\n', &content[hit.start()..]).map_or(content.len(), |i| hit.start() + i);
+            line_number += memchr_iter(b'\n', &content[counted_to..start]).count();
+            counted_to = start;
+            let line = &content[start..end];
+            if let Some(item) =
+                self.parse_line(line.strip_suffix(b"\r").unwrap_or(line), line_number)
+            {
+                items.push(item);
+            }
+            next_line_start = end + 1;
+        }
+        items
     }
 
-    fn parse_line(&self, line: &str, line_number: usize) -> Option<Item> {
+    fn parse_line(&self, line: &[u8], line_number: usize) -> Option<Item> {
         let captures = self.pattern.as_ref()?.captures(line)?;
         let tag_match = captures.get(2)?;
+        let matched = String::from_utf8_lossy(tag_match.as_bytes());
         let tag = self
             .tags
-            .canonical(tag_match.as_str())
+            .canonical(&matched)
             .cloned()
-            .unwrap_or_else(|| Tag::new(tag_match.as_str()));
+            .unwrap_or_else(|| Tag::new(matched));
 
         Some(Item {
             priority: Priority::from_tag(&tag),
             tag,
             message: captures
                 .get(4)
-                .map(|m| m.as_str().trim().to_string())
+                .map(|m| String::from_utf8_lossy(m.as_bytes()).trim().to_string())
                 .unwrap_or_default(),
             line: line_number,
             column: tag_match.start() + 1,
-            author: captures.get(3).map(|m| m.as_str().to_string()),
+            author: captures
+                .get(3)
+                .map(|m| String::from_utf8_lossy(m.as_bytes()).into_owned()),
             blame: None,
         })
     }
@@ -96,7 +116,7 @@ impl Matcher {
 fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
     let template = options.custom_pattern.unwrap_or(DEFAULT_REGEX);
     let template = if options.custom_pattern.is_none() && !options.require_colon {
-        template.replace(":(.*)", r"(?:\s*$|(?:(?::|\s+)(.*)))")
+        template.replace(":((?-u:.)*)", r"(?:\s*$|(?:(?::|\s+)((?-u:.)*)))")
     } else {
         template.to_string()
     };
@@ -117,31 +137,15 @@ fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
         })
 }
 
-fn contains_tag(haystack: &[u8], needle: &[u8], case_sensitive: bool) -> bool {
-    if needle.is_empty() || haystack.len() < needle.len() {
-        return false;
-    }
+fn build_prefilter(tags: &TagSet, options: MatchOptions) -> AhoCorasick {
+    AhoCorasick::builder()
+        .ascii_case_insensitive(options.ignore_case)
+        .build(tags.iter().map(|tag| tag.as_str()))
+        .expect("tag literals always build an automaton")
+}
 
-    if case_sensitive {
-        return memmem::find(haystack, needle).is_some();
-    }
-
-    let first = needle[0];
-    let (lower, upper) = (first.to_ascii_lowercase(), first.to_ascii_uppercase());
-
-    let mut offset = 0;
-    while let Some(pos) = memchr2(lower, upper, &haystack[offset..]) {
-        let start = offset + pos;
-        let end = start + needle.len();
-
-        if end <= haystack.len() && haystack[start..end].eq_ignore_ascii_case(needle) {
-            return true;
-        }
-
-        offset = start + 1;
-    }
-
-    false
+fn is_binary(bytes: &[u8]) -> bool {
+    memchr(0, &bytes[..bytes.len().min(BINARY_SNIFF_LEN)]).is_some()
 }
 
 #[cfg(test)]
@@ -190,15 +194,23 @@ mod tests {
         let parser = Matcher::new(&TagSet::default(), MatchOptions::default()).unwrap();
 
         assert!(parser.pattern.is_none());
-        assert!(parser.parse_line("// TODO: message", 1).is_none());
-        assert!(parser.parse_content("// TODO: message").is_empty());
+        assert!(
+            parser
+                .parse_line("// TODO: message".as_bytes(), 1)
+                .is_none()
+        );
+        assert!(
+            parser
+                .parse_content("// TODO: message".as_bytes())
+                .is_empty()
+        );
     }
 
     #[test]
     fn parse_line_with_custom_regex_extracts_basic_fields() {
         let parser = custom_parser(&tags(), true);
         let item = parser
-            .parse_line(" TODO: write more tests", 7)
+            .parse_line(" TODO: write more tests".as_bytes(), 7)
             .expect("expected TODO item");
 
         assert_eq!(item.tag, "TODO");
@@ -213,7 +225,7 @@ mod tests {
     fn parse_line_with_custom_regex_extracts_author() {
         let parser = custom_parser(&tags(), true);
         let item = parser
-            .parse_line(" FIXME(alice): handle edge case", 3)
+            .parse_line(" FIXME(alice): handle edge case".as_bytes(), 3)
             .expect("expected FIXME item");
 
         assert_eq!(item.tag, "FIXME");
@@ -228,7 +240,7 @@ mod tests {
     fn parse_line_trims_message() {
         let parser = custom_parser(&tags(), true);
         let item = parser
-            .parse_line(" TODO:   message with spaces   ", 1)
+            .parse_line(" TODO:   message with spaces   ".as_bytes(), 1)
             .expect("expected TODO item");
 
         assert_eq!(item.message, "message with spaces");
@@ -238,15 +250,23 @@ mod tests {
     fn case_sensitive_parser_rejects_wrong_case() {
         let parser = custom_parser(&tags(), true);
 
-        assert!(parser.parse_line(" todo: lower-case tag", 1).is_none());
-        assert!(parser.parse_line(" TODO: upper-case tag", 1).is_some());
+        assert!(
+            parser
+                .parse_line(" todo: lower-case tag".as_bytes(), 1)
+                .is_none()
+        );
+        assert!(
+            parser
+                .parse_line(" TODO: upper-case tag".as_bytes(), 1)
+                .is_some()
+        );
     }
 
     #[test]
     fn case_insensitive_parser_accepts_and_normalizes_tag() {
         let parser = custom_parser(&tags(), false);
         let item = parser
-            .parse_line(" todo: lower-case tag", 1)
+            .parse_line(" todo: lower-case tag".as_bytes(), 1)
             .expect("expected TODO item");
 
         assert_eq!(item.tag, "TODO");
@@ -260,7 +280,7 @@ mod tests {
         let parser = custom_parser(&tags, false);
 
         let item = parser
-            .parse_line(" todo: mixed case normalization", 1)
+            .parse_line(" todo: mixed case normalization".as_bytes(), 1)
             .expect("expected TODO item");
 
         assert_eq!(item.tag, "TODO");
@@ -277,7 +297,7 @@ nothing here
  fixme(bob): second task
  BUG: third task";
 
-        let items = parser.parse_content(content);
+        let items = parser.parse_content(content.as_bytes());
 
         assert_eq!(items.len(), 3);
 
@@ -351,18 +371,42 @@ ignore
     }
 
     #[test]
-    fn parse_file_still_errors_on_invalid_utf8_when_tag_bytes_present() {
+    fn parse_file_reads_invalid_utf8_lossily() {
         let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
         let path = temp_file_path("tag_present_invalid_utf8");
 
-        let mut content = b"TODO".to_vec();
-        content.extend_from_slice(&[0xFF, 0xFE, 0xFD]);
+        let mut content = b"// TODO: caf".to_vec();
+        content.extend_from_slice(&[0xE9, b'\n']);
         fs::write(&path, content).unwrap();
 
-        let result = parser.parse_file(&path);
+        let items = parser.parse_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
-        assert!(result.is_err());
+        assert_eq!(items[0].message, "caf\u{FFFD}");
+    }
+
+    #[test]
+    fn parse_file_skips_binary_files() {
+        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
+        let path = temp_file_path("binary");
+
+        fs::write(&path, b"\x00\x01// TODO: in binary\n").unwrap();
+
+        let items = parser.parse_file(&path).unwrap();
+        let _ = fs::remove_file(&path);
+
+        assert!(items.is_empty());
+    }
+
+    #[test]
+    fn parse_content_handles_crlf_line_endings() {
+        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
+
+        let items = parser.parse_content(b"// TODO: first\r\n// FIXME: second\r\n");
+
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[1].message, "second");
+        assert_eq!(items[1].line, 2);
     }
 
     #[test]
@@ -397,8 +441,16 @@ ignore
         )
         .unwrap();
 
-        assert!(parser.parse_line("// TODO missing colon", 1).is_none());
-        assert!(parser.parse_line("// TODO: has colon", 1).is_some());
+        assert!(
+            parser
+                .parse_line("// TODO missing colon".as_bytes(), 1)
+                .is_none()
+        );
+        assert!(
+            parser
+                .parse_line("// TODO: has colon".as_bytes(), 1)
+                .is_some()
+        );
     }
 
     #[test]
@@ -413,9 +465,9 @@ ignore
         )
         .unwrap();
 
-        let with_colon = parser.parse_line("// TODO: with colon", 1);
-        let with_space = parser.parse_line("// TODO with space", 2);
-        let bare_tag = parser.parse_line("// TODO", 3);
+        let with_colon = parser.parse_line("// TODO: with colon".as_bytes(), 1);
+        let with_space = parser.parse_line("// TODO with space".as_bytes(), 2);
+        let bare_tag = parser.parse_line("// TODO".as_bytes(), 3);
 
         assert!(with_colon.is_some(), "should match with colon");
         assert!(
@@ -449,11 +501,13 @@ ignore
         .unwrap();
 
         assert!(
-            parser.parse_line("// TODO.complete()", 4).is_none(),
+            parser
+                .parse_line("// TODO.complete()".as_bytes(), 4)
+                .is_none(),
             "tag followed by '.' must not match"
         );
         assert!(
-            parser.parse_line("// todoList", 5).is_none(),
+            parser.parse_line("// todoList".as_bytes(), 5).is_none(),
             "tag embedded in a word must not match"
         );
     }
@@ -471,7 +525,7 @@ ignore
         .unwrap();
 
         let item = parser
-            .parse_line("* TODO::module::fn", 6)
+            .parse_line("* TODO::module::fn".as_bytes(), 6)
             .expect("double-colon form should match current default regex behavior");
 
         assert_eq!(item.tag, "TODO");
@@ -492,7 +546,7 @@ ignore
         .unwrap();
 
         let item = parser
-            .parse_line("[todo]{alice}: custom format works", 10)
+            .parse_line("[todo]{alice}: custom format works".as_bytes(), 10)
             .expect("expected custom format to match");
 
         assert_eq!(item.tag, "TODO");
@@ -513,8 +567,8 @@ ignore
         )
         .unwrap();
 
-        let slash = parser.parse_line("// TODO: implement feature", 1);
-        let hash = parser.parse_line("# FIXME: fix the bug", 2);
+        let slash = parser.parse_line("// TODO: implement feature".as_bytes(), 1);
+        let hash = parser.parse_line("# FIXME: fix the bug".as_bytes(), 2);
 
         assert!(slash.is_some(), "default regex should match // TODO: ...");
         assert!(hash.is_some(), "default regex should match # FIXME: ...");
@@ -540,7 +594,7 @@ ignore
         .unwrap();
 
         let item = parser
-            .parse_line(":: TODO: refactor this", 1)
+            .parse_line(":: TODO: refactor this".as_bytes(), 1)
             .expect("line-start :: should match");
 
         assert_eq!(item.tag, "TODO");
@@ -559,7 +613,7 @@ ignore
         .unwrap();
 
         let item = parser
-            .parse_line("let x = 1; :: TODO: cleanup", 1)
+            .parse_line("let x = 1; :: TODO: cleanup".as_bytes(), 1)
             .expect(":: preceded by whitespace should match");
 
         assert_eq!(item.tag, "TODO");
@@ -578,17 +632,21 @@ ignore
         .unwrap();
 
         assert!(
-            parser.parse_line("use std::io::Error;", 1).is_none(),
+            parser
+                .parse_line("use std::io::Error;".as_bytes(), 1)
+                .is_none(),
             "scope resolution must not match"
         );
         assert!(
             parser
-                .parse_line("let x: std::io::TODO::Error = y;", 2)
+                .parse_line("let x: std::io::TODO::Error = y;".as_bytes(), 2)
                 .is_none(),
             "tag directly touching a preceding :: (no space) must not match"
         );
         assert!(
-            parser.parse_line("Foo::Bar::Baz::new()", 3).is_none(),
+            parser
+                .parse_line("Foo::Bar::Baz::new()".as_bytes(), 3)
+                .is_none(),
             "chained scope resolution with no tag must not match"
         );
     }

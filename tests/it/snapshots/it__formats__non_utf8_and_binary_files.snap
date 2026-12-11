@@ -4,7 +4,7 @@ expression: "project.run(&[\"scan\", \"--format\", \"flat\"])"
 ---
 exit: 0
 --- stdout
-blob.bin:1:6 [TODO] in binary
+latin1.txt:1:4 [TODO] caf�
 ok.rs:1:4 [TODO] visible
 
 Found 2 TODO items in 2 files (3 files scanned in [duration])
