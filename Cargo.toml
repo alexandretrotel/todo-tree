@@ -35,6 +35,11 @@ dialoguer = { version = "0.12", default-features = false }
 aho-corasick = "1.1"
 supports-color = "3"
 
+[dev-dependencies]
+assert_cmd = "2"
+insta = { version = "1", features = ["filters"] }
+tempfile = "3"
+
 [profile.release]
 lto = true
 codegen-units = 1
@@ -42,11 +47,6 @@ strip = true
 
 [target."cfg(unix)".dependencies]
 libc = "0.2"
-
-[dev-dependencies]
-assert_cmd = "2"
-insta = { version = "1", features = ["filters"] }
-tempfile = "3"
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/todo-tree-{ target }.tar.gz"
