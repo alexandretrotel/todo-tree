@@ -10,11 +10,5 @@ Removed tag: FIXME
 {
   "tags": [
     "TODO"
-  ],
-  "include": [],
-  "exclude": [],
-  "no_color": false,
-  "custom_pattern": null,
-  "ignore_case": false,
-  "require_colon": true
+  ]
 }

@@ -1,14 +1,19 @@
 use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::suggest::closest_match;
-use crate::config::{self, Config};
+use crate::config::{self, Config, Layer};
 use crate::domain::{Priority, default_tag_names};
 use crate::output::{paint, priority_color};
 use anyhow::{Result, bail};
 use owo_colors::Style;
+use std::path::Path;
 
 pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
     let current_dir = std::env::current_dir()?;
     let mut config = Config::resolve(&current_dir, global.config.as_deref())?;
+    let target = global
+        .config
+        .clone()
+        .unwrap_or_else(|| config::local_target(&current_dir));
     let status = |message: String| {
         if !global.quiet {
             println!("{message}");
@@ -21,7 +26,7 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
             status(format!("Tag already exists: {new_tag}"));
         } else {
             config.tags.push(new_tag.clone());
-            config.write_file(&config::local_target(&current_dir))?;
+            write_tags(&target, &config.tags)?;
             status(format!("Added tag: {new_tag}"));
         }
         return Ok(());
@@ -39,14 +44,14 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
                 None => bail!("Tag not found: '{remove_tag}'"),
             }
         }
-        config.write_file(&config::local_target(&current_dir))?;
+        write_tags(&target, &config.tags)?;
         status(format!("Removed tag: {remove_tag}"));
         return Ok(());
     }
 
     if args.reset {
         config.tags = default_tag_names();
-        config.write_file(&config::local_target(&current_dir))?;
+        write_tags(&target, &config.tags)?;
         status("Tags reset to defaults".to_string());
         return Ok(());
     }
@@ -71,5 +76,16 @@ pub fn run(args: TagsArgs, global: &GlobalOptions) -> Result<()> {
         println!("  - {}", paint(tag, Style::new().color(color)));
     }
 
+    Ok(())
+}
+
+fn write_tags(target: &Path, tags: &[String]) -> Result<()> {
+    let mut layer = if target.exists() {
+        Layer::read_file(target)?
+    } else {
+        Layer::default()
+    };
+    layer.tags = Some(tags.to_vec());
+    layer.write_file(target)?;
     Ok(())
 }

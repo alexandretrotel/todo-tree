@@ -25,11 +25,5 @@ exit: 0
     "PERF",
     "TEST",
     "IDEA"
-  ],
-  "include": [],
-  "exclude": [],
-  "no_color": false,
-  "custom_pattern": null,
-  "ignore_case": false,
-  "require_colon": true
+  ]
 }

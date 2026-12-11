@@ -2,6 +2,7 @@ use super::{Config, Layer};
 use crate::error::{Error, Result};
 use figment::Figment;
 use figment::providers::{Format, Json, Toml};
+use serde::Serialize;
 use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,21 +56,28 @@ impl Layer {
             source: Box::new(source),
         })
     }
+
+    pub fn write_file(&self, path: &Path) -> Result<()> {
+        write_file(self, path)
+    }
 }
 
 impl Config {
     pub fn write_file(&self, path: &Path) -> Result<()> {
-        let content = match ConfigFormat::from_extension(path) {
-            Some(ConfigFormat::Toml) => toml::to_string_pretty(self).map_err(|e| e.to_string()),
-            _ => serde_json::to_string_pretty(self).map_err(|e| e.to_string()),
-        }
-        .map_err(Error::SerializeConfig)?;
-
-        std::fs::write(path, content).map_err(|source| Error::Write {
-            path: path.to_path_buf(),
-            source,
-        })
+        write_file(self, path)
     }
+}
+
+fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
+    let content = match ConfigFormat::from_extension(path) {
+        Some(ConfigFormat::Toml) => toml::to_string_pretty(value).map_err(|e| e.to_string()),
+        _ => serde_json::to_string_pretty(value).map_err(|e| e.to_string()),
+    }
+    .map_err(Error::SerializeConfig)?;
+    std::fs::write(path, content).map_err(|source| Error::Write {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 #[cfg(test)]

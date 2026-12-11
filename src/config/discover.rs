@@ -5,7 +5,9 @@ const LOCAL_CONFIG_NAMES: [&str; 3] = [".todorc", ".todorc.json", ".todorc.toml"
 const GLOBAL_CONFIG_NAMES: [&str; 2] = ["config.json", "config.toml"];
 
 pub fn local_target(dir: &Path) -> PathBuf {
-    local_config(dir).unwrap_or_else(|| dir.join(".todorc.json"))
+    dir.ancestors()
+        .find_map(local_config)
+        .unwrap_or_else(|| dir.join(".todorc.json"))
 }
 
 pub(super) fn files(start: &Path) -> Vec<PathBuf> {
