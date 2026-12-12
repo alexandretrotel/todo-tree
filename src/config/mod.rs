@@ -9,7 +9,7 @@ use crate::error::Result;
 use serde::Serialize;
 use std::path::Path;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Serialize)]
 pub struct Config {
     pub tags: Vec<String>,
     pub include: Vec<String>,

@@ -2,7 +2,7 @@ use crate::domain::Report;
 use crate::error::Result;
 use crate::render::plural;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
     Clean,
     FailOn(String),

@@ -1,4 +1,4 @@
-use super::{Item, Tag, UnixTime};
+use super::{Item, Priority, Tag, UnixTime};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -49,7 +49,7 @@ pub enum ColorMode {
     Never,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct Report {
     pub files_scanned: usize,
     root: PathBuf,
@@ -153,7 +153,7 @@ impl Report {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Default)]
 pub struct Summary {
     pub total_count: usize,
     pub files_with_todos: usize,
@@ -193,7 +193,9 @@ impl Summary {
 fn sort_items<T>(items: &mut [T], order: SortOrder, item: impl Fn(&T) -> &Item) {
     match order {
         SortOrder::File => {}
-        SortOrder::Priority => items.sort_by_key(|entry| std::cmp::Reverse(item(entry).priority())),
+        SortOrder::Priority => {
+            items.sort_by_key(|entry| std::cmp::Reverse(Priority::from_tag(&item(entry).tag)))
+        }
         SortOrder::Age => items.sort_by_key(|entry| {
             item(entry)
                 .blame

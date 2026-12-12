@@ -10,7 +10,7 @@ const BINARY_SNIFF_LEN: usize = 8192;
 const DEFAULT_REGEX: &str =
     r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?:((?-u:.)*)"#;
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Clone, Copy, Default)]
 pub struct MatchOptions<'a> {
     pub ignore_case: bool,
     pub optional_colon: bool,

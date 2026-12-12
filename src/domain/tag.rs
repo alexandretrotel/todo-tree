@@ -23,7 +23,7 @@ const DEFAULT_TAGS: &[(&str, Priority)] = &[
     ("IDEA", Priority::Low),
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(transparent)]
 pub struct Tag(String);
 
@@ -57,19 +57,13 @@ impl Borrow<str> for Tag {
     }
 }
 
-impl From<Tag> for String {
-    fn from(tag: Tag) -> Self {
-        tag.0
-    }
-}
-
 impl PartialEq<&str> for Tag {
     fn eq(&self, other: &&str) -> bool {
         self.0 == *other
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct TagSet(Vec<Tag>);
 
 impl TagSet {
@@ -101,7 +95,7 @@ impl TagSet {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Priority {
     Low,
     Medium,
@@ -116,17 +110,6 @@ impl Priority {
             .iter()
             .find(|(name, _)| *name == tag)
             .map_or(Priority::Medium, |(_, priority)| *priority)
-    }
-}
-
-impl fmt::Display for Priority {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Priority::Critical => "Critical",
-            Priority::High => "High",
-            Priority::Medium => "Medium",
-            Priority::Low => "Low",
-        })
     }
 }
 
@@ -200,14 +183,6 @@ mod tests {
     #[test]
     fn from_tag_defaults_unknown_to_medium() {
         assert_eq!(Priority::from_tag("CUSTOM"), Priority::Medium);
-    }
-
-    #[test]
-    fn display_matches_variant() {
-        assert_eq!(Priority::Critical.to_string(), "Critical");
-        assert_eq!(Priority::High.to_string(), "High");
-        assert_eq!(Priority::Medium.to_string(), "Medium");
-        assert_eq!(Priority::Low.to_string(), "Low");
     }
 
     #[test]

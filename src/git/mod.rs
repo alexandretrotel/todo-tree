@@ -9,7 +9,7 @@ use crate::fs::dir_of;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Repo {
     root: PathBuf,
 }
