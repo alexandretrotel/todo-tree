@@ -27,7 +27,6 @@ owo-colors = "4.4"
 thiserror = "2"
 strsim = "0.11"
 indicatif = "0.18"
-dialoguer = { version = "0.12", default-features = false }
 aho-corasick = "1.1"
 supports-color = "3"
 

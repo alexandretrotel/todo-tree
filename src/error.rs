@@ -15,7 +15,7 @@ pub enum Error {
     #[error("Failed to write output")]
     Output(#[source] std::io::Error),
     #[error("Failed to read confirmation")]
-    Prompt(#[source] dialoguer::Error),
+    Prompt(#[source] std::io::Error),
     #[error("Failed to start file watcher")]
     WatchStart(#[source] notify_debouncer_mini::notify::Error),
     #[error("Failed to watch {}", path.display())]

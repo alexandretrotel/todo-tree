@@ -2,8 +2,7 @@ use crate::cli::args::{GlobalOptions, InitArgs};
 use crate::cli::exit::Outcome;
 use crate::config::{self, Config};
 use crate::error::{Error, Result};
-use dialoguer::Confirm;
-use std::io::IsTerminal;
+use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 
 const SETTINGS_HELP: &str = "
@@ -30,18 +29,16 @@ pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
 }
 
 fn confirm_overwrite(filename: &str, no_input: bool) -> Result<bool> {
-    if no_input || !std::io::stdin().is_terminal() {
+    if no_input || !io::stdin().is_terminal() {
         return Err(Error::Usage(format!(
             "Config file {filename} already exists. Use --force to overwrite."
         )));
     }
 
-    let overwrite = Confirm::new()
-        .with_prompt(format!("Config file {filename} already exists. Overwrite?"))
-        .default(false)
-        .interact()
-        .map_err(Error::Prompt)?;
-
+    eprint!("Config file {filename} already exists. Overwrite? [y/N] ");
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer).map_err(Error::Prompt)?;
+    let overwrite = matches!(answer.trim().to_lowercase().as_str(), "y" | "yes");
     if !overwrite {
         println!("Aborted.");
     }
