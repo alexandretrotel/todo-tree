@@ -18,8 +18,7 @@ pub struct Settings {
     root: PathBuf,
     pub print_options: PrintOptions,
     scanner: Scanner,
-    repo: Option<Repo>,
-    since: Option<String>,
+    since: Option<(String, Repo)>,
     baseline: Option<Baseline>,
     blame: bool,
     sort: SortOrder,
@@ -41,8 +40,8 @@ impl Settings {
         let config = Config::resolve(&root, global.config.as_deref())?;
         let known_tags = TagSet::new(&config.tags).with(&TagSet::new(&default_tag_names()));
         let config = config.apply(Layer {
-            tags: select.tags.clone().filter(|tags| !tags.is_empty()),
-            include: select.include.clone().filter(|include| !include.is_empty()),
+            tags: select.tags.clone(),
+            include: select.include.clone(),
             exclude: select.exclude.clone(),
             format: output.format,
             no_color: global.no_color.then_some(true),
@@ -57,9 +56,9 @@ impl Settings {
 
         let format = config.format.unwrap_or(OutputFormat::Tree);
         if output.group_by_tag && format != OutputFormat::Tree {
+            let name = format!("{format:?}").to_lowercase();
             return Err(Error::Usage(format!(
-                "--group-by-tag only applies to the tree format, but the output format is {}",
-                format!("{format:?}").to_lowercase()
+                "--group-by-tag only applies to the tree format, but the output format is {name}"
             )));
         }
 
@@ -92,7 +91,7 @@ impl Settings {
             repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
             human: HumanOptions {
                 colored: super::stdout_colored(config.no_color),
-                show_summary: !global.quiet && format == OutputFormat::Tree,
+                show_summary: !global.quiet,
                 group_by_tag: output.group_by_tag,
             },
         };
@@ -101,10 +100,9 @@ impl Settings {
             scanner: Scanner::new(matcher, filter),
             root,
             print_options,
-            repo,
-            since: select.since.clone(),
+            since: select.since.clone().zip(repo),
             baseline,
-            blame: output.wants_blame(),
+            blame: output.blame || output.sort == SortOrder::Age,
             sort: output.sort,
             quiet: global.quiet,
             tag_typos,
@@ -114,7 +112,7 @@ impl Settings {
     pub fn scan(&self) -> Result<Report> {
         let mut report = scan_with_progress(&self.scanner, &self.root, self.quiet);
         self.report_tag_typos(&report);
-        if let (Some(since), Some(repo)) = (&self.since, &self.repo) {
+        if let Some((since, repo)) = &self.since {
             let changed = repo.changed_lines(since)?;
             let root = report.root().to_path_buf();
             report.retain(|path, item| changed.contains(&root.join(path), item.line));

@@ -146,12 +146,6 @@ pub struct OutputArgs {
     pub group_by_tag: bool,
 }
 
-impl OutputArgs {
-    pub fn wants_blame(&self) -> bool {
-        self.blame || self.sort == SortOrder::Age
-    }
-}
-
 #[derive(Args, Default)]
 pub struct FailOnArgs {
     #[arg(
