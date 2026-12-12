@@ -5,10 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## todo-tree-5.0.0
+
+Fewer ways to do the same thing: one JSON config file, flag names shared with ripgrep and fd, lint-style exit codes, and no features that `--since` or other tools already cover.
+
+### Breaking Changes
+
+- Flags follow ripgrep and fd:
+  - `-i` is now `--ignore-case`. `--include` has no short form.
+  - `-e` for `--exclude` is now `-E`.
+  - `--depth` is renamed `--max-depth` (still `-d`).
+  - `--follow-links` is renamed `--follow` (`-L`).
+  - `--no-color` and the `no_color` config key are replaced by `--color <auto|always|never>` and `"color"`. `NO_COLOR` and `CLICOLOR_FORCE` still apply in `auto`.
+- `--no-require-colon` and the `require_colon` config key are replaced by `--optional-colon` and `optional_colon` (default `false`). Replace `"require_colon": false` with `"optional_colon": true`.
+- `--group-by-tag` is replaced by `--group-by <file|tag>` (default `file`).
+- Exit codes follow the lint-tool convention: `0` when nothing matched `--fail-on`, `1` when `--fail-on` matched, `2` for any error (usage, config, I/O or git). Before, `--fail-on` exited `5`, config errors `3`, I/O errors `4`, and other errors `1`.
+- Config is a single JSON file: the nearest `.todorc.json`, or the file given with `--config`. CLI flags override it, and nothing else is read, so a scan gives the same result on every machine.
+  - The global config (`$XDG_CONFIG_HOME/todo-tree/config.{json,toml}` or the platform config directory) is no longer read. Use a shell alias or `--config` for per-user defaults.
+  - TOML config is removed: `.todorc.toml` is no longer read and `tt init --format` is gone. Convert the file to `.todorc.json`.
+  - An extensionless `.todorc` is no longer recognized. Rename it to `.todorc.json`.
+  - `TODO_TREE_*` environment variables are no longer read. Pass the matching flag instead (`--tags`, `--format`, `--exclude`, ...). `NO_COLOR` still works.
+  - List keys (`tags`, `include`, `exclude`) must be JSON arrays. A comma-separated string is an error. Flags must be `true` or `false`.
+- The `flat` output format is removed (`--format flat` and `"format": "flat"`). `tree` is the human format and `json`/`sarif` the machine formats. For one `path:line:col` line per item, use `--group-by tag`. To script, use `--format json`, for example `tt scan --format json | jq -r '.files[] | .path as $p | .items[] | "\($p):\(.line) [\(.tag)] \(.message)"'`.
+- `scan --format json` prints only `files`. The `summary` object is gone; use `stats --format json` for counts. Items no longer have a `priority` field.
+- `--depth 0` (now `--max-depth 0`) scans only the given directory instead of meaning "unlimited". Omit `--max-depth` for no limit.
+
+### Removed
+
+- `watch` (and its `w` alias). Re-run `tt scan` instead, for example from your editor or a file watcher such as `watchexec -e rs tt scan`.
+- `--baseline`. To fail CI only on new TODOs, use `tt scan --since origin/main --fail-on TODO,FIXME`.
+- `--sort line`: items within a file were already in line order, so it produced the same output as `--sort file`.
+- `--verbose`/`-v`. Errors already print their full cause chain.
+- `--no-input`. `init` never prompts when stdin is not a terminal, and `--force` overwrites without asking.
+- `FORCE_COLOR`. Use `CLICOLOR_FORCE=1` to force colors when output is not a terminal.
+- The settings list printed by `init`. See the README for the config keys.
+- The "Scanning..." progress indicator shown on stderr for scans longer than a second.
+
+### Added
+
+- `group_by`, `hidden`, `follow` and `max_depth` config keys, matching `--group-by`, `--hidden`, `--follow` and `--max-depth`.
+- `-H` as a short form of `--hidden`.
+
+### Fixed
+
+- `tags --add`, `--remove` and `--reset` edit only the tags of the nearest `.todorc.json` (or `--config`). They used to write the whole resolved config into it, and created a new file when run from a subdirectory.
+- `tags` honors `--color`. It used to read only the config file.
+- `--group-by tag` honors `--sort`. It used to always list items in path order.
+- An unset `custom_pattern` is no longer written to the config as `null`.
+- An invalid `.todorc.json` in a parent directory is reported as an error instead of being skipped silently, the same as one in the scanned directory.
+- The `Examples` heading in `--help` no longer prints raw escape codes.
 
 ### Changed
 
+- Scanning is about twice as fast. Files that are not valid UTF-8 are read lossily instead of being skipped, and files with a NUL byte in their first 8 KiB are skipped as binary.
+- A misspelled `--tags` value is reported up front as `Unknown tag 'FIXM' (did you mean 'FIXME'?)` instead of after the scan as `No matches for tag ...`.
+- `stats --format json` lists `total_count`, `files_with_todos`, `files_scanned`, `items_per_file`, `tag_counts` and `duration_ms`, in that order.
+- The tree format shows the author before the message (`[L1] TODO: (bob) message`), the same as `--group-by tag`. It used to appear after the tag (`[L1] TODO (bob): message`).
+- Building from source needs Rust 1.91 or newer.
 - CI checks for unused dependencies with `cargo-shear` instead of `cargo-machete`.
 
 ## todo-tree-4.0.0

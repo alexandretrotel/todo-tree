@@ -1,46 +1,37 @@
 [package]
 name = "todo-tree"
-version = "4.0.0"
+version = "5.0.0"
 edition = "2024"
+rust-version = "1.91"
 authors = ["Alexandre Trotel"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/alexandretrotel/todo-tree"
 description = "A CLI tool to find and display TODO-style comments in your codebase"
-readme = "README.md"
 keywords = ["todo", "cli", "developer-tools", "productivity"]
 categories = ["command-line-utilities", "development-tools"]
 default-run = "todo-tree"
-include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE", "CHANGELOG.md"]
-
-[[bin]]
-name = "todo-tree"
-path = "src/main.rs"
-
-[[bin]]
-name = "tt"
-path = "src/bin/tt.rs"
+include = ["src/", "LICENSE", "CHANGELOG.md"]
 
 [dependencies]
-clap = { version = "4.6", features = ["derive", "env"] }
+clap = { version = "4.6", features = ["derive"] }
 clap_complete = "4.6"
 clap_mangen = "0.3"
 regex = "1.13"
 ignore = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-toml = "1"
 supports-hyperlinks = "3.2"
 memchr = "2.8"
-notify-debouncer-mini = "0.8"
-directories = "6"
-owo-colors = { version = "4.4", features = ["supports-colors"] }
 thiserror = "2"
-figment = { version = "0.10", features = ["env", "json", "toml"] }
 strsim = "0.11"
-serde-sarif = "0.8"
-anyhow = "1.0.105"
-indicatif = "0.18"
-dialoguer = { version = "0.12", default-features = false }
+aho-corasick = "1.1"
+anstream = "1.0"
+anstyle = "1.0"
+
+[dev-dependencies]
+assert_cmd = "2"
+insta = { version = "1", features = ["filters"] }
+tempfile = "3"
 
 [profile.release]
 lto = true

@@ -1,0 +1,19 @@
+---
+source: tests/it/formats.rs
+expression: "Project::sample().run(&[\"stats\"])"
+---
+exit: 0
+--- stdout
+TODO statistics
+  Total items:        5
+  Files with TODOs:   3
+  Files scanned:      4
+  Scan time:          [duration]
+  Avg items per file: 1.67
+
+By tag
+  TODO        2 ( 40.0%) ████████░░░░░░░░░░░░
+  FIXME       1 ( 20.0%) ████░░░░░░░░░░░░░░░░
+  HACK        1 ( 20.0%) ████░░░░░░░░░░░░░░░░
+  NOTE        1 ( 20.0%) ████░░░░░░░░░░░░░░░░
+--- stderr

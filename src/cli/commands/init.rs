@@ -1,49 +1,35 @@
-use crate::cli::args::{ConfigFormat, GlobalOptions, InitArgs};
-use crate::config::Config;
-use anyhow::{Result, bail};
-use dialoguer::Confirm;
-use std::io::IsTerminal;
+use crate::cli::args::GlobalOptions;
+use crate::config::{self, Config};
+use crate::error::{Error, Result};
+use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 
-pub fn run(args: InitArgs, global: &GlobalOptions) -> Result<()> {
-    let filename = match args.format {
-        ConfigFormat::Json => ".todorc.json",
-        ConfigFormat::Toml => ".todorc.toml",
-    };
-
+pub fn run(force: bool, global: &GlobalOptions) -> Result<()> {
+    let filename = config::FILE_NAME;
     let path = PathBuf::from(filename);
 
-    if path.exists() && !args.force && !confirm_overwrite(filename, global.no_input)? {
+    if path.exists() && !force && !confirm_overwrite(filename)? {
         return Ok(());
     }
 
-    let config = Config::default();
-    config.save(&path)?;
-
-    if global.quiet {
-        return Ok(());
+    config::write_file(&Config::default(), &path)?;
+    if !global.quiet {
+        println!("Created configuration file: {filename}");
     }
-    println!("Created configuration file: {filename}");
-    println!("\nYou can customize the following settings:");
-    println!("  - tags: List of tags to search for");
-    println!("  - include: File patterns to include");
-    println!("  - exclude: File patterns to exclude");
-    println!("  - format: Default output format (tree, flat, json or sarif)");
-    println!("  - no_color: Disable colored output");
-
     Ok(())
 }
 
-fn confirm_overwrite(filename: &str, no_input: bool) -> Result<bool> {
-    if no_input || !std::io::stdin().is_terminal() {
-        bail!("Config file {filename} already exists. Use --force to overwrite.");
+fn confirm_overwrite(filename: &str) -> Result<bool> {
+    if !io::stdin().is_terminal() {
+        return Err(Error::Usage(format!(
+            "Config file {filename} already exists. Use --force to overwrite."
+        )));
     }
 
-    let overwrite = Confirm::new()
-        .with_prompt(format!("Config file {filename} already exists. Overwrite?"))
-        .default(false)
-        .interact()?;
-
+    eprint!("Config file {filename} already exists. Overwrite? [y/N] ");
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer).map_err(Error::Prompt)?;
+    let overwrite = matches!(answer.trim().to_lowercase().as_str(), "y" | "yes");
     if !overwrite {
         println!("Aborted.");
     }

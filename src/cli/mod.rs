@@ -1,65 +1,80 @@
 mod args;
 mod commands;
-mod exit_code;
-mod fail_on;
-mod pipeline;
+mod exit;
+mod settings;
 mod suggest;
 
-use anyhow::{Error, Result};
-use args::{Cli, Command};
-use clap::Parser;
-use exit_code::ExitCode;
-use owo_colors::{OwoColorize, Stream, Style};
-use std::sync::atomic::{AtomicBool, Ordering};
-
-static VERBOSE: AtomicBool = AtomicBool::new(false);
+use crate::domain::ColorMode;
+use crate::error::{Error, Result};
+use crate::render::{AnsiColor, paint};
+use anstream::stream::RawStream;
+use anstream::{AutoStream, ColorChoice};
+use args::{Cli, Command, GlobalOptions, ScanArgs};
+use clap::{CommandFactory, Parser};
+use exit::exit_code;
+use std::error::Error as _;
+use std::io::{self, Write};
 
 pub fn main(bin_name: &'static str) -> ! {
-    let result = run(bin_name);
-    if let Err(report) = &result {
-        report_error(report);
-    }
-    std::process::exit(ExitCode::for_result(&result) as i32);
-}
-
-fn run(bin_name: &'static str) -> Result<()> {
     #[cfg(unix)]
     unsafe {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
 
-    let mut cli = Cli::parse();
-
-    if std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()) {
-        cli.global.no_color = true;
+    let cli = Cli::parse();
+    let command = cli.command.unwrap_or(Command::Scan(ScanArgs::default()));
+    let result = run(command, &cli.global, bin_name);
+    let colored = colored(cli.global.color.unwrap_or_default(), &io::stderr());
+    if let Err(error) = &result {
+        eprintln!("{} {error}", error_label(colored));
+        for cause in std::iter::successors(error.source(), |&cause| cause.source()) {
+            eprintln!("  caused by: {cause}");
+        }
     }
-    if cli.global.no_color {
-        owo_colors::set_override(false);
-    }
-    VERBOSE.store(cli.global.verbose, Ordering::Relaxed);
+    std::process::exit(exit_code(&result));
+}
 
-    let global = &cli.global;
-    match cli.command.clone().unwrap_or_default() {
-        Command::Scan(args) => commands::scan::run(args, global),
-        Command::Watch(args) => commands::watch::run(args, global),
-        Command::Tags(args) => commands::tags::run(args, global),
-        Command::Init(args) => commands::init::run(args, global),
-        Command::Stats(args) => commands::stats::run(args, global),
-        Command::Completions(args) => commands::completions::run(args, bin_name),
-        Command::Man => commands::man::run(bin_name),
+pub fn stdout_colored(mode: ColorMode) -> bool {
+    colored(mode, &io::stdout())
+}
+
+fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Result<()> {
+    match command {
+        Command::Scan(args) => {
+            let (scan, print_options) = settings::resolve(&args.select, &args.output, global)?;
+            let report = scan.run()?;
+            let mut stdout = io::BufWriter::new(io::stdout().lock());
+            print_options
+                .write(&mut stdout, &report)
+                .and_then(|()| stdout.flush())
+                .map_err(Error::Output)?;
+            exit::fail_on(&report, args.fail_on.tags.as_deref())
+        }
+        Command::Tags(args) => commands::tags::run(&args, global),
+        Command::Init { force } => commands::init::run(force, global),
+        Command::Stats(args) => commands::stats::run(&args, global),
+        Command::Completions { shell } => {
+            clap_complete::generate(shell, &mut Cli::command(), bin_name, &mut io::stdout());
+            Ok(())
+        }
+        Command::Man => {
+            let cmd = Cli::command().bin_name(bin_name).name(bin_name);
+            clap_mangen::Man::new(cmd)
+                .render(&mut io::stdout())
+                .map_err(Error::Output)?;
+            Ok(())
+        }
     }
 }
 
-fn report_error(report: &Error) {
-    let backtrace = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
-    let label = "error:".if_supports_color(Stream::Stderr, |t| t.style(Style::new().red().bold()));
-    if VERBOSE.load(Ordering::Relaxed) || backtrace {
-        eprintln!("{label} {report:?}");
-        return;
-    }
+fn error_label(colored: bool) -> String {
+    paint("error:", AnsiColor::Red.on_default().bold(), colored)
+}
 
-    eprintln!("{label} {report}");
-    for cause in report.chain().skip(1) {
-        eprintln!("  caused by: {cause}");
+fn colored<S: RawStream>(mode: ColorMode, stream: &S) -> bool {
+    match mode {
+        ColorMode::Auto => AutoStream::choice(stream) != ColorChoice::Never,
+        ColorMode::Always => true,
+        ColorMode::Never => false,
     }
 }

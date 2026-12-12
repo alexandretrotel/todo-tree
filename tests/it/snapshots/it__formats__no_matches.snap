@@ -1,0 +1,10 @@
+---
+source: tests/it/formats.rs
+expression: "Project::new().file(\"a.rs\", \"fn main() {}\\n\").run(&[\"scan\"])"
+---
+exit: 0
+--- stdout
+No TODO items found.
+
+Found 0 TODO items in 0 files (1 file scanned in [duration])
+--- stderr

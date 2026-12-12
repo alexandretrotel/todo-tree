@@ -1,0 +1,14 @@
+---
+source: tests/it/config.rs
+expression: "project.run(&[\"scan\"])"
+---
+exit: 0
+--- stdout
+├── .hidden/a.rs (1)
+│   └── [L1] TODO: in a hidden directory
+└── b.rs (1)
+    └── [L1] FIXME: without colon
+
+Found 2 TODO items in 2 files (3 files scanned in [duration])
+  FIXME: 1, TODO: 1
+--- stderr

@@ -1,13 +1,11 @@
-mod baseline;
 mod cli;
 mod config;
+mod domain;
 mod error;
+mod fs;
 mod git;
-mod model;
-mod parser;
-mod paths;
 mod render;
-mod scanner;
+mod scan;
 
 #[doc(hidden)]
 pub use cli::main;

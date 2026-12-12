@@ -1,0 +1,22 @@
+---
+source: tests/it/config.rs
+expression: "project.run(&[\"scan\"])"
+---
+exit: 0
+--- stdout
+{
+  "files": [
+    {
+      "path": "src/lib.rs",
+      "items": [
+        {
+          "tag": "HACK",
+          "message": "temporary workaround",
+          "line": 1,
+          "column": 4
+        }
+      ]
+    }
+  ]
+}
+--- stderr

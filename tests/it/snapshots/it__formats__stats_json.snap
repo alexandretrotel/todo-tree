@@ -1,0 +1,20 @@
+---
+source: tests/it/formats.rs
+expression: "Project::sample().run(&[\"stats\", \"--format\", \"json\"])"
+---
+exit: 0
+--- stdout
+{
+  "total_count": 5,
+  "files_with_todos": 3,
+  "files_scanned": 4,
+  "items_per_file": 1.6666666666666667,
+  "tag_counts": {
+    "FIXME": 1,
+    "HACK": 1,
+    "NOTE": 1,
+    "TODO": 2
+  },
+  "duration_ms": [duration]
+}
+--- stderr

@@ -1,0 +1,16 @@
+---
+source: tests/it/select.rs
+expression: "Project::sample().run(&[\"scan\", \"--tags\", \"todo,hack\"])"
+---
+exit: 0
+--- stdout
+├── scripts/build.py (1)
+│   └── [L1] TODO: cache downloads
+├── src/lib.rs (1)
+│   └── [L1] HACK: temporary workaround
+└── src/main.rs (1)
+    └── [L2] TODO: wire up args
+
+Found 3 TODO items in 3 files (4 files scanned in [duration])
+  TODO: 2, HACK: 1
+--- stderr

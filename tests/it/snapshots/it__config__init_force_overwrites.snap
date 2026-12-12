@@ -1,0 +1,36 @@
+---
+source: tests/it/config.rs
+expression: "format!(\"{output}=== .todorc.json\\n{}\", project.read(\".todorc.json\"))"
+---
+exit: 0
+--- stdout
+--- stderr
+=== .todorc.json
+{
+  "tags": [
+    "TODO",
+    "WIP",
+    "MAYBE",
+    "FIXME",
+    "BUG",
+    "ERROR",
+    "HACK",
+    "WARN",
+    "WARNING",
+    "FIX",
+    "NOTE",
+    "XXX",
+    "INFO",
+    "DOCS",
+    "PERF",
+    "TEST",
+    "IDEA"
+  ],
+  "include": [],
+  "exclude": [],
+  "color": "auto",
+  "ignore_case": false,
+  "optional_colon": false,
+  "hidden": false,
+  "follow": false
+}

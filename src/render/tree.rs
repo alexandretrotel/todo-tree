@@ -1,179 +1,181 @@
-use super::PrintOptions;
-use super::style::{
-    author_prefix, blame_suffix, colorize_tag, paint, paint_if, styled_author, styled_line,
-    styled_location, styled_path,
-};
-use crate::model::{ScanResult, TodoItem};
-use owo_colors::Style;
-use std::collections::BTreeMap;
+use super::style::{paint, styled_tag};
+use super::{PrintOptions, summary};
+use crate::domain::{Blame, GroupBy, Item, Report, UnixTime};
+use anstyle::{AnsiColor, Style};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-const BRANCH: &str = "├──";
-const LAST_BRANCH: &str = "└──";
-const PIPE: &str = "│   ";
-const SPACE: &str = "    ";
+const TEE: &str = "├──";
+const ELBOW: &str = "└──";
+const PIPE_INDENT: &str = "│   ";
+const BLANK_INDENT: &str = "    ";
 
-fn branch(is_last: bool) -> &'static str {
-    if is_last { LAST_BRANCH } else { BRANCH }
-}
-
-fn indent(parent_is_last: bool) -> &'static str {
-    if parent_is_last { SPACE } else { PIPE }
-}
-
-pub fn print_tree<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    if result.is_empty() {
-        writeln!(
-            writer,
-            "{}",
-            paint("No TODO items found.", Style::new().dimmed())
-        )?;
-        return Ok(());
+pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
+    if !result.is_empty() {
+        write_groups(writer, result, options)?;
+    } else if options.show_summary {
+        let empty = paint(
+            "No TODO items found.",
+            Style::new().dimmed(),
+            options.colored,
+        );
+        writeln!(writer, "{empty}")?;
     }
-
-    if options.group_by_tag {
-        print_tree_by_tag(writer, result, options)
-    } else {
-        print_tree_by_file(writer, result, options)
+    if options.show_summary {
+        writeln!(writer)?;
+        summary::write_footer(writer, &result.summary(), options.colored)?;
     }
-}
-
-fn print_tree_by_file<W: Write>(
-    writer: &mut W,
-    result: &ScanResult,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    let files = result.files();
-    let total_files = files.len();
-
-    for (idx, (path, items)) in files.iter().enumerate() {
-        let is_last_file = idx == total_files - 1;
-        print_file_header(writer, path, items.len(), is_last_file, options)?;
-
-        for (item_idx, item) in items.iter().enumerate() {
-            let is_last_item = item_idx == items.len() - 1;
-            print_tree_item(writer, item, is_last_file, is_last_item, path, options)?;
-        }
-    }
-
     Ok(())
 }
 
-fn print_tree_by_tag<W: Write>(
+fn write_groups<W: Write>(
     writer: &mut W,
-    result: &ScanResult,
+    result: &Report,
     options: &PrintOptions,
 ) -> io::Result<()> {
-    let mut by_tag: BTreeMap<&str, Vec<(&Path, &TodoItem)>> = BTreeMap::new();
-    for (path, item) in result.items() {
-        by_tag
-            .entry(item.tag.as_str())
-            .or_default()
-            .push((path, item));
+    let colored = options.colored;
+    let links = colored && supports_hyperlinks::on(supports_hyperlinks::Stream::Stdout);
+    let now = UnixTime::now();
+    let root = result.root();
+    let by = options.group_by;
+    let groups = result.groups(by);
+    for (idx, group) in groups.iter().enumerate() {
+        let (path, first) = group[0];
+        let file_target = (by == GroupBy::File)
+            .then(|| link_target(root, path, links))
+            .flatten();
+        let header = match by {
+            GroupBy::File => {
+                let label = paint(path.display(), Style::new().bold(), colored);
+                let count = paint(format!("({})", group.len()), Style::new().dimmed(), colored);
+                format!("{} {count}", linked(file_target.as_deref(), 1, label))
+            }
+            GroupBy::Tag => format!("{} ({})", styled_tag(&first.tag, colored), group.len()),
+        };
+        let lines = group.iter().map(|&(path, item)| match by {
+            GroupBy::File => {
+                let label = paint(
+                    format!("L{}", item.line),
+                    AnsiColor::Cyan.on_default(),
+                    colored,
+                );
+                format!(
+                    "[{}] {}: {}",
+                    linked(file_target.as_deref(), item.line, label),
+                    styled_tag(&item.tag, colored),
+                    item_text(item, colored, now)
+                )
+            }
+            GroupBy::Tag => {
+                let label = paint(path.display(), Style::new().bold(), colored);
+                let line_col = format!(":{}:{}", item.line, item.column);
+                let target = link_target(root, path, links);
+                format!(
+                    "{}{} {}",
+                    linked(target.as_deref(), item.line, label),
+                    paint(line_col, AnsiColor::Cyan.on_default(), colored),
+                    item_text(item, colored, now)
+                )
+            }
+        });
+        write_group(writer, idx + 1 == groups.len(), &header, lines)?;
     }
-    for items in by_tag.values_mut() {
-        items.sort_by(|a, b| a.0.cmp(b.0).then_with(|| a.1.line.cmp(&b.1.line)));
-    }
-
-    let total_tags = by_tag.len();
-    for (idx, (tag, items)) in by_tag.iter().enumerate() {
-        let is_last_tag = idx == total_tags - 1;
-        writeln!(
-            writer,
-            "{} {} ({})",
-            branch(is_last_tag),
-            colorize_tag(tag, options),
-            items.len()
-        )?;
-
-        for (item_idx, (path, item)) in items.iter().enumerate() {
-            let is_last_item = item_idx == items.len() - 1;
-            writeln!(
-                writer,
-                "{}{} {}{} {}{}{}",
-                indent(is_last_tag),
-                branch(is_last_item),
-                styled_path(path, item.line, options),
-                styled_location(item, options),
-                author_prefix(item, options),
-                item.message,
-                blame_suffix(item, options)
-            )?;
-        }
-    }
-
     Ok(())
 }
 
-fn print_file_header<W: Write>(
+fn write_group<W: Write>(
     writer: &mut W,
-    path: &Path,
-    item_count: usize,
     is_last: bool,
-    options: &PrintOptions,
+    header: &str,
+    lines: impl ExactSizeIterator<Item = String>,
 ) -> io::Result<()> {
-    let count = paint_if(format!("({item_count})"), Style::new().dimmed(), options);
-    writeln!(
-        writer,
-        "{} {} {}",
-        branch(is_last),
-        styled_path(path, 1, options),
-        count
-    )
+    writeln!(writer, "{} {header}", connector(is_last))?;
+    let indent = if is_last { BLANK_INDENT } else { PIPE_INDENT };
+    let count = lines.len();
+    for (idx, line) in lines.enumerate() {
+        writeln!(writer, "{indent}{} {line}", connector(idx + 1 == count))?;
+    }
+    Ok(())
 }
 
-fn print_tree_item<W: Write>(
-    writer: &mut W,
-    item: &TodoItem,
-    is_last_file: bool,
-    is_last_item: bool,
-    path: &Path,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    let author = styled_author(item, options)
-        .map(|author| format!(" {author}"))
-        .unwrap_or_default();
+fn connector(is_last: bool) -> &'static str {
+    if is_last { ELBOW } else { TEE }
+}
 
-    writeln!(
-        writer,
-        "{}{} [{}] {}{}: {}{}",
-        indent(is_last_file),
-        branch(is_last_item),
-        styled_line(path, item.line, options),
-        colorize_tag(&item.tag, options),
-        author,
-        item.message,
-        blame_suffix(item, options)
-    )
+fn link_target(root: &Path, path: &Path, links: bool) -> Option<PathBuf> {
+    links.then(|| root.join(path).canonicalize().ok()).flatten()
+}
+
+fn linked(target: Option<&Path>, line: usize, label: String) -> String {
+    match target {
+        Some(path) => format!(
+            "\x1b]8;;file://{}:{line}\x1b\\{label}\x1b]8;;\x1b\\",
+            path.display()
+        ),
+        None => label,
+    }
+}
+
+fn item_text(item: &Item, colored: bool, now: UnixTime) -> String {
+    let author = item.author.as_ref().map_or_else(String::new, |author| {
+        format!(
+            "{} ",
+            paint(
+                format!("({author})"),
+                AnsiColor::Yellow.on_default(),
+                colored
+            )
+        )
+    });
+    let blame = item.blame.as_ref().map_or_else(String::new, |blame| {
+        let text = format!(" · {}", format_blame(blame, now));
+        paint(text, Style::new().dimmed(), colored)
+    });
+    format!("{author}{}{blame}", item.message)
+}
+
+fn format_blame(blame: &Blame, now: UnixTime) -> String {
+    if blame.commit.is_none() {
+        return "uncommitted".to_string();
+    }
+    let author = blame.author.as_deref().unwrap_or("unknown");
+    match blame.timestamp {
+        Some(ts) => format!("{author}, {}", format_age(ts, now)),
+        None => author.to_string(),
+    }
+}
+
+fn format_age(timestamp: UnixTime, now: UnixTime) -> String {
+    let days = now.days_since(timestamp);
+    match days {
+        0 => "today".to_string(),
+        1..=59 => format!("{days}d ago"),
+        60..=729 => format!("{}mo ago", days / 30),
+        _ => format!("{}y ago", days / 365),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use crate::render::test_options;
 
-    fn item(tag: &str, line: usize, author: Option<&str>) -> TodoItem {
-        TodoItem {
-            author: author.map(str::to_string),
-            ..crate::model::item(tag, line)
-        }
-    }
-
-    fn options() -> PrintOptions {
+    fn tree_options(colored: bool, group_by: GroupBy) -> PrintOptions {
         PrintOptions {
-            clickable_links: false,
-            colored: false,
-            ..PrintOptions::default()
+            group_by,
+            ..test_options(colored)
         }
     }
 
-    fn two_file_result() -> ScanResult {
-        let mut result = ScanResult::default();
+    fn item(tag: &str, line: usize, author: Option<&str>) -> Item {
+        Item {
+            author: author.map(str::to_string),
+            ..crate::domain::item(tag, line)
+        }
+    }
+
+    fn two_file_result() -> Report {
+        let mut result = Report::default();
         result.add_file(
             PathBuf::from("a.rs"),
             vec![item("TODO", 1, None), item("FIXME", 2, Some("bob"))],
@@ -182,8 +184,8 @@ mod tests {
         result
     }
 
-    fn tag_with_multiple_items_result() -> ScanResult {
-        let mut result = ScanResult::default();
+    fn tag_with_multiple_items_result() -> Report {
+        let mut result = Report::default();
         result.add_file(
             PathBuf::from("a.rs"),
             vec![item("TODO", 1, None), item("TODO", 2, None)],
@@ -192,24 +194,25 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_reports_empty_result() {
-        let result = ScanResult::default();
+    fn write_reports_empty_result() {
+        let result = Report::default();
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &options()).unwrap();
+        write(&mut buf, &result, &tree_options(false, GroupBy::File)).unwrap();
 
-        assert_eq!(
-            String::from_utf8(buf).unwrap().trim(),
-            "No TODO items found."
+        assert!(
+            String::from_utf8(buf)
+                .unwrap()
+                .starts_with("No TODO items found.\n\nFound 0 TODO items")
         );
     }
 
     #[test]
-    fn print_tree_by_file_groups_and_orders_by_path() {
+    fn write_by_file_groups_and_orders_by_path() {
         let result = two_file_result();
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &options()).unwrap();
+        write(&mut buf, &result, &tree_options(false, GroupBy::File)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         let a_pos = output.find("a.rs").unwrap();
@@ -221,31 +224,22 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_by_file_colored_variant_with_author() {
+    fn write_by_file_colored_variant_with_author() {
         let result = two_file_result();
-        let opts = PrintOptions {
-            colored: true,
-            clickable_links: true,
-            ..PrintOptions::default()
-        };
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &tree_options(true, GroupBy::File)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("msg"));
     }
 
     #[test]
-    fn print_tree_by_tag_groups_items_under_tag_headers() {
+    fn write_by_tag_groups_items_under_tag_headers() {
         let result = two_file_result();
-        let opts = PrintOptions {
-            group_by_tag: true,
-            ..options()
-        };
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &tree_options(false, GroupBy::Tag)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("FIXME (1)"));
@@ -254,35 +248,64 @@ mod tests {
     }
 
     #[test]
-    fn print_tree_by_tag_colored_variant() {
+    fn write_by_tag_colored_variant() {
         let result = two_file_result();
-        let opts = PrintOptions {
-            group_by_tag: true,
-            colored: true,
-            clickable_links: true,
-            ..PrintOptions::default()
-        };
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &tree_options(true, GroupBy::Tag)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("msg"));
     }
 
     #[test]
-    fn print_tree_by_tag_marks_non_last_items_within_a_tag() {
+    fn write_by_tag_marks_non_last_items_within_a_tag() {
         let result = tag_with_multiple_items_result();
-        let opts = PrintOptions {
-            group_by_tag: true,
-            ..options()
-        };
         let mut buf = Vec::new();
 
-        print_tree(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &tree_options(false, GroupBy::Tag)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert_eq!(output.matches("├──").count(), 1);
         assert_eq!(output.matches("└──").count(), 2);
+    }
+
+    #[test]
+    fn link_target_resolves_existing_paths_only_when_links_enabled() {
+        let root = Path::new("");
+        assert!(link_target(root, Path::new("Cargo.toml"), true).is_some());
+        assert!(link_target(root, Path::new("Cargo.toml"), false).is_none());
+        let missing = Path::new("/definitely/not/a/real/path/hopefully.rs");
+        assert!(link_target(root, missing, true).is_none());
+    }
+
+    #[test]
+    fn linked_wraps_label_only_with_a_target() {
+        let link = linked(Some(Path::new("/a.rs")), 42, "L42".to_string());
+        assert_eq!(link, "\x1b]8;;file:///a.rs:42\x1b\\L42\x1b]8;;\x1b\\");
+        assert_eq!(linked(None, 1, "L1".to_string()), "L1");
+    }
+
+    #[test]
+    fn format_age_picks_a_readable_unit() {
+        let day = UnixTime::SECONDS_PER_DAY;
+        assert_eq!(format_age(UnixTime(0), UnixTime(day / 2)), "today");
+        assert_eq!(format_age(UnixTime(0), UnixTime(3 * day)), "3d ago");
+        assert_eq!(format_age(UnixTime(0), UnixTime(90 * day)), "3mo ago");
+        assert_eq!(format_age(UnixTime(0), UnixTime(800 * day)), "2y ago");
+    }
+
+    #[test]
+    fn format_blame_describes_uncommitted_lines() {
+        assert_eq!(format_blame(&Blame::default(), UnixTime(0)), "uncommitted");
+        let blame = Blame {
+            commit: Some("abc".into()),
+            author: Some("alice".into()),
+            timestamp: Some(UnixTime(0)),
+        };
+        assert_eq!(
+            format_blame(&blame, UnixTime(3 * UnixTime::SECONDS_PER_DAY)),
+            "alice, 3d ago"
+        );
     }
 }

@@ -1,0 +1,15 @@
+---
+source: tests/it/formats.rs
+expression: "Project::sample().run(&[\"scan\", \"--quiet\"])"
+---
+exit: 0
+--- stdout
+├── scripts/build.py (1)
+│   └── [L1] TODO: cache downloads
+├── src/lib.rs (2)
+│   ├── [L1] HACK: temporary workaround
+│   └── [L3] NOTE: keep in sync with docs
+└── src/main.rs (2)
+    ├── [L2] TODO: wire up args
+    └── [L3] FIXME: (ana) crash on empty input
+--- stderr

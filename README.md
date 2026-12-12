@@ -12,55 +12,81 @@ brew install alexandretrotel/todo-tree/todo-tree
 nix run github:alexandretrotel/todo-tree
 ```
 
-## Usage
-
 Installed as both `todo-tree` and `tt`.
+
+## Usage
 
 ```bash
 tt                              # scan the current directory
 tt scan ./src --tags TODO,FIXME # scan a directory for specific tags
-tt watch ./src                  # re-scan on file changes
-tt scan --since main            # only TODOs added since main
+tt scan --since main            # only TODOs added or changed since main
 tt scan --blame --sort age      # who added each TODO, oldest first
-tt scan --fail-on FIXME,BUG     # exit with code 5 if any are found
-tt scan --format flat           # one line per TODO
-tt stats                        # statistics
-tt init                         # create a .todorc.json (--format toml)
+tt scan --group-by tag          # group by tag instead of by file
+tt scan --fail-on FIXME,BUG     # exit with code 1 if any are found
+tt stats                        # counts per tag and file
+tt init                         # create a .todorc.json
 tt completions zsh              # shell completions
 tt man                          # man page
 ```
 
-Scans respect `.gitignore`. Two flags control the output:
+Scans respect `.gitignore`.
 
-- `--format` picks the shape: `tree` (default), `flat`, `json` or `sarif` (not for `watch`). `stats` and `tags` take `--format text|json`.
-- `--no-color` (or a non-empty `NO_COLOR`) turns off colors and hyperlinks.
+### Matching
 
-`--group-by-tag` needs the tree format and is an error with any other. Use `-q` to print only results.
+By default a tag must be uppercase and followed by a colon: `TODO:` or `TODO(john):`. Use `--ignore-case` and `--optional-colon` to relax this.
 
-To stop TODOs from piling up in an existing codebase, save a baseline with `tt scan --format json > todo-baseline.json` and run `tt scan --baseline todo-baseline.json --fail-on TODO,FIXME` in CI: only TODOs added after the baseline count.
+### Output
 
-By default a tag must be uppercase and followed by a colon (`TODO:` or `TODO(john):`). Relax this with `--ignore-case` and `--no-require-colon`.
+| Flag | Values |
+|------|--------|
+| `--format` | `tree` (default), `json` or `sarif`. `stats` and `tags` take `text` or `json` |
+| `--group-by` | `file` (default) or `tag`, for the tree format only |
+| `--color` | `auto` (default, honors `NO_COLOR`), `always` or `never` |
+| `-q` | Print only results |
 
-There's also a [GitHub Action](https://github.com/alexandretrotel/todo-tree-action) that posts TODO summaries on pull requests.
+### Exit codes
+
+`0` when nothing matched `--fail-on`, `1` when something did, `2` on any error.
+
+## CI
+
+Fail a branch that adds TODOs. Only lines the branch adds or changes count:
+
+```bash
+tt scan --since origin/main --fail-on TODO,FIXME
+```
+
+The [GitHub Action](https://github.com/alexandretrotel/todo-tree-action) does the same and comments on pull requests with the TODOs they add.
 
 ## Configuration
 
-Run `tt init` or add a `.todorc.json` / `.todorc.toml`:
+Run `tt init` or add a `.todorc.json`:
 
 ```json
 {
   "tags": ["TODO", "FIXME", "BUG", "NOTE", "HACK", "WARN", "PERF"],
   "include": ["*.rs", "*.ts"],
   "exclude": ["target/**", "node_modules/**"],
-  "no_color": false,
-  "ignore_case": false,
-  "require_colon": true
+  "max_depth": 3
 }
 ```
 
-Set `"format"` (`tree`, `flat`, `json` or `sarif`) to replace the default output of `scan` and `watch`. Unknown keys are errors.
+The nearest `.todorc.json` in the current or a parent directory is used, or the file given with `--config`. CLI flags override it. Unknown keys are errors.
 
-Config is searched in the current and parent directories, then in `$XDG_CONFIG_HOME/todo-tree/` or the platform config directory. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` or `TODO_TREE_FORMAT=json` override the file, and CLI flags override both.
+| Key | Flag | Default |
+|-----|------|---------|
+| `tags` | `--tags` | Built-in tags |
+| `include` | `--include` | All files |
+| `exclude` | `--exclude` (adds to the list) | None |
+| `format` | `--format` | `tree` |
+| `group_by` | `--group-by` | `file` |
+| `color` | `--color` | `auto` |
+| `ignore_case` | `--ignore-case` | `false` |
+| `optional_colon` | `--optional-colon` | `false` |
+| `hidden` | `--hidden` | `false` |
+| `follow` | `--follow` | `false` |
+| `max_depth` | `--max-depth` | Unlimited |
+| `custom_pattern` | | A regex replacing the tag pattern, with `$TAGS` standing for the tag list |
 
 ## Acknowledgments
 

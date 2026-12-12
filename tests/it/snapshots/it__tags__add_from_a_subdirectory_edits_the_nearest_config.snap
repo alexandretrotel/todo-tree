@@ -1,0 +1,16 @@
+---
+source: tests/it/tags.rs
+expression: "format!(\"=== .todorc.json\\n{}\\n=== sub/.todorc.json\\n{sub}\",\nproject.read(\".todorc.json\"))"
+---
+=== .todorc.json
+{
+  "tags": [
+    "TODO",
+    "SECURITY"
+  ],
+  "exclude": [
+    "vendor/**"
+  ]
+}
+=== sub/.todorc.json
+<missing>
