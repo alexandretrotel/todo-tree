@@ -17,7 +17,6 @@ pub struct Settings {
     blame: bool,
     sort: SortOrder,
     quiet: bool,
-    tag_typos: Vec<(String, String)>,
 }
 
 impl Settings {
@@ -43,10 +42,12 @@ impl Settings {
             require_colon: select.no_require_colon.then_some(false),
             ..Layer::default()
         });
-        let tag_typos = tag_typos(
-            &TagSet::new(select.tags.as_deref().unwrap_or_default()),
-            &known_tags,
-        );
+        if !global.quiet {
+            let requested = TagSet::new(select.tags.as_deref().unwrap_or_default());
+            for (tag, suggestion) in tag_typos(&requested, &known_tags) {
+                eprintln!("Unknown tag '{tag}' (did you mean '{suggestion}'?)");
+            }
+        }
 
         let format = config.format.unwrap_or(OutputFormat::Tree);
         if output.group_by_tag && format != OutputFormat::Tree {
@@ -98,13 +99,11 @@ impl Settings {
             blame: output.blame || output.sort == SortOrder::Age,
             sort: output.sort,
             quiet: global.quiet,
-            tag_typos,
         })
     }
 
     pub fn scan(&self) -> Result<Report> {
         let mut report = self.scanner.scan();
-        self.report_tag_typos(&report);
         if let Some((since, repo)) = &self.since {
             let changed = repo.changed_lines(since)?;
             let root = report.root().to_path_buf();
@@ -125,18 +124,6 @@ impl Settings {
             return Ok(());
         }
         self.print_options.print(report).map_err(Error::Output)
-    }
-
-    fn report_tag_typos(&self, report: &Report) {
-        if self.quiet {
-            return;
-        }
-        let summary = report.summary();
-        for (tag, suggestion) in &self.tag_typos {
-            if !summary.tag_counts.contains_key(tag.as_str()) {
-                eprintln!("No matches for tag '{tag}' (did you mean '{suggestion}'?)");
-            }
-        }
     }
 }
 

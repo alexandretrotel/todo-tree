@@ -1,6 +1,6 @@
 ---
 source: tests/it/select.rs
-expression: "Project::sample().run(&[\"scan\", \"--format\", \"flat\", \"--tags\", \"fixm\"])"
+expression: "Project::sample().run(&[\"scan\", \"--tags\", \"fixm\"])"
 ---
 exit: 0
 --- stdout
@@ -8,4 +8,4 @@ No TODO items found.
 
 Found 0 TODO items in 0 files (4 files scanned in [duration])
 --- stderr
-No matches for tag 'FIXM' (did you mean 'FIXME'?)
+Unknown tag 'FIXM' (did you mean 'FIXME'?)
