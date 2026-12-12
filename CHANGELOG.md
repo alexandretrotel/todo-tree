@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `watch` (and its `w` alias). Re-run `tt scan` instead, for example from your editor or a file watcher such as `watchexec -e rs tt scan`.
 - `--sort line`: items within a file were already in line order, so it produced the same output as `--sort file`.
+- `--verbose`/`-v`. Errors already print their full cause chain.
+- `--no-input`. `init` never prompts when stdin is not a terminal, and `--force` overwrites without asking.
+- `FORCE_COLOR`. Use `CLICOLOR_FORCE=1` to force colors when output is not a terminal.
+- The settings list printed by `init`. See the README for the config keys.
 
 ### Changed
 
