@@ -3,8 +3,6 @@ use clap::{ArgGroup, Args, Parser, Subcommand, ValueHint};
 use clap_complete::Shell;
 use std::path::PathBuf;
 
-const GLOBAL: &str = "Global options";
-
 #[derive(Parser, Debug)]
 #[command(
     name = "todo-tree",
@@ -29,11 +27,11 @@ pub struct Cli {
 }
 
 #[derive(Args, Debug, Clone)]
+#[command(next_help_heading = "Global options")]
 pub struct GlobalOptions {
     #[arg(
         long,
         global = true,
-        help_heading = GLOBAL,
         help = "Disable colored output (also set by a non-empty NO_COLOR)"
     )]
     pub no_color: bool,
@@ -42,7 +40,6 @@ pub struct GlobalOptions {
         short,
         long,
         global = true,
-        help_heading = GLOBAL,
         conflicts_with = "quiet",
         help = "Show detailed errors, including source locations"
     )]
@@ -52,7 +49,6 @@ pub struct GlobalOptions {
         short,
         long,
         global = true,
-        help_heading = GLOBAL,
         help = "Only print results: no summary, progress, or status messages"
     )]
     pub quiet: bool,
@@ -60,7 +56,6 @@ pub struct GlobalOptions {
     #[arg(
         long,
         global = true,
-        help_heading = GLOBAL,
         value_hint = ValueHint::FilePath,
         help = "Path to config file"
     )]
@@ -69,7 +64,6 @@ pub struct GlobalOptions {
     #[arg(
         long,
         global = true,
-        help_heading = GLOBAL,
         help = "Never prompt interactively; fail instead of asking for confirmation"
     )]
     pub no_input: bool,
