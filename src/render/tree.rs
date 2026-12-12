@@ -13,6 +13,9 @@ const BLANK_INDENT: &str = "    ";
 pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
     let colored = options.human.colored;
     if result.is_empty() {
+        if !options.human.show_summary {
+            return Ok(());
+        }
         let empty = paint("No TODO items found.", Style::new().dimmed(), colored);
         return writeln!(writer, "{empty}");
     }

@@ -47,7 +47,10 @@ fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Resu
         Command::Scan(args) => {
             let settings = Settings::resolve(&args.select, &args.output, global)?;
             let report = settings.scan()?;
-            settings.print(&report)?;
+            settings
+                .print_options
+                .print(&report)
+                .map_err(Error::Output)?;
             Ok(Outcome::fail_on(&report, args.fail_on.tags.as_deref()))
         }
         Command::Tags(args) => commands::tags::run(&args, global),

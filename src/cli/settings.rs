@@ -16,7 +16,6 @@ pub struct Settings {
     baseline: Option<Baseline>,
     blame: bool,
     sort: SortOrder,
-    quiet: bool,
 }
 
 impl Settings {
@@ -98,7 +97,6 @@ impl Settings {
             baseline,
             blame: output.blame || output.sort == SortOrder::Age,
             sort: output.sort,
-            quiet: global.quiet,
         })
     }
 
@@ -117,13 +115,6 @@ impl Settings {
         }
         report.sort_by(self.sort);
         Ok(report)
-    }
-
-    pub fn print(&self, report: &Report) -> Result<()> {
-        if self.quiet && report.is_empty() && self.print_options.format == OutputFormat::Tree {
-            return Ok(());
-        }
-        self.print_options.print(report).map_err(Error::Output)
     }
 }
 
