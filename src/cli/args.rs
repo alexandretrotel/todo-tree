@@ -3,7 +3,7 @@ use clap::{ArgGroup, Args, Parser, Subcommand, ValueHint};
 use clap_complete::Shell;
 use std::path::PathBuf;
 
-#[derive(Parser, Debug)]
+#[derive(Parser)]
 #[command(
     name = "todo-tree",
     author,
@@ -25,7 +25,7 @@ pub struct Cli {
     pub command: Option<Command>,
 }
 
-#[derive(Args, Debug, Clone)]
+#[derive(Args)]
 #[command(next_help_heading = "Global options")]
 pub struct GlobalOptions {
     #[arg(
@@ -52,7 +52,7 @@ pub struct GlobalOptions {
     pub config: Option<PathBuf>,
 }
 
-#[derive(Subcommand, Debug, Clone)]
+#[derive(Subcommand)]
 pub enum Command {
     #[command(visible_alias = "s", about = "Scan files and print TODO matches")]
     Scan(ScanArgs),
@@ -68,19 +68,13 @@ pub enum Command {
     Man,
 }
 
-impl Default for Command {
-    fn default() -> Self {
-        Command::Scan(ScanArgs::default())
-    }
-}
-
-#[derive(Args, Debug, Clone)]
+#[derive(Args)]
 pub struct CompletionsArgs {
     #[arg(help = "Shell to generate completions for")]
     pub shell: Shell,
 }
 
-#[derive(Args, Debug, Clone, Default)]
+#[derive(Args, Default)]
 pub struct SelectArgs {
     #[arg(value_hint = ValueHint::AnyPath, help = "Path to scan (defaults to current directory)")]
     pub path: Option<PathBuf>,
@@ -137,7 +131,7 @@ pub struct SelectArgs {
     pub no_require_colon: bool,
 }
 
-#[derive(Args, Debug, Clone, Default)]
+#[derive(Args, Default)]
 pub struct OutputArgs {
     #[arg(long, value_enum, help = "Output format [default: tree]")]
     pub format: Option<OutputFormat>,
@@ -158,7 +152,7 @@ impl OutputArgs {
     }
 }
 
-#[derive(Args, Debug, Clone, Default)]
+#[derive(Args, Default)]
 pub struct FailOnArgs {
     #[arg(
         id = "fail_on",
@@ -170,7 +164,7 @@ pub struct FailOnArgs {
     pub tags: Option<Vec<String>>,
 }
 
-#[derive(Args, Debug, Clone, Default)]
+#[derive(Args, Default)]
 pub struct ScanArgs {
     #[command(flatten)]
     pub select: SelectArgs,
@@ -180,7 +174,7 @@ pub struct ScanArgs {
     pub fail_on: FailOnArgs,
 }
 
-#[derive(Args, Debug, Clone)]
+#[derive(Args)]
 #[command(group(ArgGroup::new("action").args(["format", "add", "remove", "reset"])))]
 pub struct TagsArgs {
     #[arg(long, value_enum, help = "Output format [default: text]")]
@@ -193,13 +187,13 @@ pub struct TagsArgs {
     pub reset: bool,
 }
 
-#[derive(Args, Debug, Clone)]
+#[derive(Args)]
 pub struct InitArgs {
     #[arg(short, long, help = "Overwrite the config file if it exists")]
     pub force: bool,
 }
 
-#[derive(Args, Debug, Clone)]
+#[derive(Args)]
 pub struct StatsArgs {
     #[command(flatten)]
     pub select: SelectArgs,
@@ -209,7 +203,7 @@ pub struct StatsArgs {
     pub fail_on: FailOnArgs,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ReportFormat {
     #[value(help = "Human-readable text")]
     Text,

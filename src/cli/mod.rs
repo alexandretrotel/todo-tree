@@ -8,7 +8,7 @@ use crate::error::{Error, Result};
 use crate::render::{AnsiColor, paint};
 use anstream::stream::RawStream;
 use anstream::{AutoStream, ColorChoice};
-use args::{Cli, Command};
+use args::{Cli, Command, GlobalOptions, ScanArgs};
 use clap::Parser;
 use exit::{ExitCode, Outcome};
 use std::error::Error as _;
@@ -22,7 +22,8 @@ pub fn main(bin_name: &'static str) -> ! {
 
     let cli = Cli::parse();
 
-    let result = run(&cli, bin_name);
+    let command = cli.command.unwrap_or(Command::Scan(ScanArgs::default()));
+    let result = run(command, &cli.global, bin_name);
     let colored = colored(cli.global.no_color, &io::stderr());
     match &result {
         Ok(outcome) => {
@@ -35,9 +36,8 @@ pub fn main(bin_name: &'static str) -> ! {
     std::process::exit(ExitCode::of(&result) as i32);
 }
 
-fn run(cli: &Cli, bin_name: &'static str) -> Result<Outcome> {
-    let global = &cli.global;
-    match cli.command.clone().unwrap_or_default() {
+fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Result<Outcome> {
+    match command {
         Command::Scan(args) => commands::scan::run(&args, global),
         Command::Tags(args) => commands::tags::run(&args, global),
         Command::Init(args) => commands::init::run(&args, global),
