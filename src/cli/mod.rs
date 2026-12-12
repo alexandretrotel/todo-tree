@@ -9,8 +9,9 @@ use crate::render::{AnsiColor, paint};
 use anstream::stream::RawStream;
 use anstream::{AutoStream, ColorChoice};
 use args::{Cli, Command, GlobalOptions, ScanArgs};
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use exit::{ExitCode, Outcome};
+use settings::Settings;
 use std::error::Error as _;
 use std::io;
 
@@ -38,12 +39,27 @@ pub fn main(bin_name: &'static str) -> ! {
 
 fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Result<Outcome> {
     match command {
-        Command::Scan(args) => commands::scan::run(&args, global),
+        Command::Scan(args) => {
+            let settings = Settings::resolve(&args.select, &args.output, global)?;
+            let report = settings.scan()?;
+            settings.report_tag_typos(&report);
+            settings.print(&report)?;
+            Ok(Outcome::fail_on(&report, args.fail_on.tags.as_deref()))
+        }
         Command::Tags(args) => commands::tags::run(&args, global),
         Command::Init { force } => commands::init::run(force, global),
         Command::Stats(args) => commands::stats::run(&args, global),
-        Command::Completions { shell } => Ok(commands::completions::run(shell, bin_name)),
-        Command::Man => commands::man::run(bin_name),
+        Command::Completions { shell } => {
+            clap_complete::generate(shell, &mut Cli::command(), bin_name, &mut io::stdout());
+            Ok(Outcome::Clean)
+        }
+        Command::Man => {
+            let cmd = Cli::command().bin_name(bin_name).name(bin_name);
+            clap_mangen::Man::new(cmd)
+                .render(&mut io::stdout())
+                .map_err(Error::Output)?;
+            Ok(Outcome::Clean)
+        }
     }
 }
 
