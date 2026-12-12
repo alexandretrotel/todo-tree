@@ -7,8 +7,8 @@ exit: 2
 --- stderr
 error: unexpected argument '--nope' found
 
-  tip: a similar argument exists: '--no-input'
+  tip: to pass '--nope' as a value, use '-- --nope'
 
-Usage: tt scan --no-input [PATH]
+Usage: tt scan [OPTIONS] [PATH]
 
 For more information, try '--help'.

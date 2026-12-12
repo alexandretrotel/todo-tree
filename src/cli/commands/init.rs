@@ -17,7 +17,7 @@ pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
     let filename = config::FILE_NAME;
     let path = PathBuf::from(filename);
 
-    if path.exists() && !args.force && !confirm_overwrite(filename, global.no_input)? {
+    if path.exists() && !args.force && !confirm_overwrite(filename)? {
         return Ok(Outcome::Clean);
     }
 
@@ -28,8 +28,8 @@ pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
     Ok(Outcome::Clean)
 }
 
-fn confirm_overwrite(filename: &str, no_input: bool) -> Result<bool> {
-    if no_input || !io::stdin().is_terminal() {
+fn confirm_overwrite(filename: &str) -> Result<bool> {
+    if !io::stdin().is_terminal() {
         return Err(Error::Usage(format!(
             "Config file {filename} already exists. Use --force to overwrite."
         )));
