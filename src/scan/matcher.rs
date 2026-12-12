@@ -7,8 +7,10 @@ use std::path::Path;
 
 const BINARY_SNIFF_LEN: usize = 8192;
 
-const DEFAULT_REGEX: &str =
-    r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?:((?-u:.)*)"#;
+const DEFAULT_PREFIX: &str =
+    r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?"#;
+const COLON_TAIL: &str = r":((?-u:.)*)";
+const OPTIONAL_COLON_TAIL: &str = r"(?:\s*$|(?:(?::|\s+)((?-u:.)*)))";
 
 #[derive(Clone, Copy, Default)]
 pub struct MatchOptions<'a> {
@@ -100,12 +102,10 @@ impl Matcher {
 }
 
 fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
-    let raw = options.custom_pattern.unwrap_or(DEFAULT_REGEX);
     let template = match options.custom_pattern {
-        None if options.optional_colon => {
-            raw.replace(":((?-u:.)*)", r"(?:\s*$|(?:(?::|\s+)((?-u:.)*)))")
-        }
-        _ => raw.to_string(),
+        Some(pattern) => pattern.to_string(),
+        None if options.optional_colon => format!("{DEFAULT_PREFIX}{OPTIONAL_COLON_TAIL}"),
+        None => format!("{DEFAULT_PREFIX}{COLON_TAIL}"),
     };
 
     let alternation = tags
@@ -119,7 +119,7 @@ fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
         .multi_line(true)
         .build()
         .map_err(|source| Error::CustomRegex {
-            regex: raw.to_string(),
+            regex: template,
             source: Box::new(source),
         })
 }

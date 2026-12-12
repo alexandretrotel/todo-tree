@@ -16,7 +16,7 @@ pub fn filters() -> Vec<(String, String)> {
         (
             format!(
                 r#""version": "{}""#,
-                regex_escape(env!("CARGO_PKG_VERSION"))
+                regex::escape(env!("CARGO_PKG_VERSION"))
             ),
             r#""version": "[version]""#.into(),
         ),
@@ -137,8 +137,4 @@ impl Project {
         text.replace(&canonical.display().to_string(), "[ROOT]")
             .replace(&self.path().display().to_string(), "[ROOT]")
     }
-}
-
-fn regex_escape(text: &str) -> String {
-    text.replace('.', r"\.")
 }
