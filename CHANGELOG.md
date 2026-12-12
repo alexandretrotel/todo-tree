@@ -25,9 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--no-input`. `init` never prompts when stdin is not a terminal, and `--force` overwrites without asking.
 - `FORCE_COLOR`. Use `CLICOLOR_FORCE=1` to force colors when output is not a terminal.
 - The settings list printed by `init`. See the README for the config keys.
+- The "Scanning..." progress indicator shown on stderr for scans longer than a second.
 
 ### Changed
 
+- `--depth 0` scans only the given directory instead of meaning "unlimited". Omit `--depth` for no limit.
+- A misspelled `--tags` value is reported up front as `Unknown tag 'FIXM' (did you mean 'FIXME'?)` instead of after the scan as `No matches for tag ...`.
 - `scan --format json` and `stats --format json` share one summary shape: `total_count`, `files_with_todos`, `files_scanned`, `items_per_file`, `tag_counts`, `duration_ms`. `scan` gains `items_per_file`, and `stats` lists the keys in that order instead of alphabetically.
 - CI checks for unused dependencies with `cargo-shear` instead of `cargo-machete`.
 - An invalid `.todorc` in a parent directory is now reported as an error instead of being skipped silently, the same as one in the scanned directory.
