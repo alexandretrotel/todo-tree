@@ -2,7 +2,7 @@
 source: tests/it/exit_codes.rs
 expression: "Project::sample().run(&[\"scan\", \"--include\", \"a[\", \"-q\"])"
 ---
-exit: 1
+exit: 2
 --- stdout
 --- stderr
 error: Invalid include pattern: a[

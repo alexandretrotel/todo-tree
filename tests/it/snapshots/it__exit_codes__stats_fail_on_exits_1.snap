@@ -2,7 +2,7 @@
 source: tests/it/exit_codes.rs
 expression: "Project::sample().run(&[\"stats\", \"-q\", \"--fail-on\", \"HACK\"])"
 ---
-exit: 5
+exit: 1
 --- stdout
   Total items:        5
   Files with TODOs:   3

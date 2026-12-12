@@ -2,7 +2,7 @@
 source: tests/it/exit_codes.rs
 expression: "Project::sample().file(\".todorc.json\", r#\"{\"tagz\": []}\"#).run(&[\"scan\"])"
 ---
-exit: 3
+exit: 2
 --- stdout
 --- stderr
 error: Invalid config in [ROOT]/.todorc.json. Check its syntax and that its keys match the documented .todorc options.

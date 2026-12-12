@@ -2,7 +2,7 @@
 source: tests/it/tags.rs
 expression: "project.run(&[\"tags\", \"--remove\", \"fixm\"])"
 ---
-exit: 1
+exit: 2
 --- stdout
 --- stderr
 error: Tag not found: 'FIXM' (did you mean 'FIXME'?)

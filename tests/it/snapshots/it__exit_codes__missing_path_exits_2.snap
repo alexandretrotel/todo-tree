@@ -2,7 +2,7 @@
 source: tests/it/exit_codes.rs
 expression: "Project::new().run(&[\"scan\", \"does-not-exist\"])"
 ---
-exit: 4
+exit: 2
 --- stdout
 --- stderr
 error: Failed to resolve path: does-not-exist. Check that it exists and you have permission to read it.

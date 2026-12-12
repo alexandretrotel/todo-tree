@@ -2,7 +2,7 @@ use crate::assert_cli_snapshot;
 use crate::support::Project;
 
 #[test]
-fn fail_on_match_exits_5() {
+fn fail_on_match_exits_1() {
     assert_cli_snapshot!(Project::sample().run(&["scan", "-q", "--fail-on", "fixme,bug"]));
 }
 
@@ -12,17 +12,17 @@ fn fail_on_without_match_exits_0() {
 }
 
 #[test]
-fn stats_fail_on_exits_5() {
+fn stats_fail_on_exits_1() {
     assert_cli_snapshot!(Project::sample().run(&["stats", "-q", "--fail-on", "HACK"]));
 }
 
 #[test]
-fn missing_path_exits_4() {
+fn missing_path_exits_2() {
     assert_cli_snapshot!(Project::new().run(&["scan", "does-not-exist"]));
 }
 
 #[test]
-fn invalid_config_exits_3() {
+fn invalid_config_exits_2() {
     assert_cli_snapshot!(
         Project::sample()
             .file(".todorc.json", "{ nope")
@@ -31,7 +31,7 @@ fn invalid_config_exits_3() {
 }
 
 #[test]
-fn unknown_config_key_exits_3() {
+fn unknown_config_key_exits_2() {
     assert_cli_snapshot!(
         Project::sample()
             .file(".todorc.json", r#"{"tagz": []}"#)
@@ -40,7 +40,7 @@ fn unknown_config_key_exits_3() {
 }
 
 #[test]
-fn invalid_custom_pattern_exits_3() {
+fn invalid_custom_pattern_exits_2() {
     assert_cli_snapshot!(
         Project::sample()
             .file(".todorc.json", r#"{"custom_pattern": "("}"#)
@@ -49,17 +49,17 @@ fn invalid_custom_pattern_exits_3() {
 }
 
 #[test]
-fn invalid_glob_exits_1() {
+fn invalid_glob_exits_2() {
     assert_cli_snapshot!(Project::sample().run(&["scan", "--include", "a[", "-q"]));
 }
 
 #[test]
-fn group_by_tag_with_json_exits_1() {
+fn group_by_tag_with_json_exits_2() {
     assert_cli_snapshot!(Project::sample().run(&["scan", "--group-by-tag", "--format", "json"]));
 }
 
 #[test]
-fn invalid_baseline_exits_1() {
+fn invalid_baseline_exits_2() {
     assert_cli_snapshot!(Project::sample().file("base.json", "{ nope").run(&[
         "scan",
         "--baseline",
@@ -68,12 +68,12 @@ fn invalid_baseline_exits_1() {
 }
 
 #[test]
-fn missing_baseline_exits_4() {
+fn missing_baseline_exits_2() {
     assert_cli_snapshot!(Project::sample().run(&["scan", "--baseline", "nope.json"]));
 }
 
 #[test]
-fn since_outside_repo_exits_1() {
+fn since_outside_repo_exits_2() {
     assert_cli_snapshot!(Project::sample().run(&["scan", "--since", "main"]));
 }
 

@@ -21,7 +21,7 @@ tt                              # scan the current directory
 tt scan ./src --tags TODO,FIXME # scan a directory for specific tags
 tt scan --since main            # only TODOs added or changed since main
 tt scan --blame --sort age      # who added each TODO, oldest first
-tt scan --fail-on FIXME,BUG     # exit with code 5 if any are found
+tt scan --fail-on FIXME,BUG     # exit with code 1 if any are found
 tt scan --group-by-tag          # group by tag, one line per TODO
 tt stats                        # statistics
 tt init                         # create a .todorc.json

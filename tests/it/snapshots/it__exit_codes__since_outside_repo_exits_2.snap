@@ -2,7 +2,7 @@
 source: tests/it/exit_codes.rs
 expression: "Project::sample().run(&[\"scan\", \"--since\", \"main\"])"
 ---
-exit: 1
+exit: 2
 --- stdout
 --- stderr
 error: --since requires a git repository, but [ROOT] is not inside one

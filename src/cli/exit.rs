@@ -1,5 +1,5 @@
 use crate::domain::Report;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::render::plural;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,17 +31,8 @@ impl Outcome {
 pub fn exit_code(result: &Result<Outcome>) -> i32 {
     match result {
         Ok(Outcome::Clean) => 0,
-        Ok(Outcome::FailOn(_)) => 5,
-        Err(Error::Config { .. } | Error::CustomRegex { .. }) => 3,
-        Err(
-            Error::Read { .. }
-            | Error::Write { .. }
-            | Error::ResolvePath { .. }
-            | Error::CurrentDir(_)
-            | Error::Output(_)
-            | Error::Prompt(_),
-        ) => 4,
-        Err(_) => 1,
+        Ok(Outcome::FailOn(_)) => 1,
+        Err(_) => 2,
     }
 }
 
@@ -72,7 +63,7 @@ mod tests {
             outcome,
             Outcome::FailOn("found 1 item matching --fail-on todo".to_string())
         );
-        assert_eq!(exit_code(&Ok(outcome)), 5);
+        assert_eq!(exit_code(&Ok(outcome)), 1);
     }
 
     #[test]
@@ -95,23 +86,8 @@ mod tests {
     }
 
     #[test]
-    fn io_errors_exit_with_io_code() {
-        let error = Error::Output(std::io::Error::other("boom"));
-        assert_eq!(exit_code(&Err(error)), 4);
-    }
-
-    #[test]
-    fn config_errors_exit_with_config_code() {
-        let error = Error::Config {
-            path: ".todorc.json".into(),
-            source: serde_json::from_str::<()>("{").unwrap_err(),
-        };
-        assert_eq!(exit_code(&Err(error)), 3);
-    }
-
-    #[test]
-    fn usage_errors_exit_with_general_code() {
-        let error = Error::Usage("something went wrong".to_string());
-        assert_eq!(exit_code(&Err(error)), 1);
+    fn errors_exit_two() {
+        let error = crate::error::Error::Usage("something went wrong".to_string());
+        assert_eq!(exit_code(&Err(error)), 2);
     }
 }

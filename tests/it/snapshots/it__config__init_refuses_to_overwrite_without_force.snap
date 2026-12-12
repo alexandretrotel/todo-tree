@@ -2,7 +2,7 @@
 source: tests/it/config.rs
 expression: "project.run(&[\"init\"])"
 ---
-exit: 1
+exit: 2
 --- stdout
 --- stderr
 error: Config file .todorc.json already exists. Use --force to overwrite.

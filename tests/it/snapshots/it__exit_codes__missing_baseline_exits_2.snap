@@ -2,7 +2,7 @@
 source: tests/it/exit_codes.rs
 expression: "Project::sample().run(&[\"scan\", \"--baseline\", \"nope.json\"])"
 ---
-exit: 4
+exit: 2
 --- stdout
 --- stderr
 error: Failed to read nope.json. Check that it exists and you have permission to read it.

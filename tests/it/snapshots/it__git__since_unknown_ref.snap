@@ -2,7 +2,7 @@
 source: tests/it/git.rs
 expression: "repo().run(&[\"scan\", \"--since\", \"nope\"])"
 ---
-exit: 1
+exit: 2
 --- stdout
 --- stderr
 error: Could not find a common ancestor of 'nope' and HEAD. Check that the ref exists (in CI, fetch it with enough history).

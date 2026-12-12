@@ -153,7 +153,7 @@ pub struct FailOnArgs {
         long = "fail-on",
         value_delimiter = ',',
         value_name = "TAGS",
-        help = "Exit with code 5 if any of these tags are found (comma-separated)"
+        help = "Exit with code 1 if any of these tags are found (comma-separated)"
     )]
     pub tags: Option<Vec<String>>,
 }

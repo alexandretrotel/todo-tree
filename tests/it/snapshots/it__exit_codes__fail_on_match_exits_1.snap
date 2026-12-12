@@ -2,7 +2,7 @@
 source: tests/it/exit_codes.rs
 expression: "Project::sample().run(&[\"scan\", \"-q\", \"--fail-on\", \"fixme,bug\"])"
 ---
-exit: 5
+exit: 1
 --- stdout
 ├── scripts/build.py (1)
 │   └── [L1] TODO: cache downloads
