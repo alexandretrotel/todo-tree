@@ -112,7 +112,7 @@ impl Settings {
     }
 
     pub fn scan(&self) -> Result<Report> {
-        let mut report = scan_with_progress(&self.scanner, &self.root, show_progress(self.quiet));
+        let mut report = scan_with_progress(&self.scanner, &self.root, self.quiet);
         if let (Some(since), Some(repo)) = (&self.since, &self.repo) {
             let changed = repo.changed_lines(since)?;
             let root = report.root().to_path_buf();
@@ -159,8 +159,8 @@ fn tag_typos(requested: &TagSet, known: &TagSet) -> Vec<(String, String)> {
         .collect()
 }
 
-fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Report {
-    if !enabled {
+fn scan_with_progress(scanner: &Scanner, path: &Path, quiet: bool) -> Report {
+    if quiet || !io::stderr().is_terminal() {
         return scanner.scan();
     }
 
@@ -186,12 +186,6 @@ fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Report {
         }
         result.expect("scan thread panicked")
     })
-}
-
-fn show_progress(quiet: bool) -> bool {
-    let ci = std::env::var("CI")
-        .is_ok_and(|v| !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false"));
-    !quiet && !ci && io::stderr().is_terminal()
 }
 
 #[cfg(test)]
