@@ -4,31 +4,27 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
 pub enum SortOrder {
     #[default]
+    #[value(help = "Sort by file path")]
     File,
+    #[value(help = "Sort by tag priority")]
     Priority,
+    #[value(help = "Sort by age from git blame, oldest first (implies --blame)")]
     Age,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     #[default]
+    #[value(help = "File-grouped tree")]
     Tree,
+    #[value(help = "JSON")]
     Json,
+    #[value(help = "SARIF 2.1.0, for GitHub code scanning")]
     Sarif,
-}
-
-impl OutputFormat {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Tree => "tree",
-            Self::Json => "json",
-            Self::Sarif => "sarif",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default)]

@@ -59,7 +59,7 @@ impl Settings {
         if output.group_by_tag && format != OutputFormat::Tree {
             return Err(Error::Usage(format!(
                 "--group-by-tag only applies to the tree format, but the output format is {}",
-                format.name()
+                format!("{format:?}").to_lowercase()
             )));
         }
 

@@ -1,7 +1,5 @@
-use crate::domain::OutputFormat;
-use crate::domain::SortOrder;
-use clap::builder::PossibleValue;
-use clap::{ArgGroup, Args, Parser, Subcommand, ValueEnum, ValueHint};
+use crate::domain::{OutputFormat, SortOrder};
+use clap::{ArgGroup, Args, Parser, Subcommand, ValueHint};
 use clap_complete::Shell;
 use std::path::PathBuf;
 
@@ -261,33 +259,4 @@ pub enum ReportFormat {
     Text,
     #[value(help = "JSON")]
     Json,
-}
-
-impl ValueEnum for OutputFormat {
-    fn value_variants<'a>() -> &'a [Self] {
-        &[Self::Tree, Self::Json, Self::Sarif]
-    }
-
-    fn to_possible_value(&self) -> Option<PossibleValue> {
-        Some(PossibleValue::new(self.name()).help(match self {
-            Self::Tree => "File-grouped tree",
-            Self::Json => "JSON",
-            Self::Sarif => "SARIF 2.1.0, for GitHub code scanning",
-        }))
-    }
-}
-
-impl ValueEnum for SortOrder {
-    fn value_variants<'a>() -> &'a [Self] {
-        &[Self::File, Self::Priority, Self::Age]
-    }
-
-    fn to_possible_value(&self) -> Option<PossibleValue> {
-        Some(match self {
-            Self::File => PossibleValue::new("file").help("Sort by file path"),
-            Self::Priority => PossibleValue::new("priority").help("Sort by tag priority"),
-            Self::Age => PossibleValue::new("age")
-                .help("Sort by age from git blame, oldest first (implies --blame)"),
-        })
-    }
 }
