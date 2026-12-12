@@ -1,4 +1,4 @@
-use crate::error::{Error, GlobList, Result};
+use crate::error::{Error, Result};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use ignore::overrides::{Override, OverrideBuilder};
 use ignore::{Match, WalkBuilder};
@@ -85,21 +85,16 @@ fn build_overrides(
     }
 
     let mut builder = OverrideBuilder::new(root);
-    for glob in include {
-        builder.add(glob).map_err(|source| Error::Glob {
-            list: GlobList::Include,
+    let globs = include.iter().map(|glob| ("include", glob.clone(), glob));
+    let negated = exclude
+        .iter()
+        .map(|glob| ("exclude", format!("!{glob}"), glob));
+    for (list, pattern, glob) in globs.chain(negated) {
+        builder.add(&pattern).map_err(|source| Error::Glob {
+            list,
             glob: glob.clone(),
             source,
         })?;
-    }
-    for glob in exclude {
-        builder
-            .add(&format!("!{glob}"))
-            .map_err(|source| Error::Glob {
-                list: GlobList::Exclude,
-                glob: glob.clone(),
-                source,
-            })?;
     }
     builder.build().map(Some).map_err(Error::GlobMatcher)
 }

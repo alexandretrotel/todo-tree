@@ -1,20 +1,4 @@
-use std::fmt;
 use std::path::{Path, PathBuf};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GlobList {
-    Include,
-    Exclude,
-}
-
-impl fmt::Display for GlobList {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Include => "include",
-            Self::Exclude => "exclude",
-        })
-    }
-}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -68,7 +52,7 @@ pub enum Error {
     },
     #[error("Invalid {list} pattern: {glob}")]
     Glob {
-        list: GlobList,
+        list: &'static str,
         glob: String,
         #[source]
         source: ignore::Error,
