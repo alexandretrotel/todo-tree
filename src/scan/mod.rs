@@ -38,7 +38,7 @@ impl Scanner {
                     return WalkState::Continue;
                 };
                 let path = entry.path();
-                if path.is_dir() || entry.file_type().is_some_and(|t| !t.is_file()) {
+                if !entry.file_type().is_some_and(|t| t.is_file()) {
                     return WalkState::Continue;
                 }
                 let items = matcher.parse_file(path).unwrap_or_default();
