@@ -79,11 +79,11 @@ fn non_utf8_and_binary_files() {
 fn force_color_and_no_color_flag() {
     let project = Project::new().file("a.rs", "// FIXME: colored\n");
     let mut colored = project.cmd();
-    colored.env_remove("NO_COLOR").env("FORCE_COLOR", "1");
+    colored.env_remove("NO_COLOR").env("CLICOLOR_FORCE", "1");
     let mut plain = project.cmd();
     plain
         .env_remove("NO_COLOR")
-        .env("FORCE_COLOR", "1")
+        .env("CLICOLOR_FORCE", "1")
         .arg("--no-color");
     let colored = project.render(colored.args(["scan"]));
     let plain = project.render(plain.args(["scan"]));

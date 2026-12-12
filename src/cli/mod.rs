@@ -20,10 +20,7 @@ pub fn main(bin_name: &'static str) -> ! {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
 
-    let mut cli = Cli::parse();
-    if std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()) {
-        cli.global.no_color = true;
-    }
+    let cli = Cli::parse();
 
     let result = run(&cli, bin_name);
     let colored = colored(cli.global.no_color, &io::stderr());
@@ -66,6 +63,5 @@ pub fn stdout_colored(no_color: bool) -> bool {
 }
 
 fn colored<S: RawStream>(no_color: bool, stream: &S) -> bool {
-    let forced = std::env::var_os("FORCE_COLOR").is_some_and(|v| !v.is_empty() && v != "0");
-    !no_color && (forced || AutoStream::choice(stream) != ColorChoice::Never)
+    !no_color && AutoStream::choice(stream) != ColorChoice::Never
 }
