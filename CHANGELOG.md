@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Homebrew distribution: the `alexandretrotel/todo-tree` tap no longer gets new releases. Install with `cargo install todo-tree`, a binary from GitHub Releases, or `nix run github:alexandretrotel/todo-tree`. Existing Homebrew users should `brew uninstall todo-tree && brew untap alexandretrotel/todo-tree`.
 - `--sort line`: items within a file were already in line order, so it produced the same output as `--sort file`.
 
 ### Changed

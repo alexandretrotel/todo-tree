@@ -8,9 +8,10 @@ Find TODO-style comments in your codebase and show them as a tree.
 
 ```bash
 cargo install todo-tree
-brew install alexandretrotel/todo-tree/todo-tree
 nix run github:alexandretrotel/todo-tree
 ```
+
+Prebuilt binaries for Linux, macOS and Windows are on [GitHub Releases](https://github.com/alexandretrotel/todo-tree/releases).
 
 ## Usage
 
