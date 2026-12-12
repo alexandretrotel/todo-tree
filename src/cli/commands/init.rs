@@ -6,6 +6,14 @@ use dialoguer::Confirm;
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
+const SETTINGS_HELP: &str = "
+You can customize the following settings:
+  - tags: List of tags to search for
+  - include: File patterns to include
+  - exclude: File patterns to exclude
+  - format: Default output format (tree, json or sarif)
+  - no_color: Disable colored output";
+
 pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
     let filename = config::FILE_NAME;
     let path = PathBuf::from(filename);
@@ -15,18 +23,9 @@ pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
     }
 
     config::write_file(&Config::default(), &path)?;
-
-    if global.quiet {
-        return Ok(Outcome::Clean);
+    if !global.quiet {
+        println!("Created configuration file: {filename}\n{SETTINGS_HELP}");
     }
-    println!("Created configuration file: {filename}");
-    println!("\nYou can customize the following settings:");
-    println!("  - tags: List of tags to search for");
-    println!("  - include: File patterns to include");
-    println!("  - exclude: File patterns to exclude");
-    println!("  - format: Default output format (tree, json or sarif)");
-    println!("  - no_color: Disable colored output");
-
     Ok(Outcome::Clean)
 }
 
