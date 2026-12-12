@@ -134,7 +134,13 @@ impl Project {
             String::from_utf8_lossy(&output.stderr),
         );
         let canonical = self.path().canonicalize().unwrap();
-        text.replace(&canonical.display().to_string(), "[ROOT]")
-            .replace(&self.path().display().to_string(), "[ROOT]")
+        let text = text
+            .replace(&canonical.display().to_string(), "[ROOT]")
+            .replace(&self.path().display().to_string(), "[ROOT]");
+        if cfg!(windows) {
+            text.replace(r"\\", "/").replace('\\', "/")
+        } else {
+            text
+        }
     }
 }
