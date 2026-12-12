@@ -2,9 +2,12 @@ use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::exit::Outcome;
 use crate::cli::suggest::closest_match;
 use crate::config::{self, Config, Layer};
-use crate::domain::default_tag_names;
+use crate::domain::{Priority, default_tag_names};
 use crate::error::{Error, Result};
-use crate::render::tags;
+use crate::render::{paint, priority_color};
+use owo_colors::Style;
+use serde::Serialize;
+use std::io::{self, Write};
 use std::path::Path;
 
 pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
@@ -58,14 +61,13 @@ pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
         return Ok(Outcome::Clean);
     }
 
-    let mut stdout = std::io::stdout().lock();
+    let mut stdout = io::stdout().lock();
     if args.format == Some(ReportFormat::Json) {
-        tags::write_json(&mut stdout, &config.tags).map_err(Error::Output)?;
+        write_json(&mut stdout, &config.tags).map_err(Error::Output)?;
     } else {
         let colored =
             !config.no_color && crate::cli::supports_color(supports_color::Stream::Stdout);
-        tags::write_text(&mut stdout, &config.tags, colored, global.quiet)
-            .map_err(Error::Output)?;
+        write_text(&mut stdout, &config.tags, colored, global.quiet).map_err(Error::Output)?;
     }
     Ok(Outcome::Clean)
 }
@@ -78,4 +80,43 @@ fn write_tags(target: &Path, tags: &[String]) -> Result<()> {
     };
     layer.tags = Some(tags.to_vec());
     config::write_file(&layer, target)
+}
+
+fn write_json<W: Write>(writer: &mut W, tags: &[String]) -> io::Result<()> {
+    let json = TagsJson {
+        default_tags: default_tag_names(),
+        tags,
+    };
+    let text = serde_json::to_string_pretty(&json).map_err(io::Error::other)?;
+    writeln!(writer, "{text}")
+}
+
+fn write_text<W: Write>(
+    writer: &mut W,
+    tags: &[String],
+    colored: bool,
+    quiet: bool,
+) -> io::Result<()> {
+    if !quiet {
+        writeln!(
+            writer,
+            "{}",
+            paint("Configured tags", Style::new().bold(), colored)
+        )?;
+    }
+    for tag in tags {
+        let color = priority_color(Priority::from_tag(tag));
+        writeln!(
+            writer,
+            "  - {}",
+            paint(tag, Style::new().color(color), colored)
+        )?;
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct TagsJson<'a> {
+    default_tags: Vec<String>,
+    tags: &'a [String],
 }

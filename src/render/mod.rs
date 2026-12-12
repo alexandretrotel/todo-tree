@@ -1,12 +1,11 @@
 pub mod summary;
-pub mod tags;
 
 mod json;
 mod sarif;
 mod style;
 mod tree;
 
-pub use style::paint;
+pub use style::{paint, priority_color};
 
 use crate::domain::{OutputFormat, Report};
 use std::io::{self, Write};
