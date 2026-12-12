@@ -11,7 +11,7 @@ use std::time::Duration;
 
 pub fn run(args: &WatchArgs, global: &GlobalOptions) -> Result<Outcome> {
     let settings = Settings::resolve(&args.select, &args.output, global)?;
-    if settings.printer.format() == OutputFormat::Sarif {
+    if settings.print_options.format == OutputFormat::Sarif {
         return Err(Error::Usage(
             "watch does not support the sarif format; use scan --format sarif".to_string(),
         ));

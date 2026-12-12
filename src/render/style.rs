@@ -100,7 +100,7 @@ impl Drop for ForceHyperlinks {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::HumanOptions;
+    use crate::render::test_options;
 
     fn options() -> PrintOptions {
         PrintOptions::default()
@@ -108,13 +108,7 @@ mod tests {
 
     #[test]
     fn osc8_link_none_when_uncolored() {
-        let opts = PrintOptions {
-            human: HumanOptions {
-                colored: false,
-                ..HumanOptions::default()
-            },
-            ..options()
-        };
+        let opts = test_options(false, false);
         assert!(osc8_link(Path::new("Cargo.toml"), 1, "x", &opts).is_none());
     }
 
@@ -181,25 +175,11 @@ mod tests {
 
     #[test]
     fn styled_tag_returns_plain_text_when_uncolored() {
-        let opts = PrintOptions {
-            human: HumanOptions {
-                colored: false,
-                ..HumanOptions::default()
-            },
-            ..options()
-        };
-        assert_eq!(styled_tag("TODO", &opts), "TODO");
+        assert_eq!(styled_tag("TODO", &test_options(false, false)), "TODO");
     }
 
     #[test]
     fn styled_tag_includes_tag_text_when_colored() {
-        let opts = PrintOptions {
-            human: HumanOptions {
-                colored: true,
-                ..HumanOptions::default()
-            },
-            ..options()
-        };
-        assert!(styled_tag("TODO", &opts).contains("TODO"));
+        assert!(styled_tag("TODO", &test_options(true, false)).contains("TODO"));
     }
 }

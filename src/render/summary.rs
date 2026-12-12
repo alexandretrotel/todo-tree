@@ -130,7 +130,7 @@ fn write_heading<W: Write>(
 mod tests {
     use super::*;
     use crate::domain::{Item, Report, item as model_item};
-    use crate::render::HumanOptions;
+    use crate::render::test_options;
     use std::path::PathBuf;
 
     fn item(tag: &str) -> Item {
@@ -142,15 +142,8 @@ mod tests {
         let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO"), item("FIXME")]);
 
-        let opts = PrintOptions {
-            human: HumanOptions {
-                colored: false,
-                ..HumanOptions::default()
-            },
-            ..PrintOptions::default()
-        };
         let mut buf = Vec::new();
-        write_footer(&mut buf, &result.summary(), &opts).unwrap();
+        write_footer(&mut buf, &result.summary(), &test_options(false, false)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 2 TODO items in 1 file ("));
@@ -163,15 +156,8 @@ mod tests {
         let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO")]);
 
-        let opts = PrintOptions {
-            human: HumanOptions {
-                colored: true,
-                ..HumanOptions::default()
-            },
-            ..PrintOptions::default()
-        };
         let mut buf = Vec::new();
-        write_footer(&mut buf, &result.summary(), &opts).unwrap();
+        write_footer(&mut buf, &result.summary(), &test_options(true, false)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 1 TODO item in"));

@@ -5,7 +5,7 @@ use crate::config::{Config, Layer};
 use crate::domain::{OutputFormat, Report, SortOrder, Tag, TagSet, default_tag_names};
 use crate::error::{Error, Result};
 use crate::git::{self, Repo};
-use crate::render::{HumanOptions, PrintOptions, Printer};
+use crate::render::{HumanOptions, PrintOptions};
 use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::io::{self, IsTerminal};
@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 pub struct Settings {
     pub root: PathBuf,
-    pub printer: Printer,
+    pub print_options: PrintOptions,
     pub colored: bool,
     scanner: Scanner,
     repo: Option<Repo>,
@@ -87,7 +87,7 @@ impl Settings {
         };
         let baseline = select.baseline.as_deref().map(Baseline::load).transpose()?;
         let colored = !config.no_color && super::supports_color(supports_color::Stream::Stdout);
-        let printer = Printer::new(PrintOptions {
+        let print_options = PrintOptions {
             format,
             repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
             human: HumanOptions {
@@ -95,12 +95,12 @@ impl Settings {
                 show_summary: !global.quiet && format == OutputFormat::Tree,
                 group_by_tag: output.group_by_tag,
             },
-        });
+        };
 
         Ok(Self {
             scanner: Scanner::new(matcher, filter),
             root,
-            printer,
+            print_options,
             colored,
             repo,
             since: select.since.clone(),
@@ -134,10 +134,10 @@ impl Settings {
     }
 
     pub fn print(&self, report: &Report) -> Result<()> {
-        if self.quiet && report.is_empty() && self.printer.format() == OutputFormat::Tree {
+        if self.quiet && report.is_empty() && self.print_options.format == OutputFormat::Tree {
             return Ok(());
         }
-        self.printer.print(report).map_err(Error::Output)
+        self.print_options.print(report).map_err(Error::Output)
     }
 
     pub fn report_tag_typos(&self, report: &Report) {

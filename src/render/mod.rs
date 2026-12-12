@@ -12,21 +12,11 @@ use serde::Serialize;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct PrintOptions {
     pub format: OutputFormat,
     pub repo_root: Option<PathBuf>,
     pub human: HumanOptions,
-}
-
-impl Default for PrintOptions {
-    fn default() -> Self {
-        Self {
-            format: OutputFormat::Tree,
-            repo_root: None,
-            human: HumanOptions::default(),
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -46,35 +36,21 @@ impl Default for HumanOptions {
     }
 }
 
-pub struct Printer {
-    options: PrintOptions,
-}
-
-impl Printer {
-    pub fn new(options: PrintOptions) -> Self {
-        Self { options }
-    }
-
-    pub fn format(&self) -> OutputFormat {
-        self.options.format
-    }
-
+impl PrintOptions {
     pub fn print(&self, result: &Report) -> io::Result<()> {
-        let stdout = io::stdout();
-        let mut handle = stdout.lock();
-        self.write(&mut handle, result)
+        self.write(&mut io::stdout().lock(), result)
     }
 
     pub fn write<W: Write>(&self, writer: &mut W, result: &Report) -> io::Result<()> {
-        match self.options.format {
-            OutputFormat::Tree => tree::write(writer, result, &self.options)?,
+        match self.format {
+            OutputFormat::Tree => tree::write(writer, result, self)?,
             OutputFormat::Json => json::write(writer, result)?,
-            OutputFormat::Sarif => sarif::write(writer, result, &self.options)?,
+            OutputFormat::Sarif => sarif::write(writer, result, self)?,
         }
 
-        if self.options.human.show_summary && self.options.format == OutputFormat::Tree {
+        if self.human.show_summary && self.format == OutputFormat::Tree {
             writeln!(writer)?;
-            summary::write_footer(writer, &result.summary(), &self.options)?;
+            summary::write_footer(writer, &result.summary(), self)?;
         }
 
         Ok(())
@@ -87,10 +63,21 @@ pub fn write_json<W: Write, T: Serialize>(writer: &mut W, value: &T) -> io::Resu
 }
 
 #[cfg(test)]
+pub fn test_options(colored: bool, group_by_tag: bool) -> PrintOptions {
+    PrintOptions {
+        human: HumanOptions {
+            colored,
+            group_by_tag,
+            ..HumanOptions::default()
+        },
+        ..PrintOptions::default()
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::item;
-    use std::path::PathBuf;
 
     fn result_with_one_item() -> Report {
         let mut result = Report::default();
@@ -103,8 +90,7 @@ mod tests {
             format,
             human: HumanOptions {
                 show_summary,
-                colored: false,
-                ..HumanOptions::default()
+                ..test_options(false, false).human
             },
             ..PrintOptions::default()
         }
@@ -112,9 +98,10 @@ mod tests {
 
     #[test]
     fn write_renders_tree_with_summary() {
-        let printer = Printer::new(opts(OutputFormat::Tree, true));
         let mut buf = Vec::new();
-        printer.write(&mut buf, &result_with_one_item()).unwrap();
+        opts(OutputFormat::Tree, true)
+            .write(&mut buf, &result_with_one_item())
+            .unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("a.rs"));
@@ -123,9 +110,10 @@ mod tests {
 
     #[test]
     fn write_renders_json_and_never_appends_summary() {
-        let printer = Printer::new(opts(OutputFormat::Json, true));
         let mut buf = Vec::new();
-        printer.write(&mut buf, &result_with_one_item()).unwrap();
+        opts(OutputFormat::Json, true)
+            .write(&mut buf, &result_with_one_item())
+            .unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.trim_start().starts_with('{'));
@@ -134,8 +122,9 @@ mod tests {
 
     #[test]
     fn print_writes_to_stdout_without_error() {
-        let printer = Printer::new(opts(OutputFormat::Json, false));
-        printer.print(&result_with_one_item()).unwrap();
+        opts(OutputFormat::Json, false)
+            .print(&result_with_one_item())
+            .unwrap();
     }
 
     #[test]
