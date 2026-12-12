@@ -42,22 +42,14 @@ fn config_home() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Layer;
+    use crate::config::Config;
     use crate::config::testing::{temp_path, with_xdg};
+    use crate::domain::default_tag_names;
     use crate::error::Result;
     use std::fs;
 
-    fn load(start: &Path) -> Result<Option<Layer>> {
-        let paths = files(start);
-        if paths.is_empty() {
-            return Ok(None);
-        }
-        paths
-            .iter()
-            .try_fold(Layer::default(), |layer, path| {
-                Ok(layer.merge(Layer::read_file(path)?))
-            })
-            .map(Some)
+    fn resolve(xdg: Option<&Path>, start: &Path) -> Result<Config> {
+        with_xdg(xdg, || Config::resolve(start, None))
     }
 
     fn platform_config_dir() -> Option<PathBuf> {
@@ -84,36 +76,37 @@ mod tests {
     }
 
     #[test]
-    fn load_does_not_recognize_yaml_files() {
+    fn resolve_does_not_recognize_yaml_files() {
         let dir = temp_path("yaml_dir");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(".todorc.yaml"), "tags:\n  - TODO\n").unwrap();
 
-        let result = load(&dir).unwrap();
+        let config = resolve(None, &dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert!(
-            result.is_none() || result.unwrap().tags != Some(vec!["TODO".to_string()]),
+        assert_ne!(
+            config.tags,
+            vec!["TODO".to_string()],
             ".todorc.yaml must no longer be picked up as a config file"
         );
     }
 
     #[test]
-    fn load_returns_none_when_nothing_found_anywhere() {
+    fn resolve_returns_defaults_when_nothing_found_anywhere() {
         let empty_xdg = temp_path("empty_xdg");
         fs::create_dir_all(&empty_xdg).unwrap();
         let scan_dir = temp_path("no_config_anywhere");
         fs::create_dir_all(&scan_dir).unwrap();
 
-        let result = with_xdg(Some(&empty_xdg), || load(&scan_dir));
+        let result = resolve(Some(&empty_xdg), &scan_dir);
         let _ = fs::remove_dir_all(&empty_xdg);
         let _ = fs::remove_dir_all(&scan_dir);
 
-        assert!(result.unwrap().is_none());
+        assert_eq!(result.unwrap().tags, default_tag_names());
     }
 
     #[test]
-    fn load_falls_back_to_global_config_dir() {
+    fn resolve_falls_back_to_global_config_dir() {
         let xdg_dir = temp_path("global_xdg");
         let todo_tree_dir = xdg_dir.join("todo-tree");
         fs::create_dir_all(&todo_tree_dir).unwrap();
@@ -121,56 +114,53 @@ mod tests {
         let scan_dir = temp_path("global_scan_target");
         fs::create_dir_all(&scan_dir).unwrap();
 
-        let result = with_xdg(Some(&xdg_dir), || load(&scan_dir));
+        let result = resolve(Some(&xdg_dir), &scan_dir);
         let _ = fs::remove_dir_all(&xdg_dir);
         let _ = fs::remove_dir_all(&scan_dir);
 
-        let config = result
-            .unwrap()
-            .expect("expected the global config to be found");
-        assert_eq!(config.tags, Some(vec!["GLOBAL".to_string()]));
+        assert_eq!(result.unwrap().tags, vec!["GLOBAL".to_string()]);
     }
 
     #[test]
-    fn load_finds_exact_todorc_filename() {
+    fn resolve_finds_exact_todorc_filename() {
         let dir = temp_path("exact_todorc");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(".todorc"), r#"{"tags": ["NOTE"]}"#).unwrap();
 
-        let config = load(&dir).unwrap().expect("expected a config");
+        let config = resolve(None, &dir).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(config.tags, Some(vec!["NOTE".to_string()]));
+        assert_eq!(config.tags, vec!["NOTE".to_string()]);
     }
 
     #[test]
-    fn load_recurses_into_parent_directories() {
+    fn resolve_recurses_into_parent_directories() {
         let dir = temp_path("parent_recursion");
         let child = dir.join("child");
         fs::create_dir_all(&child).unwrap();
         fs::write(dir.join(".todorc.json"), r#"{"tags": ["PARENT"]}"#).unwrap();
 
-        let config = load(&child).unwrap().expect("expected a config");
+        let config = resolve(None, &child).unwrap();
         let _ = fs::remove_dir_all(&dir);
 
-        assert_eq!(config.tags, Some(vec!["PARENT".to_string()]));
+        assert_eq!(config.tags, vec!["PARENT".to_string()]);
     }
 
     #[test]
-    fn load_errors_on_a_broken_parent_config() {
+    fn resolve_errors_on_a_broken_parent_config() {
         let dir = temp_path("broken_parent");
         let child = dir.join("child");
         fs::create_dir_all(&child).unwrap();
         fs::write(dir.join(".todorc.json"), "{ not json").unwrap();
 
-        let result = load(&child);
+        let result = resolve(None, &child);
         let _ = fs::remove_dir_all(&dir);
 
         assert!(result.is_err());
     }
 
     #[test]
-    fn load_merges_global_under_local() {
+    fn resolve_merges_global_under_local() {
         let xdg_dir = temp_path("merge_xdg");
         let todo_tree_dir = xdg_dir.join("todo-tree");
         fs::create_dir_all(&todo_tree_dir).unwrap();
@@ -183,12 +173,11 @@ mod tests {
         fs::create_dir_all(&scan_dir).unwrap();
         fs::write(scan_dir.join(".todorc.json"), r#"{"tags": ["LOCAL"]}"#).unwrap();
 
-        let result = with_xdg(Some(&xdg_dir), || load(&scan_dir));
+        let config = resolve(Some(&xdg_dir), &scan_dir).unwrap();
         let _ = fs::remove_dir_all(&xdg_dir);
         let _ = fs::remove_dir_all(&scan_dir);
 
-        let layer = result.unwrap().expect("expected merged config");
-        assert_eq!(layer.tags, Some(vec!["LOCAL".to_string()]));
-        assert_eq!(layer.ignore_case, Some(true));
+        assert_eq!(config.tags, vec!["LOCAL".to_string()]);
+        assert!(config.ignore_case);
     }
 }
