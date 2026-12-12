@@ -4,7 +4,7 @@ use crate::config::{Config, Layer};
 use crate::domain::{GroupBy, OutputFormat, Report, SortOrder, Tag, TagSet, default_tag_names};
 use crate::error::{Error, Result};
 use crate::git::{self, Repo};
-use crate::render::{HumanOptions, PrintOptions};
+use crate::render::PrintOptions;
 use crate::scan::{MatchOptions, Matcher, ScanOptions, Scanner};
 use std::path::PathBuf;
 
@@ -83,11 +83,9 @@ pub fn resolve(
     let print_options = PrintOptions {
         format,
         repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
-        human: HumanOptions {
-            colored: super::stdout_colored(config.color),
-            show_summary: !global.quiet,
-            group_by: config.group_by.unwrap_or_default(),
-        },
+        colored: super::stdout_colored(config.color),
+        show_summary: !global.quiet,
+        group_by: config.group_by.unwrap_or_default(),
     };
 
     let scan = Scan {

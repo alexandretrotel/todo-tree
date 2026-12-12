@@ -12,13 +12,8 @@ pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
     if args.format == Some(ReportFormat::Json) {
         summary::write_json(&mut stdout, &summary).map_err(Error::Output)?;
     } else {
-        summary::write_text(
-            &mut stdout,
-            &summary,
-            print_options.human.colored,
-            global.quiet,
-        )
-        .map_err(Error::Output)?;
+        summary::write_text(&mut stdout, &summary, print_options.colored, global.quiet)
+            .map_err(Error::Output)?;
     }
     Ok(Outcome::fail_on(&result, args.fail_on.tags.as_deref()))
 }

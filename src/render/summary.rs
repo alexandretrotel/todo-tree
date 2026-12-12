@@ -1,4 +1,3 @@
-use super::PrintOptions;
 use super::style::{format_duration, paint, plural, styled_tag, tag_style};
 use crate::domain::{Summary, Tag};
 use anstyle::Style;
@@ -8,11 +7,7 @@ use std::io::{self, Write};
 
 const BAR_WIDTH: usize = 20;
 
-pub fn write_footer<W: Write>(
-    writer: &mut W,
-    summary: &Summary,
-    options: &PrintOptions,
-) -> io::Result<()> {
+pub fn write_footer<W: Write>(writer: &mut W, summary: &Summary, colored: bool) -> io::Result<()> {
     let summary_line = format!(
         "Found {} in {} ({} scanned in {})",
         plural(summary.total_count, "TODO item"),
@@ -24,14 +19,14 @@ pub fn write_footer<W: Write>(
     writeln!(
         writer,
         "{}",
-        paint(summary_line, Style::new().bold(), options.human.colored)
+        paint(summary_line, Style::new().bold(), colored)
     )?;
 
     if !summary.tag_counts.is_empty() {
         let breakdown: Vec<String> = summary
             .sorted_tag_counts()
             .into_iter()
-            .map(|(tag, count)| format!("{}: {}", styled_tag(tag, options), count))
+            .map(|(tag, count)| format!("{}: {}", styled_tag(tag, colored), count))
             .collect();
 
         writeln!(writer, "  {}", breakdown.join(", "))?;
@@ -91,14 +86,14 @@ pub fn write_json<W: Write>(writer: &mut W, summary: &Summary) -> io::Result<()>
     super::write_json(writer, &SummaryJson::from(summary))
 }
 
-#[derive(Debug, Serialize)]
-pub struct SummaryJson {
-    pub total_count: usize,
-    pub files_with_todos: usize,
-    pub files_scanned: usize,
-    pub items_per_file: f64,
-    pub tag_counts: BTreeMap<Tag, usize>,
-    pub duration_ms: u128,
+#[derive(Serialize)]
+struct SummaryJson {
+    total_count: usize,
+    files_with_todos: usize,
+    files_scanned: usize,
+    items_per_file: f64,
+    tag_counts: BTreeMap<Tag, usize>,
+    duration_ms: u128,
 }
 
 impl From<&Summary> for SummaryJson {
@@ -130,7 +125,6 @@ fn write_heading<W: Write>(
 mod tests {
     use super::*;
     use crate::domain::{Item, Report, item as model_item};
-    use crate::render::test_options;
     use std::path::PathBuf;
 
     fn item(tag: &str) -> Item {
@@ -143,7 +137,7 @@ mod tests {
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO"), item("FIXME")]);
 
         let mut buf = Vec::new();
-        write_footer(&mut buf, &result.summary(), &test_options(false)).unwrap();
+        write_footer(&mut buf, &result.summary(), false).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 2 TODO items in 1 file ("));
@@ -157,7 +151,7 @@ mod tests {
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO")]);
 
         let mut buf = Vec::new();
-        write_footer(&mut buf, &result.summary(), &test_options(true)).unwrap();
+        write_footer(&mut buf, &result.summary(), true).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 1 TODO item in"));
@@ -167,10 +161,9 @@ mod tests {
     #[test]
     fn write_footer_omits_breakdown_line_when_no_tags() {
         let result = Report::default();
-        let opts = PrintOptions::default();
         let mut buf = Vec::new();
 
-        write_footer(&mut buf, &result.summary(), &opts).unwrap();
+        write_footer(&mut buf, &result.summary(), false).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert_eq!(output.lines().count(), 1);

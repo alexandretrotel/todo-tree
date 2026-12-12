@@ -13,7 +13,7 @@ use args::{Cli, Command, GlobalOptions, ScanArgs};
 use clap::{CommandFactory, Parser};
 use exit::{Outcome, exit_code};
 use std::error::Error as _;
-use std::io;
+use std::io::{self, Write};
 
 pub fn main(bin_name: &'static str) -> ! {
     #[cfg(unix)]
@@ -47,7 +47,11 @@ fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Resu
         Command::Scan(args) => {
             let (scan, print_options) = settings::resolve(&args.select, &args.output, global)?;
             let report = scan.run()?;
-            print_options.print(&report).map_err(Error::Output)?;
+            let mut stdout = io::BufWriter::new(io::stdout().lock());
+            print_options
+                .write(&mut stdout, &report)
+                .and_then(|()| stdout.flush())
+                .map_err(Error::Output)?;
             Ok(Outcome::fail_on(&report, args.fail_on.tags.as_deref()))
         }
         Command::Tags(args) => commands::tags::run(&args, global),

@@ -1,8 +1,6 @@
-use super::PrintOptions;
 use crate::domain::Priority;
 use anstyle::{AnsiColor, Style};
 use std::fmt::Display;
-use std::path::Path;
 use std::time::Duration;
 
 pub fn paint<T: Display>(text: T, style: Style, colored: bool) -> String {
@@ -34,21 +32,8 @@ pub fn plural(count: usize, noun: &str) -> String {
     }
 }
 
-pub fn styled_tag(tag: &str, options: &PrintOptions) -> String {
-    paint(tag, tag_style(tag).bold(), options.human.colored)
-}
-
-pub fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) -> Option<String> {
-    if !options.human.colored || !stdout_supports_osc8() {
-        return None;
-    }
-    let abs_path = path.canonicalize().ok()?;
-    Some(format!(
-        "\x1b]8;;file://{}:{}\x1b\\{}\x1b]8;;\x1b\\",
-        abs_path.display(),
-        line,
-        label
-    ))
+pub fn styled_tag(tag: &str, colored: bool) -> String {
+    paint(tag, tag_style(tag).bold(), colored)
 }
 
 fn priority_color(priority: Priority) -> AnsiColor {
@@ -60,86 +45,9 @@ fn priority_color(priority: Priority) -> AnsiColor {
     }
 }
 
-fn stdout_supports_osc8() -> bool {
-    supports_hyperlinks::on(supports_hyperlinks::Stream::Stdout)
-}
-
-#[cfg(test)]
-pub struct ForceHyperlinks {
-    saved: Option<std::ffi::OsString>,
-    _lock: std::sync::MutexGuard<'static, ()>,
-}
-
-#[cfg(test)]
-impl ForceHyperlinks {
-    pub fn set(value: &str) -> Self {
-        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let lock = LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let saved = std::env::var_os("FORCE_HYPERLINK");
-        unsafe {
-            std::env::set_var("FORCE_HYPERLINK", value);
-        }
-        Self { saved, _lock: lock }
-    }
-}
-
-#[cfg(test)]
-impl Drop for ForceHyperlinks {
-    fn drop(&mut self) {
-        unsafe {
-            match &self.saved {
-                Some(value) => std::env::set_var("FORCE_HYPERLINK", value),
-                None => std::env::remove_var("FORCE_HYPERLINK"),
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::test_options;
-
-    fn options() -> PrintOptions {
-        PrintOptions::default()
-    }
-
-    #[test]
-    fn osc8_link_none_when_uncolored() {
-        let opts = test_options(false);
-        assert!(osc8_link(Path::new("Cargo.toml"), 1, "x", &opts).is_none());
-    }
-
-    #[test]
-    fn stdout_supports_osc8_false_when_forced_off() {
-        let _hyperlinks = ForceHyperlinks::set("0");
-
-        assert!(!stdout_supports_osc8());
-    }
-
-    #[test]
-    fn stdout_supports_osc8_true_when_forced_on() {
-        let _hyperlinks = ForceHyperlinks::set("1");
-
-        assert!(stdout_supports_osc8());
-    }
-
-    #[test]
-    fn osc8_link_none_when_terminal_unsupported() {
-        let _hyperlinks = ForceHyperlinks::set("0");
-
-        assert!(osc8_link(Path::new("Cargo.toml"), 1, "x", &options()).is_none());
-    }
-
-    #[test]
-    fn osc8_link_none_when_path_does_not_exist() {
-        let _hyperlinks = ForceHyperlinks::set("1");
-
-        let missing = Path::new("/definitely/not/a/real/path/hopefully.rs");
-        assert!(osc8_link(missing, 1, "x", &options()).is_none());
-    }
 
     #[test]
     fn paint_styles_only_when_colored() {
@@ -175,11 +83,11 @@ mod tests {
 
     #[test]
     fn styled_tag_returns_plain_text_when_uncolored() {
-        assert_eq!(styled_tag("TODO", &test_options(false)), "TODO");
+        assert_eq!(styled_tag("TODO", false), "TODO");
     }
 
     #[test]
     fn styled_tag_includes_tag_text_when_colored() {
-        assert!(styled_tag("TODO", &test_options(true)).contains("TODO"));
+        assert!(styled_tag("TODO", true).contains("TODO"));
     }
 }
