@@ -4,8 +4,7 @@ use crate::cli::suggest::closest_match;
 use crate::config::{self, Config, Layer};
 use crate::domain::default_tag_names;
 use crate::error::{Error, Result};
-use crate::render::{self, paint, tag_style};
-use owo_colors::Style;
+use crate::render::{self, Style, paint, tag_style};
 use serde::Serialize;
 use std::io::{self, Write};
 use std::path::Path;
@@ -65,8 +64,7 @@ pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
     if args.format == Some(ReportFormat::Json) {
         write_json(&mut stdout, &config.tags).map_err(Error::Output)?;
     } else {
-        let colored =
-            !config.no_color && crate::cli::supports_color(supports_color::Stream::Stdout);
+        let colored = crate::cli::stdout_colored(config.no_color);
         write_text(&mut stdout, &config.tags, colored, global.quiet).map_err(Error::Output)?;
     }
     Ok(Outcome::Clean)

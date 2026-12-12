@@ -1,7 +1,7 @@
 use super::PrintOptions;
 use super::style::{format_duration, paint, plural, styled_tag, tag_style};
 use crate::domain::{Summary, Tag};
-use owo_colors::Style;
+use anstyle::Style;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::{self, Write};

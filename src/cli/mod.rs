@@ -5,13 +5,14 @@ mod settings;
 mod suggest;
 
 use crate::error::{Error, Result};
-use crate::render::paint;
+use crate::render::{AnsiColor, paint};
+use anstream::stream::RawStream;
+use anstream::{AutoStream, ColorChoice};
 use args::{Cli, Command};
 use clap::Parser;
 use exit::{ExitCode, Outcome};
-use owo_colors::Style;
 use std::error::Error as _;
-use supports_color::Stream;
+use std::io;
 
 pub fn main(bin_name: &'static str) -> ! {
     #[cfg(unix)]
@@ -25,7 +26,7 @@ pub fn main(bin_name: &'static str) -> ! {
     }
 
     let result = run(&cli, bin_name);
-    let colored = !cli.global.no_color && supports_color(Stream::Stderr);
+    let colored = colored(cli.global.no_color, &io::stderr());
     match &result {
         Ok(outcome) => {
             if let Some(message) = outcome.message() {
@@ -64,9 +65,14 @@ fn report_error(error: &Error, verbose: bool, colored: bool) {
 }
 
 fn error_label(colored: bool) -> String {
-    paint("error:", Style::new().red().bold(), colored)
+    paint("error:", AnsiColor::Red.on_default().bold(), colored)
 }
 
-fn supports_color(stream: Stream) -> bool {
-    supports_color::on_cached(stream).is_some()
+pub fn stdout_colored(no_color: bool) -> bool {
+    colored(no_color, &io::stdout())
+}
+
+fn colored<S: RawStream>(no_color: bool, stream: &S) -> bool {
+    let forced = std::env::var_os("FORCE_COLOR").is_some_and(|v| !v.is_empty() && v != "0");
+    !no_color && (forced || AutoStream::choice(stream) != ColorChoice::Never)
 }

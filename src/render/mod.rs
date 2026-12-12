@@ -5,6 +5,7 @@ mod sarif;
 mod style;
 mod tree;
 
+pub use anstyle::{AnsiColor, Style};
 pub use style::{paint, tag_style};
 
 use crate::domain::{OutputFormat, Report};

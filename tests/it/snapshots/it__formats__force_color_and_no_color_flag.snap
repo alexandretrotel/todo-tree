@@ -5,10 +5,10 @@ expression: "format!(\"{colored}=== --no-color\\n{plain}\").replace('\\x1b', \"\
 exit: 0
 --- stdout
 └── \e[1ma.rs\e[0m \e[2m(1)\e[0m
-    └── [\e[36mL1\e[0m] \e[31;1mFIXME\e[0m: colored
+    └── [\e[36mL1\e[0m] \e[1m\e[31mFIXME\e[0m: colored
 
 \e[1mFound 1 TODO item in 1 file (1 file scanned in [duration])\e[0m
-  \e[31;1mFIXME\e[0m: 1
+  \e[1m\e[31mFIXME\e[0m: 1
 --- stderr
 === --no-color
 exit: 0

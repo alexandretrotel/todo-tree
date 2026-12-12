@@ -1,7 +1,7 @@
 use super::style::{osc8_link, paint, styled_tag};
 use crate::domain::{Blame, Item, Report, UnixTime};
 use crate::render::PrintOptions;
-use owo_colors::Style;
+use anstyle::{AnsiColor, Style};
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -28,7 +28,7 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
                 format!(
                     "{}{} {}",
                     linked(root, path, item.line, label, options),
-                    paint(line_col, Style::new().cyan(), colored),
+                    paint(line_col, AnsiColor::Cyan.on_default(), colored),
                     item_text(item, options)
                 )
             });
@@ -41,7 +41,11 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
             let count = paint(format!("({})", items.len()), Style::new().dimmed(), colored);
             let header = format!("{} {count}", linked(root, path, 1, label, options));
             let lines = items.iter().map(|item| {
-                let label = paint(format!("L{}", item.line), Style::new().cyan(), colored);
+                let label = paint(
+                    format!("L{}", item.line),
+                    AnsiColor::Cyan.on_default(),
+                    colored,
+                );
                 format!(
                     "[{}] {}: {}",
                     linked(root, path, item.line, label, options),
@@ -83,7 +87,11 @@ fn item_text(item: &Item, options: &PrintOptions) -> String {
     let author = item.author.as_ref().map_or_else(String::new, |author| {
         format!(
             "{} ",
-            paint(format!("({author})"), Style::new().yellow(), colored)
+            paint(
+                format!("({author})"),
+                AnsiColor::Yellow.on_default(),
+                colored
+            )
         )
     });
     let blame = item.blame.as_ref().map_or_else(String::new, |blame| {

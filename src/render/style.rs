@@ -1,20 +1,20 @@
 use super::PrintOptions;
 use crate::domain::Priority;
-use owo_colors::{AnsiColors, Style};
+use anstyle::{AnsiColor, Style};
 use std::fmt::Display;
 use std::path::Path;
 use std::time::Duration;
 
 pub fn paint<T: Display>(text: T, style: Style, colored: bool) -> String {
     if colored {
-        style.style(text).to_string()
+        format!("{style}{text}{style:#}")
     } else {
         text.to_string()
     }
 }
 
 pub fn tag_style(tag: &str) -> Style {
-    Style::new().color(priority_color(Priority::from_tag(tag)))
+    priority_color(Priority::from_tag(tag)).on_default()
 }
 
 pub fn format_duration(duration: Duration) -> String {
@@ -51,12 +51,12 @@ pub fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) 
     ))
 }
 
-fn priority_color(priority: Priority) -> AnsiColors {
+fn priority_color(priority: Priority) -> AnsiColor {
     match priority {
-        Priority::Critical => AnsiColors::Red,
-        Priority::High => AnsiColors::Yellow,
-        Priority::Medium => AnsiColors::Cyan,
-        Priority::Low => AnsiColors::Green,
+        Priority::Critical => AnsiColor::Red,
+        Priority::High => AnsiColor::Yellow,
+        Priority::Medium => AnsiColor::Cyan,
+        Priority::Low => AnsiColor::Green,
     }
 }
 
@@ -150,10 +150,10 @@ mod tests {
 
     #[test]
     fn priority_color_maps_every_priority() {
-        assert_eq!(priority_color(Priority::Critical), AnsiColors::Red);
-        assert_eq!(priority_color(Priority::High), AnsiColors::Yellow);
-        assert_eq!(priority_color(Priority::Medium), AnsiColors::Cyan);
-        assert_eq!(priority_color(Priority::Low), AnsiColors::Green);
+        assert_eq!(priority_color(Priority::Critical), AnsiColor::Red);
+        assert_eq!(priority_color(Priority::High), AnsiColor::Yellow);
+        assert_eq!(priority_color(Priority::Medium), AnsiColor::Cyan);
+        assert_eq!(priority_color(Priority::Low), AnsiColor::Green);
     }
 
     #[test]

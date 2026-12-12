@@ -86,7 +86,7 @@ impl Settings {
             (None, _) => None,
         };
         let baseline = select.baseline.as_deref().map(Baseline::load).transpose()?;
-        let colored = !config.no_color && super::supports_color(supports_color::Stream::Stdout);
+        let colored = super::stdout_colored(config.no_color);
         let print_options = PrintOptions {
             format,
             repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
