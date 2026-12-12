@@ -10,21 +10,11 @@ const BINARY_SNIFF_LEN: usize = 8192;
 const DEFAULT_REGEX: &str =
     r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?:((?-u:.)*)"#;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct MatchOptions<'a> {
     pub ignore_case: bool,
-    pub require_colon: bool,
+    pub optional_colon: bool,
     pub custom_pattern: Option<&'a str>,
-}
-
-impl Default for MatchOptions<'_> {
-    fn default() -> Self {
-        Self {
-            ignore_case: false,
-            require_colon: true,
-            custom_pattern: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -113,7 +103,7 @@ impl Matcher {
 fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
     let raw = options.custom_pattern.unwrap_or(DEFAULT_REGEX);
     let template = match options.custom_pattern {
-        None if !options.require_colon => {
+        None if options.optional_colon => {
             raw.replace(":((?-u:.)*)", r"(?:\s*$|(?:(?::|\s+)((?-u:.)*)))")
         }
         _ => raw.to_string(),
@@ -156,10 +146,10 @@ mod tests {
         TagSet::new(&["TODO", "FIXME", "BUG"])
     }
 
-    fn matcher(ignore_case: bool, require_colon: bool) -> Matcher {
+    fn matcher(ignore_case: bool, optional_colon: bool) -> Matcher {
         let options = MatchOptions {
             ignore_case,
-            require_colon,
+            optional_colon,
             custom_pattern: None,
         };
         Matcher::new(&tags(), options).unwrap()
@@ -186,7 +176,7 @@ mod tests {
 
     #[test]
     fn new_uses_default_options() {
-        let parser = matcher(false, true);
+        let parser = matcher(false, false);
         assert!(parser.engine.is_some());
     }
 
@@ -351,7 +341,7 @@ nothing here
 
     #[test]
     fn parse_file_fast_skip_avoids_utf8_error_when_no_tag_present() {
-        let parser = matcher(false, true);
+        let parser = matcher(false, false);
         let (_dir, path) = temp_file(&[0xFF, 0xFE, 0xFD, b'x', b'y', b'z']);
 
         let items = parser.parse_file(&path).unwrap();
@@ -361,7 +351,7 @@ nothing here
 
     #[test]
     fn parse_file_reads_invalid_utf8_lossily() {
-        let parser = matcher(false, true);
+        let parser = matcher(false, false);
         let (_dir, path) = temp_file(b"// TODO: caf\xE9\n");
 
         let items = parser.parse_file(&path).unwrap();
@@ -371,7 +361,7 @@ nothing here
 
     #[test]
     fn parse_file_skips_binary_files() {
-        let parser = matcher(false, true);
+        let parser = matcher(false, false);
         let (_dir, path) = temp_file(b"\x00\x01// TODO: in binary\n");
 
         let items = parser.parse_file(&path).unwrap();
@@ -381,7 +371,7 @@ nothing here
 
     #[test]
     fn parse_content_handles_crlf_line_endings() {
-        let parser = matcher(false, true);
+        let parser = matcher(false, false);
 
         let items = parser.parse_content(b"// TODO: first\r\n// FIXME: second\r\n");
 
@@ -392,7 +382,7 @@ nothing here
 
     #[test]
     fn parse_file_fast_skip_finds_case_insensitive_mixed_case_tag() {
-        let parser = matcher(true, true);
+        let parser = matcher(true, false);
         let (_dir, path) = temp_file(b"// tOdO: mixed case still matches\n");
 
         let items = parser.parse_file(&path).unwrap();
@@ -402,8 +392,8 @@ nothing here
     }
 
     #[test]
-    fn require_colon_true_does_not_match_default_pattern_without_colon() {
-        let parser = matcher(true, true);
+    fn default_pattern_requires_a_colon() {
+        let parser = matcher(true, false);
 
         assert!(
             parser
@@ -418,8 +408,8 @@ nothing here
     }
 
     #[test]
-    fn require_colon_false_matches_default_pattern_with_or_without_colon() {
-        let parser = matcher(true, false);
+    fn optional_colon_matches_default_pattern_with_or_without_colon() {
+        let parser = matcher(true, true);
 
         let with_colon = parser.parse_line("// TODO: with colon".as_bytes(), 1);
         let with_space = parser.parse_line("// TODO with space".as_bytes(), 2);
@@ -445,8 +435,8 @@ nothing here
     }
 
     #[test]
-    fn require_colon_false_rejects_false_positives() {
-        let parser = matcher(true, false);
+    fn optional_colon_rejects_false_positives() {
+        let parser = matcher(true, true);
 
         assert!(
             parser
@@ -461,8 +451,8 @@ nothing here
     }
 
     #[test]
-    fn require_colon_false_documents_double_colon_behavior() {
-        let parser = matcher(true, false);
+    fn optional_colon_documents_double_colon_behavior() {
+        let parser = matcher(true, true);
 
         let item = parser
             .parse_line("* TODO::module::fn".as_bytes(), 6)
@@ -498,7 +488,7 @@ nothing here
 
     #[test]
     fn default_regex_smoke_test_common_comment_styles() {
-        let parser = matcher(true, true);
+        let parser = matcher(true, false);
 
         let slash = parser.parse_line("// TODO: implement feature".as_bytes(), 1);
         let hash = parser.parse_line("# FIXME: fix the bug".as_bytes(), 2);
@@ -517,7 +507,7 @@ nothing here
 
     #[test]
     fn default_regex_matches_double_colon_at_line_start() {
-        let parser = matcher(true, true);
+        let parser = matcher(true, false);
 
         let item = parser
             .parse_line(":: TODO: refactor this".as_bytes(), 1)
@@ -529,7 +519,7 @@ nothing here
 
     #[test]
     fn default_regex_matches_double_colon_after_whitespace() {
-        let parser = matcher(true, true);
+        let parser = matcher(true, false);
 
         let item = parser
             .parse_line("let x = 1; :: TODO: cleanup".as_bytes(), 1)
@@ -541,7 +531,7 @@ nothing here
 
     #[test]
     fn default_regex_rejects_double_colon_scope_resolution() {
-        let parser = matcher(true, true);
+        let parser = matcher(true, false);
 
         assert!(
             parser

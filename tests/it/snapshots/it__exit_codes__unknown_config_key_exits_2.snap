@@ -6,4 +6,4 @@ exit: 2
 --- stdout
 --- stderr
 error: Invalid config in [ROOT]/.todorc.json. Check its syntax and that its keys match the documented .todorc options.
-  caused by: unknown field `tagz`, expected one of `tags`, `include`, `exclude`, `format`, `no_color`, `custom_pattern`, `ignore_case`, `require_colon` at line 1 column 7
+  caused by: unknown field `tagz`, expected one of `tags`, `include`, `exclude`, `format`, `no_color`, `custom_pattern`, `ignore_case`, `optional_colon` at line 1 column 7

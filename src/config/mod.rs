@@ -20,7 +20,7 @@ pub struct Config {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_pattern: Option<String>,
     pub ignore_case: bool,
-    pub require_colon: bool,
+    pub optional_colon: bool,
 }
 
 impl Default for Config {
@@ -33,7 +33,7 @@ impl Default for Config {
             no_color: false,
             custom_pattern: None,
             ignore_case: false,
-            require_colon: true,
+            optional_colon: false,
         }
     }
 }
@@ -60,7 +60,7 @@ impl Config {
             no_color: merged.no_color.unwrap_or_default(),
             custom_pattern: merged.custom_pattern,
             ignore_case: merged.ignore_case.unwrap_or_default(),
-            require_colon: merged.require_colon.unwrap_or_default(),
+            optional_colon: merged.optional_colon.unwrap_or_default(),
         }
     }
 }
@@ -75,7 +75,7 @@ impl From<Config> for Layer {
             no_color: Some(config.no_color),
             custom_pattern: config.custom_pattern,
             ignore_case: Some(config.ignore_case),
-            require_colon: Some(config.require_colon),
+            optional_colon: Some(config.optional_colon),
         }
     }
 }
@@ -95,7 +95,7 @@ mod tests {
             tags: Some(vec!["CUSTOM".to_string()]),
             exclude: Some(vec!["extra/**".to_string()]),
             ignore_case: Some(true),
-            require_colon: Some(false),
+            optional_colon: Some(true),
             ..Layer::default()
         });
 
@@ -105,7 +105,7 @@ mod tests {
             vec!["existing/**".to_string(), "extra/**".to_string()]
         );
         assert!(config.ignore_case);
-        assert!(!config.require_colon);
+        assert!(config.optional_colon);
         assert!(!config.no_color);
     }
 
@@ -132,6 +132,6 @@ mod tests {
         assert!(!config.no_color);
         assert!(config.custom_pattern.is_none());
         assert!(!config.ignore_case);
-        assert!(config.require_colon);
+        assert!(!config.optional_colon);
     }
 }

@@ -31,5 +31,5 @@ Created configuration file: .todorc.json
   "exclude": [],
   "no_color": false,
   "ignore_case": false,
-  "require_colon": true
+  "optional_colon": false
 }

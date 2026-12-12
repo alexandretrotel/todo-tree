@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Breaking Changes
 
 - `--follow-links` is renamed `--follow-symlinks`.
+- `--no-require-colon` and the `require_colon` config key are replaced by `--optional-colon` and `optional_colon` (default `false`). Replace `"require_colon": false` with `"optional_colon": true`.
 - Exit codes follow the lint-tool convention: `0` when nothing matched `--fail-on`, `1` when `--fail-on` matched, `2` for any error (usage, config, I/O or git). Before, `--fail-on` exited `5`, config errors `3`, I/O errors `4`, and other errors `1`.
 - Config is a single JSON file: the nearest `.todorc.json`, or the file given with `--config`. CLI flags override it, and nothing else is read, so a scan gives the same result on every machine.
   - The global config (`$XDG_CONFIG_HOME/todo-tree/config.{json,toml}` or the platform config directory) is no longer read. Use a shell alias or `--config` for per-user defaults.

@@ -1,6 +1,6 @@
 ---
 source: tests/it/select.rs
-expression: "format!(\"{strict}=== --no-require-colon\\n{loose}\")"
+expression: "format!(\"{strict}=== --optional-colon\\n{loose}\")"
 ---
 exit: 0
 --- stdout
@@ -10,7 +10,7 @@ exit: 0
 Found 1 TODO item in 1 file (1 file scanned in [duration])
   TODO: 1
 --- stderr
-=== --no-require-colon
+=== --optional-colon
 exit: 0
 --- stdout
 └── a.rs (3)

@@ -30,5 +30,5 @@ exit: 0
   "exclude": [],
   "no_color": false,
   "ignore_case": false,
-  "require_colon": true
+  "optional_colon": false
 }

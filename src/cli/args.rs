@@ -127,8 +127,8 @@ pub struct SelectArgs {
     pub hidden: bool,
     #[arg(long, help = "Ignore case when matching tags")]
     pub ignore_case: bool,
-    #[arg(long, help = "Allow tags without a trailing colon")]
-    pub no_require_colon: bool,
+    #[arg(long, help = "Also match tags without a trailing colon")]
+    pub optional_colon: bool,
 }
 
 #[derive(Args, Default)]

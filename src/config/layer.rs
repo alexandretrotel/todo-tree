@@ -19,7 +19,7 @@ pub struct Layer {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ignore_case: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub require_colon: Option<bool>,
+    pub optional_colon: Option<bool>,
 }
 
 impl Layer {
@@ -38,7 +38,7 @@ impl Layer {
             no_color: over.no_color.or(self.no_color),
             custom_pattern: over.custom_pattern.or(self.custom_pattern),
             ignore_case: over.ignore_case.or(self.ignore_case),
-            require_colon: over.require_colon.or(self.require_colon),
+            optional_colon: over.optional_colon.or(self.optional_colon),
         }
     }
 }
@@ -91,7 +91,7 @@ mod tests {
         let base = Layer {
             tags: Some(list(&["TODO"])),
             exclude: Some(list(&["a/**"])),
-            require_colon: Some(false),
+            optional_colon: Some(true),
             ..Layer::default()
         };
 

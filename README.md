@@ -38,7 +38,7 @@ Scans respect `.gitignore`. Two flags control the output:
 
 To stop TODOs from piling up in an existing codebase, save a baseline with `tt scan --format json > todo-baseline.json` and run `tt scan --baseline todo-baseline.json --fail-on TODO,FIXME` in CI: only TODOs added after the baseline count.
 
-By default a tag must be uppercase and followed by a colon (`TODO:` or `TODO(john):`). Relax this with `--ignore-case` and `--no-require-colon`.
+By default a tag must be uppercase and followed by a colon (`TODO:` or `TODO(john):`). Relax this with `--ignore-case` and `--optional-colon`.
 
 There's also a [GitHub Action](https://github.com/alexandretrotel/todo-tree-action) that posts TODO summaries on pull requests.
 
@@ -53,7 +53,7 @@ Run `tt init` or add a `.todorc.json`:
   "exclude": ["target/**", "node_modules/**"],
   "no_color": false,
   "ignore_case": false,
-  "require_colon": true
+  "optional_colon": false
 }
 ```
 

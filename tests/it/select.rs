@@ -50,14 +50,14 @@ fn ignore_case() {
 }
 
 #[test]
-fn no_require_colon() {
+fn optional_colon() {
     let project = Project::new().file(
         "a.rs",
         "// TODO without colon\n// TODO\n// TODO: with colon\n",
     );
     let strict = project.run(&["scan"]);
-    let loose = project.run(&["scan", "--no-require-colon"]);
-    assert_cli_snapshot!(format!("{strict}=== --no-require-colon\n{loose}"));
+    let loose = project.run(&["scan", "--optional-colon"]);
+    assert_cli_snapshot!(format!("{strict}=== --optional-colon\n{loose}"));
 }
 
 #[test]

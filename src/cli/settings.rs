@@ -38,7 +38,7 @@ impl Settings {
             format: output.format,
             no_color: global.no_color.then_some(true),
             ignore_case: select.ignore_case.then_some(true),
-            require_colon: select.no_require_colon.then_some(false),
+            optional_colon: select.optional_colon.then_some(true),
             ..Layer::default()
         });
         if !global.quiet {
@@ -60,7 +60,7 @@ impl Settings {
             &TagSet::new(&config.tags),
             MatchOptions {
                 ignore_case: config.ignore_case,
-                require_colon: config.require_colon,
+                optional_colon: config.optional_colon,
                 custom_pattern: config.custom_pattern.as_deref(),
             },
         )?;
