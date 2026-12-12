@@ -7,15 +7,9 @@ use crate::error::{Error, Result};
 use crate::git::{self, Repo};
 use crate::render::{HumanOptions, PrintOptions};
 use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
-use std::io::{self, IsTerminal};
-use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::{Duration, Instant};
-
-const SPINNER: &str = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+use std::path::PathBuf;
 
 pub struct Settings {
-    root: PathBuf,
     pub print_options: PrintOptions,
     scanner: Scanner,
     since: Option<(String, Repo)>,
@@ -98,7 +92,6 @@ impl Settings {
 
         Ok(Self {
             scanner: Scanner::new(matcher, filter),
-            root,
             print_options,
             since: select.since.clone().zip(repo),
             baseline,
@@ -110,7 +103,7 @@ impl Settings {
     }
 
     pub fn scan(&self) -> Result<Report> {
-        let mut report = scan_with_progress(&self.scanner, &self.root, self.quiet);
+        let mut report = self.scanner.scan();
         self.report_tag_typos(&report);
         if let Some((since, repo)) = &self.since {
             let changed = repo.changed_lines(since)?;
@@ -156,35 +149,6 @@ fn tag_typos(requested: &TagSet, known: &TagSet) -> Vec<(String, String)> {
             Some((tag.to_string(), suggestion.to_string()))
         })
         .collect()
-}
-
-fn scan_with_progress(scanner: &Scanner, path: &Path, quiet: bool) -> Report {
-    if quiet || !io::stderr().is_terminal() {
-        return scanner.scan();
-    }
-
-    std::thread::scope(|scope| {
-        let (tx, rx) = mpsc::channel();
-        scope.spawn(move || tx.send(scanner.scan()));
-        let start = Instant::now();
-        let delay = Duration::from_secs(1);
-        let mut frames = SPINNER.chars().cycle();
-        let result = loop {
-            match rx.recv_timeout(Duration::from_millis(100)) {
-                Err(RecvTimeoutError::Timeout) if start.elapsed() >= delay => {
-                    let frame = frames.next().unwrap_or(' ');
-                    let elapsed = start.elapsed().as_secs();
-                    eprint!("\r{frame} Scanning {}... {elapsed}s", path.display());
-                }
-                Err(RecvTimeoutError::Timeout) => {}
-                result => break result,
-            }
-        };
-        if start.elapsed() >= delay {
-            eprint!("\r\x1b[2K");
-        }
-        result.expect("scan thread panicked")
-    })
 }
 
 #[cfg(test)]
