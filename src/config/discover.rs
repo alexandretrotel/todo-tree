@@ -17,19 +17,12 @@ pub(super) fn files(start: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-fn local_config(dir: &Path) -> Option<PathBuf> {
-    LOCAL_CONFIG_NAMES
-        .iter()
-        .map(|name| dir.join(name))
-        .find(|path| path.exists())
+fn global_config() -> Option<PathBuf> {
+    first_existing(&config_home()?.join("todo-tree"), &GLOBAL_CONFIG_NAMES)
 }
 
-fn global_config() -> Option<PathBuf> {
-    let dir = config_home()?.join("todo-tree");
-    GLOBAL_CONFIG_NAMES
-        .iter()
-        .map(|name| dir.join(name))
-        .find(|path| path.exists())
+fn local_config(dir: &Path) -> Option<PathBuf> {
+    first_existing(dir, &LOCAL_CONFIG_NAMES)
 }
 
 fn config_home() -> Option<PathBuf> {
@@ -37,6 +30,13 @@ fn config_home() -> Option<PathBuf> {
         .map(PathBuf::from)
         .filter(|p| !p.as_os_str().is_empty())
         .or_else(|| BaseDirs::new().map(|d| d.config_dir().to_path_buf()))
+}
+
+fn first_existing(dir: &Path, names: &[&str]) -> Option<PathBuf> {
+    names
+        .iter()
+        .map(|name| dir.join(name))
+        .find(|path| path.exists())
 }
 
 #[cfg(test)]
