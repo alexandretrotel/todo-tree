@@ -7,7 +7,6 @@ use crate::render::summary;
 pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
     let settings = Settings::resolve(&args.select, &OutputArgs::default(), global)?;
     let result = settings.scan()?;
-    settings.report_tag_typos(&result);
     let summary = result.summary();
     let mut stdout = std::io::stdout().lock();
     if args.format == Some(ReportFormat::Json) {

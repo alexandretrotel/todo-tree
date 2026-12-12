@@ -44,7 +44,6 @@ fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Resu
         Command::Scan(args) => {
             let settings = Settings::resolve(&args.select, &args.output, global)?;
             let report = settings.scan()?;
-            settings.report_tag_typos(&report);
             settings.print(&report)?;
             Ok(Outcome::fail_on(&report, args.fail_on.tags.as_deref()))
         }

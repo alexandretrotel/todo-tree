@@ -113,6 +113,7 @@ impl Settings {
 
     pub fn scan(&self) -> Result<Report> {
         let mut report = scan_with_progress(&self.scanner, &self.root, self.quiet);
+        self.report_tag_typos(&report);
         if let (Some(since), Some(repo)) = (&self.since, &self.repo) {
             let changed = repo.changed_lines(since)?;
             let root = report.root().to_path_buf();
@@ -135,7 +136,7 @@ impl Settings {
         self.print_options.print(report).map_err(Error::Output)
     }
 
-    pub fn report_tag_typos(&self, report: &Report) {
+    fn report_tag_typos(&self, report: &Report) {
         if self.quiet {
             return;
         }
