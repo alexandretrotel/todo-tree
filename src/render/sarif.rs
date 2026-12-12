@@ -1,94 +1,69 @@
 use crate::domain::{Priority, Report};
 use crate::render::PrintOptions;
-use serde_sarif::sarif::{
-    ArtifactLocation, Location, Message, MultiformatMessageString, PhysicalLocation, Region,
-    ReportingConfiguration, ReportingDescriptor, Result as SarifResult, ResultLevel, Run,
-    SCHEMA_URL, Sarif, Tool, ToolComponent,
-};
-use std::collections::{BTreeMap, BTreeSet};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::path::Path;
+
+const SCHEMA_URL: &str = "https://schemastore.azurewebsites.net/schemas/json/sarif-2.1.0.json";
 
 pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
     super::write_json(writer, &sarif_log(result, options))
 }
 
-fn sarif_log(result: &Report, options: &PrintOptions) -> Sarif {
+fn sarif_log(result: &Report, options: &PrintOptions) -> Value {
     let mut tags = BTreeSet::new();
     let mut results = Vec::new();
 
     for (path, items) in result.files() {
         let uri = encode_uri(&repo_relative(result.root(), path, options).replace('\\', "/"));
         for item in items {
-            tags.insert(item.tag.clone());
-            let region = Region::builder()
-                .start_line(item.line as i64)
-                .start_column(item.column as i64)
-                .build();
-            let location = Location::builder()
-                .physical_location(
-                    PhysicalLocation::builder()
-                        .artifact_location(ArtifactLocation::builder().uri(uri.clone()).build())
-                        .region(region)
-                        .build(),
-                )
-                .build();
-            let fingerprints = BTreeMap::from([(
-                "todoTree/v1".to_string(),
-                fingerprint(&uri, &item.tag, &item.message),
-            )]);
-            results.push(
-                SarifResult::builder()
-                    .rule_id(item.tag.clone())
-                    .level(level(item.priority))
-                    .message(
-                        Message::builder()
-                            .text(format!("{}: {}", item.tag, item.message))
-                            .build(),
-                    )
-                    .locations(vec![location])
-                    .partial_fingerprints(fingerprints)
-                    .build(),
-            );
+            tags.insert(item.tag.as_str());
+            results.push(json!({
+                "ruleId": item.tag,
+                "level": level(item.priority),
+                "message": { "text": format!("{}: {}", item.tag, item.message) },
+                "locations": [{
+                    "physicalLocation": {
+                        "artifactLocation": { "uri": uri },
+                        "region": { "startLine": item.line, "startColumn": item.column },
+                    },
+                }],
+                "partialFingerprints": {
+                    "todoTree/v1": fingerprint(&uri, &item.tag, &item.message),
+                },
+            }));
         }
     }
 
-    let rules: Vec<ReportingDescriptor> = tags
-        .iter()
+    let rules: Vec<Value> = tags
+        .into_iter()
         .map(|tag| {
-            let level = serde_json::to_value(level(Priority::from_tag(tag)))
-                .unwrap_or(serde_json::Value::Null);
-            ReportingDescriptor::builder()
-                .id(tag.clone())
-                .name(tag.clone())
-                .short_description(
-                    MultiformatMessageString::builder()
-                        .text(format!("{tag} comment"))
-                        .build(),
-                )
-                .default_configuration(ReportingConfiguration::builder().level(level).build())
-                .build()
+            json!({
+                "id": tag,
+                "name": tag,
+                "shortDescription": { "text": format!("{tag} comment") },
+                "defaultConfiguration": { "level": level(Priority::from_tag(tag)) },
+            })
         })
         .collect();
 
-    let driver = ToolComponent::builder()
-        .name("todo-tree")
-        .version(env!("CARGO_PKG_VERSION"))
-        .information_uri("https://github.com/alexandretrotel/todo-tree")
-        .rules(rules)
-        .build();
-
-    Sarif::builder()
-        .schema(SCHEMA_URL)
-        .version(serde_json::json!("2.1.0"))
-        .runs(vec![
-            Run::builder()
-                .tool(Tool::builder().driver(driver).build())
-                .results(results)
-                .build(),
-        ])
-        .build()
+    json!({
+        "$schema": SCHEMA_URL,
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {
+                "driver": {
+                    "name": "todo-tree",
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "informationUri": "https://github.com/alexandretrotel/todo-tree",
+                    "rules": rules,
+                },
+            },
+            "results": results,
+        }],
+    })
 }
 
 fn repo_relative(root: &Path, path: &Path, options: &PrintOptions) -> String {
@@ -126,11 +101,11 @@ fn fingerprint(uri: &str, tag: &str, message: &str) -> String {
     format!("{hash:016x}")
 }
 
-fn level(priority: Priority) -> ResultLevel {
+fn level(priority: Priority) -> &'static str {
     match priority {
-        Priority::Critical => ResultLevel::Error,
-        Priority::High => ResultLevel::Warning,
-        Priority::Medium | Priority::Low => ResultLevel::Note,
+        Priority::Critical => "error",
+        Priority::High => "warning",
+        Priority::Medium | Priority::Low => "note",
     }
 }
 
@@ -156,7 +131,7 @@ mod tests {
             ..PrintOptions::default()
         };
 
-        let log = serde_json::to_value(sarif_log(&result, &options)).unwrap();
+        let log = sarif_log(&result, &options);
         let run = &log["runs"][0];
         assert_eq!(log["version"], "2.1.0");
         assert_eq!(run["tool"]["driver"]["rules"][0]["id"], "FIXME");
