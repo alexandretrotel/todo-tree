@@ -1,8 +1,6 @@
 mod file;
-mod layer;
 
-pub use file::{FILE_NAME, local_target, read_file, write_file};
-pub use layer::Layer;
+pub use file::{FILE_NAME, Layer, local_target, read_file, write_file};
 
 use crate::domain::{ColorMode, GroupBy, OutputFormat, default_tag_names};
 use crate::error::Result;
