@@ -1,12 +1,12 @@
+use super::summary::SummaryJson;
 use crate::domain::{Blame, Report, Tag};
 use serde::Serialize;
-use std::collections::BTreeMap;
 use std::io::{self, Write};
 
 #[derive(Debug, Serialize)]
 pub struct JsonOutput {
     pub files: Vec<JsonFileEntry>,
-    pub summary: JsonSummary,
+    pub summary: SummaryJson,
 }
 
 impl JsonOutput {
@@ -32,16 +32,10 @@ impl JsonOutput {
 
         files.sort_by(|a, b| a.path.cmp(&b.path));
 
-        let report_summary = result.summary();
-        let summary = JsonSummary {
-            total_count: report_summary.total_count,
-            files_with_todos: report_summary.files_with_todos,
-            files_scanned: report_summary.files_scanned,
-            tag_counts: report_summary.tag_counts,
-            duration_ms: report_summary.duration.as_millis(),
-        };
-
-        Self { files, summary }
+        Self {
+            files,
+            summary: SummaryJson::from(&result.summary()),
+        }
     }
 }
 
@@ -62,15 +56,6 @@ pub struct JsonItem {
     pub priority: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blame: Option<Blame>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct JsonSummary {
-    pub total_count: usize,
-    pub files_with_todos: usize,
-    pub files_scanned: usize,
-    pub tag_counts: BTreeMap<Tag, usize>,
-    pub duration_ms: u128,
 }
 
 pub fn write<W: Write>(writer: &mut W, result: &Report) -> io::Result<()> {

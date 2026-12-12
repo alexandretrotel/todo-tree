@@ -1,6 +1,6 @@
 use super::PrintOptions;
 use super::style::{format_duration, paint, plural, priority_color, styled_tag};
-use crate::domain::{Priority, Summary};
+use crate::domain::{Priority, Summary, Tag};
 use owo_colors::Style;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -90,30 +90,32 @@ pub fn write_text<W: Write>(
 }
 
 pub fn write_json<W: Write>(writer: &mut W, summary: &Summary) -> io::Result<()> {
-    let stats = StatsJson {
-        duration_ms: summary.duration.as_millis(),
-        files_scanned: summary.files_scanned,
-        files_with_todos: summary.files_with_todos,
-        items_per_file: summary.avg_items_per_file(),
-        tag_counts: summary
-            .tag_counts
-            .iter()
-            .map(|(tag, count)| (tag.as_str(), *count))
-            .collect(),
-        total_count: summary.total_count,
-    };
-    let text = serde_json::to_string_pretty(&stats).map_err(io::Error::other)?;
+    let text =
+        serde_json::to_string_pretty(&SummaryJson::from(summary)).map_err(io::Error::other)?;
     writeln!(writer, "{text}")
 }
 
-#[derive(Serialize)]
-struct StatsJson<'a> {
-    duration_ms: u128,
-    files_scanned: usize,
-    files_with_todos: usize,
-    items_per_file: f64,
-    tag_counts: BTreeMap<&'a str, usize>,
-    total_count: usize,
+#[derive(Debug, Serialize)]
+pub struct SummaryJson {
+    pub total_count: usize,
+    pub files_with_todos: usize,
+    pub files_scanned: usize,
+    pub items_per_file: f64,
+    pub tag_counts: BTreeMap<Tag, usize>,
+    pub duration_ms: u128,
+}
+
+impl From<&Summary> for SummaryJson {
+    fn from(summary: &Summary) -> Self {
+        Self {
+            total_count: summary.total_count,
+            files_with_todos: summary.files_with_todos,
+            files_scanned: summary.files_scanned,
+            items_per_file: summary.avg_items_per_file(),
+            tag_counts: summary.tag_counts.clone(),
+            duration_ms: summary.duration.as_millis(),
+        }
+    }
 }
 
 fn write_heading<W: Write>(
@@ -190,5 +192,16 @@ mod tests {
         let output = String::from_utf8(buf).unwrap();
 
         assert_eq!(output.lines().count(), 1);
+    }
+
+    #[test]
+    fn summary_json_reports_items_per_file() {
+        let mut result = Report::default();
+        result.add_file(PathBuf::from("a.rs"), vec![item("TODO"), item("FIXME")]);
+
+        let json = SummaryJson::from(&result.summary());
+
+        assert_eq!(json.total_count, 2);
+        assert!((json.items_per_file - 2.0).abs() < f64::EPSILON);
     }
 }

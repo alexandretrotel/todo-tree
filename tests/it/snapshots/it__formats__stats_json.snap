@@ -5,9 +5,9 @@ expression: "Project::sample().run(&[\"stats\", \"--format\", \"json\"])"
 exit: 0
 --- stdout
 {
-  "duration_ms": [duration],
-  "files_scanned": 4,
+  "total_count": 5,
   "files_with_todos": 3,
+  "files_scanned": 4,
   "items_per_file": 1.6666666666666667,
   "tag_counts": {
     "FIXME": 1,
@@ -15,6 +15,6 @@ exit: 0
     "NOTE": 1,
     "TODO": 2
   },
-  "total_count": 5
+  "duration_ms": [duration]
 }
 --- stderr

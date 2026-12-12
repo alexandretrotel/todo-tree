@@ -95,6 +95,7 @@ exit: 0
     "total_count": 6,
     "files_with_todos": 3,
     "files_scanned": 4,
+    "items_per_file": 2.0,
     "tag_counts": {
       "FIXME": 1,
       "HACK": 1,
