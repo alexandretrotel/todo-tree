@@ -10,7 +10,7 @@ use anstream::stream::RawStream;
 use anstream::{AutoStream, ColorChoice};
 use args::{Cli, Command, GlobalOptions, ScanArgs};
 use clap::{CommandFactory, Parser};
-use exit::{ExitCode, Outcome};
+use exit::{Outcome, exit_code};
 use settings::Settings;
 use std::error::Error as _;
 use std::io;
@@ -27,14 +27,16 @@ pub fn main(bin_name: &'static str) -> ! {
     let result = run(command, &cli.global, bin_name);
     let colored = colored(cli.global.no_color, &io::stderr());
     match &result {
-        Ok(outcome) => {
-            if let Some(message) = outcome.message() {
-                eprintln!("{} {message}", error_label(colored));
+        Ok(Outcome::Clean) => {}
+        Ok(Outcome::FailOn(message)) => eprintln!("{} {message}", error_label(colored)),
+        Err(error) => {
+            eprintln!("{} {error}", error_label(colored));
+            for cause in std::iter::successors(error.source(), |&cause| cause.source()) {
+                eprintln!("  caused by: {cause}");
             }
         }
-        Err(error) => report_error(error, colored),
     }
-    std::process::exit(ExitCode::of(&result) as i32);
+    std::process::exit(exit_code(&result));
 }
 
 fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Result<Outcome> {
@@ -60,13 +62,6 @@ fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Resu
                 .map_err(Error::Output)?;
             Ok(Outcome::Clean)
         }
-    }
-}
-
-fn report_error(error: &Error, colored: bool) {
-    eprintln!("{} {error}", error_label(colored));
-    for cause in std::iter::successors(error.source(), |&cause| cause.source()) {
-        eprintln!("  caused by: {cause}");
     }
 }
 
