@@ -94,7 +94,8 @@ fn encode_uri(path: &str) -> String {
 
 fn fingerprint(uri: &str, tag: &str, message: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in [uri, tag, message].join("\0").bytes() {
+    let bytes = uri.bytes().chain([0]).chain(tag.bytes()).chain([0]);
+    for byte in bytes.chain(message.bytes()) {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }

@@ -1,6 +1,5 @@
 use super::run;
 use crate::domain::{Blame, Report, UnixTime};
-use crate::fs::dir_of;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -39,7 +38,7 @@ pub fn attach_blame(result: &mut Report) {
 }
 
 fn blame_file(file: &Path, lines: &[usize]) -> Vec<Blame> {
-    let blamed = file
+    let mut blamed = file
         .file_name()
         .and_then(|name| {
             let ranges: Vec<String> = lines.iter().map(|l| format!("-L{l},{l}")).collect();
@@ -47,13 +46,13 @@ fn blame_file(file: &Path, lines: &[usize]) -> Vec<Blame> {
             let mut args = vec!["blame", "--line-porcelain"];
             args.extend(ranges.iter().map(String::as_str));
             args.extend(["--", &name]);
-            run(dir_of(file), &args).ok()
+            run(file.parent()?, &args).ok()
         })
         .map(|out| parse_line_porcelain(&out))
         .unwrap_or_default();
     lines
         .iter()
-        .map(|line| blamed.get(line).cloned().unwrap_or_default())
+        .map(|line| blamed.remove(line).unwrap_or_default())
         .collect()
 }
 

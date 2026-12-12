@@ -105,10 +105,9 @@ pub enum Priority {
 
 impl Priority {
     pub fn from_tag(tag: &str) -> Self {
-        let tag = tag.to_uppercase();
-        DEFAULT_TAGS
-            .iter()
-            .find(|(name, _)| *name == tag)
+        let find = |tag: &str| DEFAULT_TAGS.iter().find(|(name, _)| *name == tag);
+        find(tag)
+            .or_else(|| find(&tag.to_uppercase()))
             .map_or(Priority::Medium, |(_, priority)| *priority)
     }
 }

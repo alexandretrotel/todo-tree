@@ -125,10 +125,14 @@ impl Report {
     }
 
     pub fn summary(&self) -> Summary {
-        let mut tag_counts = BTreeMap::new();
+        let mut counts: BTreeMap<&Tag, usize> = BTreeMap::new();
         for (_, item) in self.items() {
-            *tag_counts.entry(item.tag.clone()).or_insert(0) += 1;
+            *counts.entry(&item.tag).or_insert(0) += 1;
         }
+        let tag_counts: BTreeMap<Tag, usize> = counts
+            .into_iter()
+            .map(|(tag, count)| (tag.clone(), count))
+            .collect();
         Summary {
             total_count: tag_counts.values().sum(),
             files_with_todos: self.files.len(),
@@ -185,7 +189,7 @@ impl Summary {
             .iter()
             .map(|(tag, count)| (tag.as_str(), *count))
             .collect();
-        tags.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        tags.sort_by_key(|&(_, count)| std::cmp::Reverse(count));
         tags
     }
 }
