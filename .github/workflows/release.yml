@@ -117,3 +117,64 @@ jobs:
             artifacts/**/*.tar.gz
             artifacts/**/*.zip
 
+  homebrew:
+    name: Update Homebrew Formula
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Homebrew tap
+        uses: actions/checkout@v7
+        with:
+          repository: alexandretrotel/homebrew-todo-tree
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+      - name: Update version and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" \
+            --jq '.assets[] | select(.digest != null) | "\(.name) \(.digest | ltrimstr("sha256:"))"' > "$RUNNER_TEMP/digests.txt"
+          cat "$RUNNER_TEMP/digests.txt"
+          python3 - Formula/todo-tree.rb "$RUNNER_TEMP/digests.txt" "$TAG" <<'PY'
+          import re, sys
+          formula, digests, tag = sys.argv[1:]
+          sums = dict(line.split() for line in open(digests) if line.strip())
+          text = open(formula).read()
+
+          def update(match):
+              name = match.group(2)
+              if name not in sums:
+                  sys.exit(f"No digest for {name}")
+              return f'{match.group(1)}{tag}/{name}"\n{match.group(3)}sha256 "{sums[name]}"'
+
+          text, count = re.subn(
+              r'(url "https://github\.com/[^"]+/releases/download/)[^/]+/([^"]+)"\n(\s*)sha256 "[0-9a-f]{64}"',
+              update,
+              text,
+          )
+          if count != 4:
+              sys.exit(f"Expected 4 url/sha256 pairs, found {count}")
+          open(formula, "w").write(text)
+          PY
+          git diff
+
+      - name: Open pull request with auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG##*v}"
+          BRANCH="todo-tree-${VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -am "todo-tree ${VERSION}"
+          git push -u origin "$BRANCH"
+          gh pr create --title "todo-tree ${VERSION}" \
+            --body "Automated update from the [${TAG} release](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG})."
+          gh pr merge --auto --squash --delete-branch
