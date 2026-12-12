@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn osc8_link_none_when_uncolored() {
-        let opts = test_options(false, false);
+        let opts = test_options(false);
         assert!(osc8_link(Path::new("Cargo.toml"), 1, "x", &opts).is_none());
     }
 
@@ -175,11 +175,11 @@ mod tests {
 
     #[test]
     fn styled_tag_returns_plain_text_when_uncolored() {
-        assert_eq!(styled_tag("TODO", &test_options(false, false)), "TODO");
+        assert_eq!(styled_tag("TODO", &test_options(false)), "TODO");
     }
 
     #[test]
     fn styled_tag_includes_tag_text_when_colored() {
-        assert!(styled_tag("TODO", &test_options(true, false)).contains("TODO"));
+        assert!(styled_tag("TODO", &test_options(true)).contains("TODO"));
     }
 }

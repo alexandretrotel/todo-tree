@@ -29,6 +29,16 @@ pub enum OutputFormat {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
+pub enum GroupBy {
+    #[default]
+    #[value(help = "One branch per file")]
+    File,
+    #[value(help = "One branch per tag")]
+    Tag,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
 pub enum ColorMode {
     #[default]
     #[value(help = "Color when writing to a terminal (honors NO_COLOR and CLICOLOR_FORCE)")]
@@ -45,6 +55,7 @@ pub struct Report {
     root: PathBuf,
     pub duration: Duration,
     files: BTreeMap<PathBuf, Vec<Item>>,
+    order: SortOrder,
 }
 
 impl Report {
@@ -88,18 +99,29 @@ impl Report {
             .flat_map(|(path, items)| items.iter_mut().map(move |item| (path.as_path(), item)))
     }
 
-    pub fn items_by_tag(&self) -> BTreeMap<&str, Vec<(&Path, &Item)>> {
-        let mut by_tag: BTreeMap<&str, Vec<(&Path, &Item)>> = BTreeMap::new();
-        for (path, item) in self.items() {
-            by_tag
-                .entry(item.tag.as_str())
-                .or_default()
-                .push((path, item));
+    pub fn groups(&self, by: GroupBy) -> Vec<Vec<(&Path, &Item)>> {
+        match by {
+            GroupBy::File => self
+                .files()
+                .map(|(path, items)| items.iter().map(|item| (path, item)).collect())
+                .collect(),
+            GroupBy::Tag => {
+                let mut by_tag: BTreeMap<&str, Vec<(&Path, &Item)>> = BTreeMap::new();
+                for (path, item) in self.items() {
+                    by_tag
+                        .entry(item.tag.as_str())
+                        .or_default()
+                        .push((path, item));
+                }
+                by_tag
+                    .into_values()
+                    .map(|mut items| {
+                        sort_items(&mut items, self.order, |(_, item)| item);
+                        items
+                    })
+                    .collect()
+            }
         }
-        for items in by_tag.values_mut() {
-            items.sort_by(|a, b| a.0.cmp(b.0).then_with(|| a.1.line.cmp(&b.1.line)));
-        }
-        by_tag
     }
 
     pub fn summary(&self) -> Summary {
@@ -117,17 +139,9 @@ impl Report {
     }
 
     pub fn sort_by(&mut self, order: SortOrder) {
+        self.order = order;
         for items in self.files.values_mut() {
-            match order {
-                SortOrder::File => {}
-                SortOrder::Priority => items.sort_by_key(|item| std::cmp::Reverse(item.priority)),
-                SortOrder::Age => items.sort_by_key(|item| {
-                    item.blame
-                        .as_ref()
-                        .and_then(|b| b.timestamp)
-                        .unwrap_or(UnixTime(i64::MAX))
-                }),
-            }
+            sort_items(items, order, |item| item);
         }
     }
 
@@ -173,6 +187,20 @@ impl Summary {
             .collect();
         tags.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
         tags
+    }
+}
+
+fn sort_items<T>(items: &mut [T], order: SortOrder, item: impl Fn(&T) -> &Item) {
+    match order {
+        SortOrder::File => {}
+        SortOrder::Priority => items.sort_by_key(|entry| std::cmp::Reverse(item(entry).priority)),
+        SortOrder::Age => items.sort_by_key(|entry| {
+            item(entry)
+                .blame
+                .as_ref()
+                .and_then(|blame| blame.timestamp)
+                .unwrap_or(UnixTime(i64::MAX))
+        }),
     }
 }
 
@@ -228,24 +256,55 @@ mod tests {
         assert_eq!(report.items().count(), 2);
     }
 
+    fn lines(group: &[(&Path, &Item)]) -> Vec<(String, usize)> {
+        group
+            .iter()
+            .map(|(path, item)| (path.display().to_string(), item.line))
+            .collect()
+    }
+
     #[test]
-    fn items_by_tag_groups_and_orders_by_path_then_line() {
+    fn groups_by_tag_orders_tags_then_path_and_line() {
         let mut report = Report::default();
         report.add_file(PathBuf::from("b.rs"), vec![item("TODO", 3)]);
         report.add_file(
             PathBuf::from("a.rs"),
-            vec![item("TODO", 9), item("FIXME", 1), item("TODO", 2)],
+            vec![item("TODO", 2), item("FIXME", 1), item("TODO", 9)],
         );
-        let by_tag = report.items_by_tag();
-        let todo: Vec<_> = by_tag["TODO"]
-            .iter()
-            .map(|(path, item)| (path.to_str().unwrap(), item.line))
-            .collect();
+        let groups = report.groups(GroupBy::Tag);
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0][0].1.tag, "FIXME");
         assert_eq!(
-            by_tag.keys().copied().collect::<Vec<_>>(),
-            ["FIXME", "TODO"]
+            lines(&groups[1]),
+            [("a.rs".into(), 2), ("a.rs".into(), 9), ("b.rs".into(), 3)]
         );
-        assert_eq!(todo, [("a.rs", 2), ("a.rs", 9), ("b.rs", 3)]);
+    }
+
+    #[test]
+    fn groups_by_file_follow_file_order() {
+        let mut report = Report::default();
+        report.add_file(PathBuf::from("b.rs"), vec![item("TODO", 1)]);
+        report.add_file(PathBuf::from("a.rs"), vec![item("TODO", 1), item("BUG", 2)]);
+        let groups = report.groups(GroupBy::File);
+        assert_eq!(lines(&groups[0]), [("a.rs".into(), 1), ("a.rs".into(), 2)]);
+        assert_eq!(lines(&groups[1]), [("b.rs".into(), 1)]);
+    }
+
+    #[test]
+    fn groups_by_tag_keep_age_order_across_files() {
+        let aged = |line, timestamp| Item {
+            blame: Some(crate::domain::Blame {
+                timestamp: Some(UnixTime(timestamp)),
+                ..Default::default()
+            }),
+            ..item("TODO", line)
+        };
+        let mut report = Report::default();
+        report.add_file(PathBuf::from("a.rs"), vec![aged(1, 300)]);
+        report.add_file(PathBuf::from("b.rs"), vec![aged(1, 100)]);
+        report.sort_by(SortOrder::Age);
+        let groups = report.groups(GroupBy::Tag);
+        assert_eq!(lines(&groups[0]), [("b.rs".into(), 1), ("a.rs".into(), 1)]);
     }
 
     #[test]

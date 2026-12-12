@@ -8,7 +8,7 @@ mod tree;
 pub use anstyle::{AnsiColor, Style};
 pub use style::{paint, plural, tag_style};
 
-use crate::domain::{OutputFormat, Report};
+use crate::domain::{GroupBy, OutputFormat, Report};
 use serde::Serialize;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -24,7 +24,7 @@ pub struct PrintOptions {
 pub struct HumanOptions {
     pub colored: bool,
     pub show_summary: bool,
-    pub group_by_tag: bool,
+    pub group_by: GroupBy,
 }
 
 impl Default for HumanOptions {
@@ -32,7 +32,7 @@ impl Default for HumanOptions {
         Self {
             colored: true,
             show_summary: true,
-            group_by_tag: false,
+            group_by: GroupBy::File,
         }
     }
 }
@@ -64,11 +64,10 @@ pub fn write_json<W: Write, T: Serialize>(writer: &mut W, value: &T) -> io::Resu
 }
 
 #[cfg(test)]
-pub fn test_options(colored: bool, group_by_tag: bool) -> PrintOptions {
+pub fn test_options(colored: bool) -> PrintOptions {
     PrintOptions {
         human: HumanOptions {
             colored,
-            group_by_tag,
             ..HumanOptions::default()
         },
         ..PrintOptions::default()
@@ -91,7 +90,7 @@ mod tests {
             format,
             human: HumanOptions {
                 show_summary,
-                ..test_options(false, false).human
+                ..test_options(false).human
             },
             ..PrintOptions::default()
         }
@@ -135,6 +134,6 @@ mod tests {
         assert!(options.repo_root.is_none());
         assert!(options.human.colored);
         assert!(options.human.show_summary);
-        assert!(!options.human.group_by_tag);
+        assert_eq!(options.human.group_by, GroupBy::File);
     }
 }

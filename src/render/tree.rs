@@ -1,5 +1,5 @@
 use super::style::{osc8_link, paint, styled_tag};
-use crate::domain::{Blame, Item, Report, UnixTime};
+use crate::domain::{Blame, GroupBy, Item, Report, UnixTime};
 use crate::render::PrintOptions;
 use anstyle::{AnsiColor, Style};
 use std::io::{self, Write};
@@ -21,29 +21,20 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
     }
 
     let root = result.root();
-    if options.human.group_by_tag {
-        let by_tag = result.items_by_tag();
-        for (idx, (tag, items)) in by_tag.iter().enumerate() {
-            let header = format!("{} ({})", styled_tag(tag, options), items.len());
-            let lines = items.iter().map(|(path, item)| {
+    let by = options.human.group_by;
+    let groups = result.groups(by);
+    for (idx, group) in groups.iter().enumerate() {
+        let (path, first) = group[0];
+        let header = match by {
+            GroupBy::File => {
                 let label = paint(path.display(), Style::new().bold(), colored);
-                let line_col = format!(":{}:{}", item.line, item.column);
-                format!(
-                    "{}{} {}",
-                    linked(root, path, item.line, label, options),
-                    paint(line_col, AnsiColor::Cyan.on_default(), colored),
-                    item_text(item, options)
-                )
-            });
-            write_group(writer, idx + 1 == by_tag.len(), &header, lines)?;
-        }
-    } else {
-        let total = result.files().len();
-        for (idx, (path, items)) in result.files().enumerate() {
-            let label = paint(path.display(), Style::new().bold(), colored);
-            let count = paint(format!("({})", items.len()), Style::new().dimmed(), colored);
-            let header = format!("{} {count}", linked(root, path, 1, label, options));
-            let lines = items.iter().map(|item| {
+                let count = paint(format!("({})", group.len()), Style::new().dimmed(), colored);
+                format!("{} {count}", linked(root, path, 1, label, options))
+            }
+            GroupBy::Tag => format!("{} ({})", styled_tag(&first.tag, options), group.len()),
+        };
+        let lines = group.iter().map(|&(path, item)| match by {
+            GroupBy::File => {
                 let label = paint(
                     format!("L{}", item.line),
                     AnsiColor::Cyan.on_default(),
@@ -55,9 +46,19 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
                     styled_tag(&item.tag, options),
                     item_text(item, options)
                 )
-            });
-            write_group(writer, idx + 1 == total, &header, lines)?;
-        }
+            }
+            GroupBy::Tag => {
+                let label = paint(path.display(), Style::new().bold(), colored);
+                let line_col = format!(":{}:{}", item.line, item.column);
+                format!(
+                    "{}{} {}",
+                    linked(root, path, item.line, label, options),
+                    paint(line_col, AnsiColor::Cyan.on_default(), colored),
+                    item_text(item, options)
+                )
+            }
+        });
+        write_group(writer, idx + 1 == groups.len(), &header, lines)?;
     }
     Ok(())
 }
@@ -132,6 +133,12 @@ mod tests {
     use crate::render::test_options;
     use std::path::PathBuf;
 
+    fn tree_options(colored: bool, group_by: GroupBy) -> PrintOptions {
+        let mut options = test_options(colored);
+        options.human.group_by = group_by;
+        options
+    }
+
     fn item(tag: &str, line: usize, author: Option<&str>) -> Item {
         Item {
             author: author.map(str::to_string),
@@ -163,7 +170,7 @@ mod tests {
         let result = Report::default();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &test_options(false, false)).unwrap();
+        write(&mut buf, &result, &tree_options(false, GroupBy::File)).unwrap();
 
         assert_eq!(
             String::from_utf8(buf).unwrap().trim(),
@@ -176,7 +183,7 @@ mod tests {
         let result = two_file_result();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &test_options(false, false)).unwrap();
+        write(&mut buf, &result, &tree_options(false, GroupBy::File)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         let a_pos = output.find("a.rs").unwrap();
@@ -192,7 +199,7 @@ mod tests {
         let result = two_file_result();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &test_options(true, false)).unwrap();
+        write(&mut buf, &result, &tree_options(true, GroupBy::File)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("msg"));
@@ -203,7 +210,7 @@ mod tests {
         let result = two_file_result();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &test_options(false, true)).unwrap();
+        write(&mut buf, &result, &tree_options(false, GroupBy::Tag)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("FIXME (1)"));
@@ -216,7 +223,7 @@ mod tests {
         let result = two_file_result();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &test_options(true, true)).unwrap();
+        write(&mut buf, &result, &tree_options(true, GroupBy::Tag)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("msg"));
@@ -227,7 +234,7 @@ mod tests {
         let result = tag_with_multiple_items_result();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &test_options(false, true)).unwrap();
+        write(&mut buf, &result, &tree_options(false, GroupBy::Tag)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert_eq!(output.matches("├──").count(), 1);
@@ -258,7 +265,7 @@ mod tests {
             Path::new("Cargo.toml"),
             1,
             "Cargo.toml".to_string(),
-            &test_options(false, false),
+            &test_options(false),
         );
         assert_eq!(link, "Cargo.toml");
     }

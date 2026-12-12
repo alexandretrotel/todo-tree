@@ -2,7 +2,7 @@ use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
 use crate::baseline::Baseline;
 use crate::config::{Config, Layer};
-use crate::domain::{OutputFormat, Report, SortOrder, Tag, TagSet, default_tag_names};
+use crate::domain::{GroupBy, OutputFormat, Report, SortOrder, Tag, TagSet, default_tag_names};
 use crate::error::{Error, Result};
 use crate::git::{self, Repo};
 use crate::render::{HumanOptions, PrintOptions};
@@ -89,7 +89,11 @@ impl Settings {
             human: HumanOptions {
                 colored: super::stdout_colored(config.color),
                 show_summary: !global.quiet,
-                group_by_tag: output.group_by_tag,
+                group_by: if output.group_by_tag {
+                    GroupBy::Tag
+                } else {
+                    GroupBy::File
+                },
             },
         };
 

@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `tags` honors `--color`. It used to read only the config file.
+- `--group-by-tag` honors `--sort`. It used to always list items in path order.
 
 ### Changed
 

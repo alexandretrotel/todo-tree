@@ -143,7 +143,7 @@ mod tests {
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO"), item("FIXME")]);
 
         let mut buf = Vec::new();
-        write_footer(&mut buf, &result.summary(), &test_options(false, false)).unwrap();
+        write_footer(&mut buf, &result.summary(), &test_options(false)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 2 TODO items in 1 file ("));
@@ -157,7 +157,7 @@ mod tests {
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO")]);
 
         let mut buf = Vec::new();
-        write_footer(&mut buf, &result.summary(), &test_options(true, false)).unwrap();
+        write_footer(&mut buf, &result.summary(), &test_options(true)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 1 TODO item in"));
