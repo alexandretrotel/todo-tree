@@ -1,5 +1,6 @@
 use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::exit::Outcome;
+use crate::cli::stdout_colored;
 use crate::cli::suggest::closest_match;
 use crate::config::{self, Config, Layer};
 use crate::domain::default_tag_names;
@@ -16,56 +17,38 @@ pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
         .config
         .clone()
         .unwrap_or_else(|| config::local_target(&current_dir));
-    let status = |message: String| {
-        if !global.quiet {
-            println!("{message}");
-        }
-    };
 
-    if let Some(new_tag) = &args.add {
-        let new_tag = new_tag.to_uppercase();
-        if config.tags.iter().any(|t| t.eq_ignore_ascii_case(&new_tag)) {
-            status(format!("Tag already exists: {new_tag}"));
+    let message = if let Some(tag) = &args.add {
+        let tag = tag.to_uppercase();
+        if config.tags.iter().any(|t| t.eq_ignore_ascii_case(&tag)) {
+            format!("Tag already exists: {tag}")
         } else {
-            config.tags.push(new_tag.clone());
+            config.tags.push(tag.clone());
             write_tags(&target, &config.tags)?;
-            status(format!("Added tag: {new_tag}"));
+            format!("Added tag: {tag}")
         }
-        return Ok(Outcome::Clean);
-    }
-
-    if let Some(remove_tag) = &args.remove {
-        let remove_tag = remove_tag.to_uppercase();
-        let original_len = config.tags.len();
-        config.tags.retain(|t| !t.eq_ignore_ascii_case(&remove_tag));
-        if config.tags.len() == original_len {
-            match closest_match(&remove_tag, config.tags.iter().map(String::as_str)) {
-                Some(suggestion) => {
-                    return Err(Error::Usage(format!(
-                        "Tag not found: '{remove_tag}' (did you mean '{suggestion}'?)"
-                    )));
-                }
-                None => return Err(Error::Usage(format!("Tag not found: '{remove_tag}'"))),
-            }
+    } else if let Some(tag) = &args.remove {
+        let tag = tag.to_uppercase();
+        let before = config.tags.len();
+        config.tags.retain(|t| !t.eq_ignore_ascii_case(&tag));
+        if config.tags.len() == before {
+            let hint = closest_match(&tag, config.tags.iter().map(String::as_str))
+                .map_or_else(String::new, |s| format!(" (did you mean '{s}'?)"));
+            return Err(Error::Usage(format!("Tag not found: '{tag}'{hint}")));
         }
         write_tags(&target, &config.tags)?;
-        status(format!("Removed tag: {remove_tag}"));
-        return Ok(Outcome::Clean);
-    }
-
-    if args.reset {
+        format!("Removed tag: {tag}")
+    } else if args.reset {
         config.tags = default_tag_names();
         write_tags(&target, &config.tags)?;
-        status("Tags reset to defaults".to_string());
-        return Ok(Outcome::Clean);
-    }
-
-    let mut stdout = io::stdout().lock();
-    if args.format == Some(ReportFormat::Json) {
-        write_json(&mut stdout, &config.tags).map_err(Error::Output)?;
+        "Tags reset to defaults".to_string()
     } else {
-        let colored = crate::cli::stdout_colored(config.no_color);
-        write_text(&mut stdout, &config.tags, colored, global.quiet).map_err(Error::Output)?;
+        print_tags(&config, args.format, global.quiet).map_err(Error::Output)?;
+        return Ok(Outcome::Clean);
+    };
+
+    if !global.quiet {
+        println!("{message}");
     }
     Ok(Outcome::Clean)
 }
@@ -80,29 +63,22 @@ fn write_tags(target: &Path, tags: &[String]) -> Result<()> {
     config::write_file(&layer, target)
 }
 
-fn write_json<W: Write>(writer: &mut W, tags: &[String]) -> io::Result<()> {
-    let json = TagsJson {
-        default_tags: default_tag_names(),
-        tags,
-    };
-    render::write_json(writer, &json)
-}
-
-fn write_text<W: Write>(
-    writer: &mut W,
-    tags: &[String],
-    colored: bool,
-    quiet: bool,
-) -> io::Result<()> {
-    if !quiet {
-        writeln!(
-            writer,
-            "{}",
-            paint("Configured tags", Style::new().bold(), colored)
-        )?;
+fn print_tags(config: &Config, format: Option<ReportFormat>, quiet: bool) -> io::Result<()> {
+    let mut stdout = io::stdout().lock();
+    if format == Some(ReportFormat::Json) {
+        let json = TagsJson {
+            default_tags: default_tag_names(),
+            tags: &config.tags,
+        };
+        return render::write_json(&mut stdout, &json);
     }
-    for tag in tags {
-        writeln!(writer, "  - {}", paint(tag, tag_style(tag), colored))?;
+    let colored = stdout_colored(config.no_color);
+    if !quiet {
+        let heading = paint("Configured tags", Style::new().bold(), colored);
+        writeln!(stdout, "{heading}")?;
+    }
+    for tag in &config.tags {
+        writeln!(stdout, "  - {}", paint(tag, tag_style(tag), colored))?;
     }
     Ok(())
 }
