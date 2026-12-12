@@ -1,5 +1,4 @@
-use crate::cli::args::OutputArgs;
-use crate::cli::args::{GlobalOptions, ReportFormat, StatsArgs};
+use crate::cli::args::{GlobalOptions, OutputArgs, ReportFormat, StatsArgs};
 use crate::cli::exit::Outcome;
 use crate::cli::settings::Settings;
 use crate::error::{Error, Result};
@@ -14,8 +13,13 @@ pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
     if args.format == Some(ReportFormat::Json) {
         summary::write_json(&mut stdout, &summary).map_err(Error::Output)?;
     } else {
-        summary::write_text(&mut stdout, &summary, settings.colored, global.quiet)
-            .map_err(Error::Output)?;
+        summary::write_text(
+            &mut stdout,
+            &summary,
+            settings.print_options.human.colored,
+            global.quiet,
+        )
+        .map_err(Error::Output)?;
     }
     Ok(Outcome::fail_on(&result, args.fail_on.tags()))
 }
