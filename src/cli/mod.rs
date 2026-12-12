@@ -12,7 +12,6 @@ use anstream::{AutoStream, ColorChoice};
 use args::{Cli, Command, GlobalOptions, ScanArgs};
 use clap::{CommandFactory, Parser};
 use exit::{Outcome, exit_code};
-use settings::Settings;
 use std::error::Error as _;
 use std::io;
 
@@ -46,12 +45,9 @@ pub fn stdout_colored(mode: ColorMode) -> bool {
 fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Result<Outcome> {
     match command {
         Command::Scan(args) => {
-            let settings = Settings::resolve(&args.select, &args.output, global)?;
-            let report = settings.scan()?;
-            settings
-                .print_options
-                .print(&report)
-                .map_err(Error::Output)?;
+            let (scan, print_options) = settings::resolve(&args.select, &args.output, global)?;
+            let report = scan.run()?;
+            print_options.print(&report).map_err(Error::Output)?;
             Ok(Outcome::fail_on(&report, args.fail_on.tags.as_deref()))
         }
         Command::Tags(args) => commands::tags::run(&args, global),

@@ -1,12 +1,12 @@
 use crate::cli::args::{GlobalOptions, OutputArgs, ReportFormat, StatsArgs};
 use crate::cli::exit::Outcome;
-use crate::cli::settings::Settings;
+use crate::cli::settings;
 use crate::error::{Error, Result};
 use crate::render::summary;
 
 pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
-    let settings = Settings::resolve(&args.select, &OutputArgs::default(), global)?;
-    let result = settings.scan()?;
+    let (scan, print_options) = settings::resolve(&args.select, &OutputArgs::default(), global)?;
+    let result = scan.run()?;
     let summary = result.summary();
     let mut stdout = std::io::stdout().lock();
     if args.format == Some(ReportFormat::Json) {
@@ -15,7 +15,7 @@ pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
         summary::write_text(
             &mut stdout,
             &summary,
-            settings.print_options.human.colored,
+            print_options.human.colored,
             global.quiet,
         )
         .map_err(Error::Output)?;

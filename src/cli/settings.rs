@@ -8,99 +8,98 @@ use crate::render::{HumanOptions, PrintOptions};
 use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
 use std::path::PathBuf;
 
-pub struct Settings {
-    pub print_options: PrintOptions,
+pub struct Scan {
     scanner: Scanner,
     since: Option<(String, Repo)>,
     blame: bool,
     sort: SortOrder,
 }
 
-impl Settings {
-    pub fn resolve(
-        select: &SelectArgs,
-        output: &OutputArgs,
-        global: &GlobalOptions,
-    ) -> Result<Self> {
-        let root = select.path.clone().unwrap_or_else(|| PathBuf::from("."));
-        let root = root
-            .canonicalize()
-            .map_err(|source| Error::ResolvePath { path: root, source })?;
+pub fn resolve(
+    select: &SelectArgs,
+    output: &OutputArgs,
+    global: &GlobalOptions,
+) -> Result<(Scan, PrintOptions)> {
+    let root = select.path.clone().unwrap_or_else(|| PathBuf::from("."));
+    let root = root
+        .canonicalize()
+        .map_err(|source| Error::ResolvePath { path: root, source })?;
 
-        let config = Config::resolve(&root, global.config.as_deref())?;
-        let known_tags = TagSet::new(&[config.tags.clone(), default_tag_names()].concat());
-        let config = config.apply(Layer {
-            tags: select.tags.clone(),
-            include: select.include.clone(),
-            exclude: select.exclude.clone(),
-            format: output.format,
-            group_by: output.group_by,
-            color: global.color,
-            ignore_case: select.ignore_case.then_some(true),
-            optional_colon: select.optional_colon.then_some(true),
-            hidden: select.hidden.then_some(true),
-            follow: select.follow.then_some(true),
-            max_depth: select.max_depth,
-            ..Layer::default()
-        });
-        if !global.quiet {
-            let requested = TagSet::new(select.tags.as_deref().unwrap_or_default());
-            for (tag, suggestion) in tag_typos(&requested, &known_tags) {
-                eprintln!("Unknown tag '{tag}' (did you mean '{suggestion}'?)");
-            }
+    let config = Config::resolve(&root, global.config.as_deref())?;
+    let known_tags = TagSet::new(&[config.tags.clone(), default_tag_names()].concat());
+    let config = config.apply(Layer {
+        tags: select.tags.clone(),
+        include: select.include.clone(),
+        exclude: select.exclude.clone(),
+        format: output.format,
+        group_by: output.group_by,
+        color: global.color,
+        ignore_case: select.ignore_case.then_some(true),
+        optional_colon: select.optional_colon.then_some(true),
+        hidden: select.hidden.then_some(true),
+        follow: select.follow.then_some(true),
+        max_depth: select.max_depth,
+        ..Layer::default()
+    });
+    if !global.quiet {
+        let requested = TagSet::new(select.tags.as_deref().unwrap_or_default());
+        for (tag, suggestion) in tag_typos(&requested, &known_tags) {
+            eprintln!("Unknown tag '{tag}' (did you mean '{suggestion}'?)");
         }
-
-        let format = config.format.unwrap_or(OutputFormat::Tree);
-        if output.group_by == Some(GroupBy::Tag) && format != OutputFormat::Tree {
-            let name = format!("{format:?}").to_lowercase();
-            return Err(Error::Usage(format!(
-                "--group-by tag only applies to the tree format, but the output format is {name}"
-            )));
-        }
-
-        let matcher = Matcher::new(
-            &TagSet::new(&config.tags),
-            MatchOptions {
-                ignore_case: config.ignore_case,
-                optional_colon: config.optional_colon,
-                custom_pattern: config.custom_pattern.as_deref(),
-            },
-        )?;
-        let filter = FileFilter::new(
-            root.clone(),
-            ScanOptions {
-                include: config.include,
-                exclude: config.exclude,
-                max_depth: config.max_depth,
-                follow: config.follow,
-                hidden: config.hidden,
-            },
-        )?;
-        let repo = match (&select.since, format) {
-            (Some(_), _) => Some(Repo::discover(&root)?),
-            (None, OutputFormat::Sarif) => Repo::discover(&root).ok(),
-            (None, _) => None,
-        };
-        let print_options = PrintOptions {
-            format,
-            repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
-            human: HumanOptions {
-                colored: super::stdout_colored(config.color),
-                show_summary: !global.quiet,
-                group_by: config.group_by.unwrap_or_default(),
-            },
-        };
-
-        Ok(Self {
-            scanner: Scanner::new(matcher, filter),
-            print_options,
-            since: select.since.clone().zip(repo),
-            blame: output.blame || output.sort == SortOrder::Age,
-            sort: output.sort,
-        })
     }
 
-    pub fn scan(&self) -> Result<Report> {
+    let format = config.format.unwrap_or(OutputFormat::Tree);
+    if output.group_by == Some(GroupBy::Tag) && format != OutputFormat::Tree {
+        let name = format!("{format:?}").to_lowercase();
+        return Err(Error::Usage(format!(
+            "--group-by tag only applies to the tree format, but the output format is {name}"
+        )));
+    }
+
+    let matcher = Matcher::new(
+        &TagSet::new(&config.tags),
+        MatchOptions {
+            ignore_case: config.ignore_case,
+            optional_colon: config.optional_colon,
+            custom_pattern: config.custom_pattern.as_deref(),
+        },
+    )?;
+    let filter = FileFilter::new(
+        root.clone(),
+        ScanOptions {
+            include: config.include,
+            exclude: config.exclude,
+            max_depth: config.max_depth,
+            follow: config.follow,
+            hidden: config.hidden,
+        },
+    )?;
+    let repo = match (&select.since, format) {
+        (Some(_), _) => Some(Repo::discover(&root)?),
+        (None, OutputFormat::Sarif) => Repo::discover(&root).ok(),
+        (None, _) => None,
+    };
+    let print_options = PrintOptions {
+        format,
+        repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
+        human: HumanOptions {
+            colored: super::stdout_colored(config.color),
+            show_summary: !global.quiet,
+            group_by: config.group_by.unwrap_or_default(),
+        },
+    };
+
+    let scan = Scan {
+        scanner: Scanner::new(matcher, filter),
+        since: select.since.clone().zip(repo),
+        blame: output.blame || output.sort == SortOrder::Age,
+        sort: output.sort,
+    };
+    Ok((scan, print_options))
+}
+
+impl Scan {
+    pub fn run(&self) -> Result<Report> {
         let mut report = self.scanner.scan();
         if let Some((since, repo)) = &self.since {
             let changed = repo.changed_lines(since)?;
