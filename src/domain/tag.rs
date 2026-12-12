@@ -84,10 +84,6 @@ impl TagSet {
         Self(tags)
     }
 
-    pub fn with(&self, other: &TagSet) -> Self {
-        Self::new(&[self.names(), other.names()].concat())
-    }
-
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -102,10 +98,6 @@ impl TagSet {
 
     pub fn canonical(&self, matched: &str) -> Option<&Tag> {
         self.0.iter().find(|tag| tag.eq_ignore_ascii_case(matched))
-    }
-
-    fn names(&self) -> Vec<&str> {
-        self.0.iter().map(Tag::as_str).collect()
     }
 }
 
@@ -161,13 +153,6 @@ mod tests {
         let set = TagSet::new(&["TODO"]);
         assert_eq!(set.canonical("todo").map(Tag::as_str), Some("TODO"));
         assert!(set.canonical("note").is_none());
-    }
-
-    #[test]
-    fn tag_set_with_keeps_order_and_dedupes() {
-        let set = TagSet::new(&["NOTE", "TODO"]).with(&TagSet::new(&["todo", "BUG"]));
-        let names: Vec<&str> = set.iter().map(Tag::as_str).collect();
-        assert_eq!(names, ["NOTE", "TODO", "BUG"]);
     }
 
     #[test]

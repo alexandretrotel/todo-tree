@@ -38,7 +38,7 @@ impl Settings {
             .map_err(|source| Error::ResolvePath { path: root, source })?;
 
         let config = Config::resolve(&root, global.config.as_deref())?;
-        let known_tags = TagSet::new(&config.tags).with(&TagSet::new(&default_tag_names()));
+        let known_tags = TagSet::new(&[config.tags.clone(), default_tag_names()].concat());
         let config = config.apply(Layer {
             tags: select.tags.clone(),
             include: select.include.clone(),
