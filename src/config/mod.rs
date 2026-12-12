@@ -23,6 +23,7 @@ pub struct Config {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
     pub no_color: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_pattern: Option<String>,
     pub ignore_case: bool,
     pub require_colon: bool,
