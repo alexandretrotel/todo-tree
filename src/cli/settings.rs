@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 const SPINNER: &str = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
 pub struct Settings {
-    pub root: PathBuf,
+    root: PathBuf,
     pub print_options: PrintOptions,
     scanner: Scanner,
     repo: Option<Repo>,
