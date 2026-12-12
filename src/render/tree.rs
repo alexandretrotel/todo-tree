@@ -1,8 +1,5 @@
-use super::style::{
-    author_prefix, blame_suffix, paint, styled_line_col, styled_line_number, styled_path,
-    styled_tag,
-};
-use crate::domain::{Item, Report};
+use super::style::{osc8_link, paint, styled_tag};
+use crate::domain::{Blame, Item, Report, UnixTime};
 use crate::render::PrintOptions;
 use owo_colors::Style;
 use std::io::{self, Write};
@@ -192,10 +189,81 @@ fn child_indent(parent_is_last: bool) -> &'static str {
     }
 }
 
+fn styled_path(root: &Path, path: &Path, line: usize, options: &PrintOptions) -> String {
+    let label = paint(
+        path.display().to_string(),
+        Style::new().bold(),
+        options.human.colored,
+    );
+    osc8_link(&root.join(path), line, &label, options).unwrap_or(label)
+}
+
+fn styled_line_number(root: &Path, path: &Path, line: usize, options: &PrintOptions) -> String {
+    let label = paint(
+        format!("L{line}"),
+        Style::new().cyan(),
+        options.human.colored,
+    );
+    osc8_link(&root.join(path), line, &label, options).unwrap_or(label)
+}
+
+fn author_prefix(item: &Item, options: &PrintOptions) -> String {
+    let Some(author) = &item.author else {
+        return String::new();
+    };
+    let author = paint(
+        format!("({author})"),
+        Style::new().yellow(),
+        options.human.colored,
+    );
+    format!("{author} ")
+}
+
+fn blame_suffix(item: &Item, options: &PrintOptions) -> String {
+    let Some(blame) = &item.blame else {
+        return String::new();
+    };
+    paint(
+        format!(" · {}", format_blame(blame, UnixTime::now())),
+        Style::new().dimmed(),
+        options.human.colored,
+    )
+}
+
+fn format_blame(blame: &Blame, now: UnixTime) -> String {
+    if blame.commit.is_none() {
+        return "uncommitted".to_string();
+    }
+    let author = blame.author.as_deref().unwrap_or("unknown");
+    match blame.timestamp {
+        Some(ts) => format!("{author}, {}", format_age(ts, now)),
+        None => author.to_string(),
+    }
+}
+
+fn format_age(timestamp: UnixTime, now: UnixTime) -> String {
+    let days = now.days_since(timestamp);
+    match days {
+        0 => "today".to_string(),
+        1..=59 => format!("{days}d ago"),
+        60..=729 => format!("{}mo ago", days / 30),
+        _ => format!("{}y ago", days / 365),
+    }
+}
+
+fn styled_line_col(item: &Item, options: &PrintOptions) -> String {
+    paint(
+        format!(":{}:{}", item.line, item.column),
+        Style::new().cyan(),
+        options.human.colored,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::render::HumanOptions;
+    use crate::render::style::ForceHyperlinks;
     use std::path::PathBuf;
 
     fn item(tag: &str, line: usize, author: Option<&str>) -> Item {
@@ -338,5 +406,83 @@ mod tests {
 
         assert_eq!(output.matches("├──").count(), 1);
         assert_eq!(output.matches("└──").count(), 2);
+    }
+
+    #[test]
+    fn styled_path_links_existing_path_on_supported_terminal() {
+        let _hyperlinks = ForceHyperlinks::set("1");
+
+        let path = styled_path(
+            Path::new(""),
+            Path::new("Cargo.toml"),
+            1,
+            &PrintOptions::default(),
+        );
+        assert!(path.contains("\x1b]8;;file://"));
+        assert!(path.contains("Cargo.toml"));
+    }
+
+    #[test]
+    fn styled_path_is_plain_label_when_uncolored() {
+        let _hyperlinks = ForceHyperlinks::set("1");
+
+        let opts = PrintOptions {
+            human: HumanOptions {
+                colored: false,
+                ..HumanOptions::default()
+            },
+            ..options()
+        };
+        assert_eq!(
+            styled_path(Path::new(""), Path::new("Cargo.toml"), 1, &opts),
+            "Cargo.toml"
+        );
+    }
+
+    #[test]
+    fn styled_line_number_links_existing_path_on_supported_terminal() {
+        let _hyperlinks = ForceHyperlinks::set("1");
+
+        let line = styled_line_number(
+            Path::new(""),
+            Path::new("Cargo.toml"),
+            42,
+            &PrintOptions::default(),
+        );
+        assert!(line.contains("\x1b]8;;file://"));
+        assert!(line.contains("L42"));
+    }
+
+    #[test]
+    fn styled_line_number_has_no_link_when_path_does_not_exist() {
+        let _hyperlinks = ForceHyperlinks::set("1");
+
+        let missing = Path::new("/definitely/not/a/real/path/hopefully.rs");
+        let line = styled_line_number(Path::new(""), missing, 1, &PrintOptions::default());
+        assert!(!line.contains("\x1b]8;;"));
+        assert!(line.contains("L1"));
+    }
+
+    #[test]
+    fn format_age_picks_a_readable_unit() {
+        let day = UnixTime::SECONDS_PER_DAY;
+        assert_eq!(format_age(UnixTime(0), UnixTime(day / 2)), "today");
+        assert_eq!(format_age(UnixTime(0), UnixTime(3 * day)), "3d ago");
+        assert_eq!(format_age(UnixTime(0), UnixTime(90 * day)), "3mo ago");
+        assert_eq!(format_age(UnixTime(0), UnixTime(800 * day)), "2y ago");
+    }
+
+    #[test]
+    fn format_blame_describes_uncommitted_lines() {
+        assert_eq!(format_blame(&Blame::default(), UnixTime(0)), "uncommitted");
+        let blame = Blame {
+            commit: Some("abc".into()),
+            author: Some("alice".into()),
+            timestamp: Some(UnixTime(0)),
+        };
+        assert_eq!(
+            format_blame(&blame, UnixTime(3 * UnixTime::SECONDS_PER_DAY)),
+            "alice, 3d ago"
+        );
     }
 }
