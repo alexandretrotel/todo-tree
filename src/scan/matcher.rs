@@ -149,11 +149,27 @@ fn is_binary(bytes: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::PathBuf;
+    use tempfile::TempDir;
 
     fn tags() -> TagSet {
         TagSet::new(&["TODO", "FIXME", "BUG"])
+    }
+
+    fn matcher(ignore_case: bool, require_colon: bool) -> Matcher {
+        let options = MatchOptions {
+            ignore_case,
+            require_colon,
+            custom_pattern: None,
+        };
+        Matcher::new(&tags(), options).unwrap()
+    }
+
+    fn temp_file(content: &[u8]) -> (TempDir, PathBuf) {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("file.txt");
+        std::fs::write(&path, content).unwrap();
+        (dir, path)
     }
 
     fn custom_parser(tags: &TagSet, case_sensitive: bool) -> Matcher {
@@ -170,7 +186,7 @@ mod tests {
 
     #[test]
     fn new_uses_default_options() {
-        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
+        let parser = matcher(false, true);
         assert!(parser.engine.is_some());
     }
 
@@ -317,23 +333,9 @@ nothing here
     fn parse_file_reads_and_parses_content() {
         let parser = custom_parser(&tags(), false);
 
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!("todo_parser_test_{unique}.txt"));
-
-        fs::write(
-            &path,
-            "\
-ignore
- TODO: from file
- FIXME(jane): also from file",
-        )
-        .unwrap();
+        let (_dir, path) = temp_file(b"ignore\n TODO: from file\n FIXME(jane): also from file");
 
         let items = parser.parse_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert_eq!(items.len(), 2);
 
@@ -347,58 +349,39 @@ ignore
         assert_eq!(items[1].line, 3);
     }
 
-    fn temp_file_path(name: &str) -> std::path::PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!("todo_parser_test_{name}_{unique}.bin"))
-    }
-
     #[test]
     fn parse_file_fast_skip_avoids_utf8_error_when_no_tag_present() {
-        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
-        let path = temp_file_path("no_tag_invalid_utf8");
-
-        fs::write(&path, [0xFF, 0xFE, 0xFD, b'x', b'y', b'z']).unwrap();
+        let parser = matcher(false, true);
+        let (_dir, path) = temp_file(&[0xFF, 0xFE, 0xFD, b'x', b'y', b'z']);
 
         let items = parser.parse_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert!(items.is_empty());
     }
 
     #[test]
     fn parse_file_reads_invalid_utf8_lossily() {
-        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
-        let path = temp_file_path("tag_present_invalid_utf8");
-
-        let mut content = b"// TODO: caf".to_vec();
-        content.extend_from_slice(&[0xE9, b'\n']);
-        fs::write(&path, content).unwrap();
+        let parser = matcher(false, true);
+        let (_dir, path) = temp_file(b"// TODO: caf\xE9\n");
 
         let items = parser.parse_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert_eq!(items[0].message, "caf\u{FFFD}");
     }
 
     #[test]
     fn parse_file_skips_binary_files() {
-        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
-        let path = temp_file_path("binary");
-
-        fs::write(&path, b"\x00\x01// TODO: in binary\n").unwrap();
+        let parser = matcher(false, true);
+        let (_dir, path) = temp_file(b"\x00\x01// TODO: in binary\n");
 
         let items = parser.parse_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert!(items.is_empty());
     }
 
     #[test]
     fn parse_content_handles_crlf_line_endings() {
-        let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
+        let parser = matcher(false, true);
 
         let items = parser.parse_content(b"// TODO: first\r\n// FIXME: second\r\n");
 
@@ -409,20 +392,10 @@ ignore
 
     #[test]
     fn parse_file_fast_skip_finds_case_insensitive_mixed_case_tag() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
-        let path = temp_file_path("mixed_case_tag");
-
-        fs::write(&path, "// tOdO: mixed case still matches\n").unwrap();
+        let parser = matcher(true, true);
+        let (_dir, path) = temp_file(b"// tOdO: mixed case still matches\n");
 
         let items = parser.parse_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].tag, "TODO");
@@ -430,14 +403,7 @@ ignore
 
     #[test]
     fn require_colon_true_does_not_match_default_pattern_without_colon() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
+        let parser = matcher(true, true);
 
         assert!(
             parser
@@ -453,15 +419,7 @@ ignore
 
     #[test]
     fn require_colon_false_matches_default_pattern_with_or_without_colon() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                require_colon: false,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
+        let parser = matcher(true, false);
 
         let with_colon = parser.parse_line("// TODO: with colon".as_bytes(), 1);
         let with_space = parser.parse_line("// TODO with space".as_bytes(), 2);
@@ -488,15 +446,7 @@ ignore
 
     #[test]
     fn require_colon_false_rejects_false_positives() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                require_colon: false,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
+        let parser = matcher(true, false);
 
         assert!(
             parser
@@ -512,15 +462,7 @@ ignore
 
     #[test]
     fn require_colon_false_documents_double_colon_behavior() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                require_colon: false,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
+        let parser = matcher(true, false);
 
         let item = parser
             .parse_line("* TODO::module::fn".as_bytes(), 6)
@@ -556,14 +498,7 @@ ignore
 
     #[test]
     fn default_regex_smoke_test_common_comment_styles() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
+        let parser = matcher(true, true);
 
         let slash = parser.parse_line("// TODO: implement feature".as_bytes(), 1);
         let hash = parser.parse_line("# FIXME: fix the bug".as_bytes(), 2);
@@ -582,14 +517,7 @@ ignore
 
     #[test]
     fn default_regex_matches_double_colon_at_line_start() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
+        let parser = matcher(true, true);
 
         let item = parser
             .parse_line(":: TODO: refactor this".as_bytes(), 1)
@@ -601,14 +529,7 @@ ignore
 
     #[test]
     fn default_regex_matches_double_colon_after_whitespace() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
+        let parser = matcher(true, true);
 
         let item = parser
             .parse_line("let x = 1; :: TODO: cleanup".as_bytes(), 1)
@@ -620,14 +541,7 @@ ignore
 
     #[test]
     fn default_regex_rejects_double_colon_scope_resolution() {
-        let parser = Matcher::new(
-            &tags(),
-            MatchOptions {
-                ignore_case: true,
-                ..MatchOptions::default()
-            },
-        )
-        .unwrap();
+        let parser = matcher(true, true);
 
         assert!(
             parser

@@ -66,17 +66,7 @@ mod tests {
     use crate::domain::TagSet;
     use crate::error::Result;
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    fn temp_dir(name: &str) -> PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("todo_tree_scanner_test_{name}_{unique}"));
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use tempfile::TempDir;
 
     fn parser() -> Matcher {
         Matcher::new(&TagSet::new(&["TODO", "FIXME"]), MatchOptions::default()).unwrap()
@@ -98,14 +88,14 @@ mod tests {
 
     #[test]
     fn scan_finds_todos_and_counts_all_files() {
-        let dir = temp_dir("basic");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join("a.rs"), "// TODO: fix this\nfn main() {}\n").unwrap();
         fs::write(dir.join("b.rs"), "fn main() {}\n").unwrap();
 
-        let result = scanner(&dir, ScanOptions::default())
+        let result = scanner(dir, ScanOptions::default())
             .map(|s| s.scan())
             .unwrap();
-        let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
         assert_eq!(result.summary().files_with_todos, 1);
@@ -123,21 +113,22 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn scan_skips_broken_symlinks() {
-        let dir = temp_dir("broken_symlink");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join("real.rs"), "// TODO: real file\n").unwrap();
         std::os::unix::fs::symlink(dir.join("does_not_exist.rs"), dir.join("dangling.rs")).unwrap();
 
-        let result = scanner(&dir, ScanOptions::default())
+        let result = scanner(dir, ScanOptions::default())
             .map(|s| s.scan())
             .unwrap();
-        let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
     fn scan_respects_include_patterns() {
-        let dir = temp_dir("include");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join("a.rs"), "// TODO: rust file\n").unwrap();
         fs::write(dir.join("b.py"), "# TODO: python file\n").unwrap();
 
@@ -145,15 +136,15 @@ mod tests {
             include: vec!["*.rs".to_string()],
             ..Default::default()
         };
-        let result = scanner(&dir, options).map(|s| s.scan()).unwrap();
-        let _ = fs::remove_dir_all(&dir);
+        let result = scanner(dir, options).map(|s| s.scan()).unwrap();
 
         assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
     fn scan_respects_exclude_patterns() {
-        let dir = temp_dir("exclude");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join("a.rs"), "// TODO: keep\n").unwrap();
         fs::write(dir.join("b.rs"), "// TODO: drop\n").unwrap();
 
@@ -161,57 +152,57 @@ mod tests {
             exclude: vec!["b.rs".to_string()],
             ..Default::default()
         };
-        let result = scanner(&dir, options).map(|s| s.scan()).unwrap();
-        let _ = fs::remove_dir_all(&dir);
+        let result = scanner(dir, options).map(|s| s.scan()).unwrap();
 
         assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
     fn scan_errors_on_invalid_include_pattern() {
-        let dir = temp_dir("bad_pattern");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
 
         let options = ScanOptions {
             include: vec!["[".to_string()],
             ..Default::default()
         };
-        let result = scanner(&dir, options).map(|s| s.scan());
-        let _ = fs::remove_dir_all(&dir);
+        let result = scanner(dir, options).map(|s| s.scan());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn scan_skips_hidden_files_by_default() {
-        let dir = temp_dir("hidden");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join(".hidden.rs"), "// TODO: hidden\n").unwrap();
 
-        let result = scanner(&dir, ScanOptions::default())
+        let result = scanner(dir, ScanOptions::default())
             .map(|s| s.scan())
             .unwrap();
-        let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 0);
     }
 
     #[test]
     fn scan_includes_hidden_files_when_enabled() {
-        let dir = temp_dir("hidden_enabled");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join(".hidden.rs"), "// TODO: hidden\n").unwrap();
 
         let options = ScanOptions {
             hidden: true,
             ..Default::default()
         };
-        let result = scanner(&dir, options).map(|s| s.scan()).unwrap();
-        let _ = fs::remove_dir_all(&dir);
+        let result = scanner(dir, options).map(|s| s.scan()).unwrap();
 
         assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
     fn scan_respects_max_depth() {
-        let dir = temp_dir("depth");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         let nested = dir.join("nested");
         fs::create_dir_all(&nested).unwrap();
         fs::write(dir.join("top.rs"), "// TODO: top\n").unwrap();
@@ -221,21 +212,20 @@ mod tests {
             max_depth: 1,
             ..Default::default()
         };
-        let result = scanner(&dir, options).map(|s| s.scan()).unwrap();
-        let _ = fs::remove_dir_all(&dir);
+        let result = scanner(dir, options).map(|s| s.scan()).unwrap();
 
         assert_eq!(result.summary().total_count, 1);
     }
 
     #[test]
     fn scan_counts_unparseable_files_as_scanned() {
-        let dir = temp_dir("bad_utf8");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join("bad.rs"), [0xFF, 0xFE, 0xFD]).unwrap();
 
-        let result = scanner(&dir, ScanOptions::default())
+        let result = scanner(dir, ScanOptions::default())
             .map(|s| s.scan())
             .unwrap();
-        let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().files_scanned, 1);
         assert_eq!(result.summary().total_count, 0);
@@ -243,7 +233,8 @@ mod tests {
 
     #[test]
     fn repeated_scans_apply_include_patterns_each_time() {
-        let dir = temp_dir("reused_overrides");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join("a.rs"), "// TODO: rust file\n").unwrap();
         fs::write(dir.join("b.py"), "# TODO: python file\n").unwrap();
 
@@ -251,11 +242,10 @@ mod tests {
             include: vec!["*.rs".to_string()],
             ..Default::default()
         };
-        let s = scanner(&dir, options).unwrap();
+        let s = scanner(dir, options).unwrap();
 
         let first = s.scan();
         let second = s.scan();
-        let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(first.summary().total_count, 1);
         assert_eq!(second.summary().total_count, 1);
@@ -263,15 +253,15 @@ mod tests {
 
     #[test]
     fn scan_finds_todos_across_many_files_in_parallel() {
-        let dir = temp_dir("parallel_many_files");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         for i in 0..50 {
             fs::write(dir.join(format!("f{i}.rs")), format!("// TODO: item {i}\n")).unwrap();
         }
 
-        let result = scanner(&dir, ScanOptions::default())
+        let result = scanner(dir, ScanOptions::default())
             .map(|s| s.scan())
             .unwrap();
-        let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(result.summary().total_count, 50);
         assert_eq!(result.summary().files_with_todos, 50);
