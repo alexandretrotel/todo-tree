@@ -36,12 +36,6 @@ pub enum Error {
     },
     #[error("Failed to serialize config")]
     SerializeConfig(#[source] serde_json::Error),
-    #[error("Invalid baseline {}. It should be the output of `todo-tree scan --format json`.", path.display())]
-    Baseline {
-        path: PathBuf,
-        #[source]
-        source: serde_json::Error,
-    },
     #[error("Invalid {list} pattern: {glob}")]
     Glob {
         list: &'static str,

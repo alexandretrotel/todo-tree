@@ -59,20 +59,6 @@ fn group_by_tag_with_json_exits_2() {
 }
 
 #[test]
-fn invalid_baseline_exits_2() {
-    assert_cli_snapshot!(Project::sample().file("base.json", "{ nope").run(&[
-        "scan",
-        "--baseline",
-        "base.json"
-    ]));
-}
-
-#[test]
-fn missing_baseline_exits_2() {
-    assert_cli_snapshot!(Project::sample().run(&["scan", "--baseline", "nope.json"]));
-}
-
-#[test]
 fn since_outside_repo_exits_2() {
     assert_cli_snapshot!(Project::sample().run(&["scan", "--since", "main"]));
 }
@@ -80,14 +66,4 @@ fn since_outside_repo_exits_2() {
 #[test]
 fn usage_error_exits_2() {
     assert_cli_snapshot!(Project::new().run(&["scan", "--nope"]));
-}
-
-#[test]
-fn empty_array_baseline_is_accepted() {
-    assert_cli_snapshot!(Project::sample().file("base.json", "[]").run(&[
-        "scan",
-        "-q",
-        "--baseline",
-        "base.json"
-    ]));
 }

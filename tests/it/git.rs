@@ -23,20 +23,6 @@ fn since_unknown_ref() {
 }
 
 #[test]
-fn baseline_hides_known_items() {
-    let project = Project::sample();
-    let baseline = project
-        .cmd()
-        .args(["scan", "--format", "json"])
-        .output()
-        .unwrap()
-        .stdout;
-    std::fs::write(project.join("baseline.json"), baseline).unwrap();
-    let project = project.file("src/lib.rs", "// HACK: temporary workaround\npub fn f() {}\n// NOTE: keep in sync with docs\n// TODO: added later\n");
-    assert_cli_snapshot!(project.run(&["scan", "--baseline", "baseline.json"]));
-}
-
-#[test]
 fn blame_json() {
     let project = repo().file("src/lib.rs", "// HACK: temporary workaround\npub fn f() {}\n// NOTE: keep in sync with docs\n// TODO: uncommitted\n");
     assert_cli_snapshot!(project.run(&["scan", "--format", "json", "--blame"]));

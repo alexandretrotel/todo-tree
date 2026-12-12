@@ -36,7 +36,7 @@ Scans respect `.gitignore`. Two flags control the output:
 
 `--group-by tag` needs the tree format and is an error with any other. Use `-q` to print only results.
 
-To stop TODOs from piling up in an existing codebase, save a baseline with `tt scan --format json > todo-baseline.json` and run `tt scan --baseline todo-baseline.json --fail-on TODO,FIXME` in CI: only TODOs added after the baseline count.
+To stop new TODOs from piling up, run `tt scan --since origin/main --fail-on TODO,FIXME` in CI: only TODOs on lines a branch adds or changes count.
 
 By default a tag must be uppercase and followed by a colon (`TODO:` or `TODO(john):`). Relax this with `--ignore-case` and `--optional-colon`.
 

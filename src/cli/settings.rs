@@ -1,6 +1,5 @@
 use super::args::{GlobalOptions, OutputArgs, SelectArgs};
 use super::suggest::closest_match;
-use crate::baseline::Baseline;
 use crate::config::{Config, Layer};
 use crate::domain::{GroupBy, OutputFormat, Report, SortOrder, Tag, TagSet, default_tag_names};
 use crate::error::{Error, Result};
@@ -13,7 +12,6 @@ pub struct Settings {
     pub print_options: PrintOptions,
     scanner: Scanner,
     since: Option<(String, Repo)>,
-    baseline: Option<Baseline>,
     blame: bool,
     sort: SortOrder,
 }
@@ -83,7 +81,6 @@ impl Settings {
             (None, OutputFormat::Sarif) => Repo::discover(&root).ok(),
             (None, _) => None,
         };
-        let baseline = select.baseline.as_deref().map(Baseline::load).transpose()?;
         let print_options = PrintOptions {
             format,
             repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
@@ -98,7 +95,6 @@ impl Settings {
             scanner: Scanner::new(matcher, filter),
             print_options,
             since: select.since.clone().zip(repo),
-            baseline,
             blame: output.blame || output.sort == SortOrder::Age,
             sort: output.sort,
         })
@@ -110,9 +106,6 @@ impl Settings {
             let changed = repo.changed_lines(since)?;
             let root = report.root().to_path_buf();
             report.retain(|path, item| changed.contains(&root.join(path), item.line));
-        }
-        if let Some(baseline) = &self.baseline {
-            baseline.subtract(&mut report);
         }
         if self.blame {
             git::attach_blame(&mut report);

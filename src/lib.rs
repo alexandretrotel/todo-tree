@@ -1,4 +1,3 @@
-mod baseline;
 mod cli;
 mod config;
 mod domain;

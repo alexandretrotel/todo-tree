@@ -106,13 +106,6 @@ pub struct SelectArgs {
     )]
     pub since: Option<String>,
     #[arg(
-        long,
-        value_name = "FILE",
-        value_hint = ValueHint::FilePath,
-        help = "Hide TODOs already recorded in FILE, a saved `scan --format json` output"
-    )]
-    pub baseline: Option<PathBuf>,
-    #[arg(
         short = 'd',
         long,
         help = "Maximum directory depth to scan [default: unlimited]"
