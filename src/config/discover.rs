@@ -19,69 +19,65 @@ pub(super) fn nearest(start: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::testing::temp_path;
     use std::fs;
+    use tempfile::TempDir;
 
     #[test]
     fn nearest_ignores_unsupported_file_names() {
-        let dir = temp_path("unsupported_names");
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join(".todorc"), r#"{"tags": ["NOTE"]}"#).unwrap();
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join(".todorc.yaml"), "tags:\n  - TODO\n").unwrap();
 
-        let found = nearest(&dir);
-        let _ = fs::remove_dir_all(&dir);
+        let found = nearest(dir);
 
         assert_eq!(found, None);
     }
 
     #[test]
     fn nearest_prefers_json_over_toml() {
-        let dir = temp_path("json_over_toml");
-        fs::create_dir_all(&dir).unwrap();
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join(".todorc.json"), "{}").unwrap();
         fs::write(dir.join(".todorc.toml"), "").unwrap();
 
-        let found = nearest(&dir);
-        let _ = fs::remove_dir_all(&dir);
+        let found = nearest(dir);
 
         assert_eq!(found, Some(dir.join(".todorc.json")));
     }
 
     #[test]
     fn nearest_recurses_into_parent_directories() {
-        let dir = temp_path("parent_recursion");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         let child = dir.join("child");
         fs::create_dir_all(&child).unwrap();
         fs::write(dir.join(".todorc.toml"), "").unwrap();
 
         let found = nearest(&child);
-        let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(found, Some(dir.join(".todorc.toml")));
     }
 
     #[test]
     fn nearest_stops_at_the_closest_config() {
-        let dir = temp_path("closest");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         let child = dir.join("child");
         fs::create_dir_all(&child).unwrap();
         fs::write(dir.join(".todorc.json"), "{}").unwrap();
         fs::write(child.join(".todorc.json"), "{}").unwrap();
 
         let found = nearest(&child);
-        let _ = fs::remove_dir_all(&dir);
 
         assert_eq!(found, Some(child.join(".todorc.json")));
     }
 
     #[test]
     fn local_target_defaults_to_json_in_the_given_dir() {
-        let dir = temp_path("no_config_target");
-        fs::create_dir_all(&dir).unwrap();
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
 
-        let target = local_target(&dir);
-        let _ = fs::remove_dir_all(&dir);
+        let target = local_target(dir);
 
         assert_eq!(target, dir.join(".todorc.json"));
     }

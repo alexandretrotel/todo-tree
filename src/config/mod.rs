@@ -89,7 +89,8 @@ impl From<Config> for Layer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::testing::{ENV_LOCK, temp_path};
+    use crate::config::testing::ENV_LOCK;
+    use tempfile::TempDir;
 
     #[test]
     fn apply_replaces_set_fields_and_appends_exclude() {
@@ -117,7 +118,8 @@ mod tests {
 
     #[test]
     fn resolve_errors_on_a_broken_parent_config() {
-        let dir = temp_path("broken_parent");
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
         let child = dir.join("child");
         std::fs::create_dir_all(&child).unwrap();
         std::fs::write(dir.join(".todorc.json"), "{ not json").unwrap();
@@ -126,7 +128,6 @@ mod tests {
             let _lock = ENV_LOCK.lock().unwrap();
             Config::resolve(&child, None)
         };
-        let _ = std::fs::remove_dir_all(&dir);
 
         assert!(matches!(result, Err(crate::error::Error::Config { .. })));
     }

@@ -62,17 +62,17 @@ pub fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use crate::config::Config;
-    use crate::config::testing::temp_path;
     use crate::domain::OutputFormat;
     use std::fs;
+    use tempfile::TempDir;
 
     #[test]
     fn read_file_parses_json() {
-        let path = temp_path("json").with_extension("json");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.json");
         fs::write(&path, r#"{"tags": ["TODO", "FIXME"], "ignore_case": true}"#).unwrap();
 
         let layer = Layer::read_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert_eq!(
             layer.tags,
@@ -83,22 +83,22 @@ mod tests {
 
     #[test]
     fn read_file_parses_format() {
-        let path = temp_path("format").with_extension("toml");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
         fs::write(&path, "format = \"sarif\"\n").unwrap();
 
         let layer = Layer::read_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert_eq!(layer.format, Some(OutputFormat::Sarif));
     }
 
     #[test]
     fn read_file_rejects_unknown_keys() {
-        let path = temp_path("legacy_json").with_extension("json");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.json");
         fs::write(&path, r#"{"json": true}"#).unwrap();
 
         let result = Layer::read_file(&path);
-        let _ = fs::remove_file(&path);
 
         let Err(Error::Config { source, .. }) = result else {
             panic!("expected a config error");
@@ -110,22 +110,22 @@ mod tests {
 
     #[test]
     fn read_file_rejects_an_unknown_format() {
-        let path = temp_path("bad_format").with_extension("json");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.json");
         fs::write(&path, r#"{"format": "yaml"}"#).unwrap();
 
         let result = Layer::read_file(&path);
-        let _ = fs::remove_file(&path);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn read_file_parses_toml() {
-        let path = temp_path("toml").with_extension("toml");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
         fs::write(&path, "tags = [\"TODO\", \"FIXME\"]\nignore_case = true\n").unwrap();
 
         let layer = Layer::read_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert_eq!(
             layer.tags,
@@ -136,34 +136,36 @@ mod tests {
 
     #[test]
     fn read_file_errors_on_missing_file() {
-        let path = temp_path("missing").with_extension("json");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.json");
         assert!(Layer::read_file(&path).is_err());
     }
 
     #[test]
     fn read_file_errors_on_unparseable_content() {
-        let path = temp_path("garbage").with_extension("toml");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
         fs::write(&path, "not: valid { toml or json").unwrap();
 
         let result = Layer::read_file(&path);
-        let _ = fs::remove_file(&path);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn write_file_omits_an_unset_format() {
-        let path = temp_path("no_format").with_extension("toml");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
         write_file(&Config::default(), &path).unwrap();
         let content = fs::read_to_string(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert!(!content.contains("format"), "{content}");
     }
 
     #[test]
     fn write_file_then_read_file_round_trips_toml() {
-        let path = temp_path("roundtrip").with_extension("toml");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
         let config = Config {
             tags: vec!["NOTE".to_string()],
             ..Config::default()
@@ -171,19 +173,18 @@ mod tests {
 
         write_file(&config, &path).unwrap();
         let loaded = Layer::read_file(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert_eq!(loaded.tags, Some(vec!["NOTE".to_string()]));
     }
 
     #[test]
     fn write_file_writes_json_for_non_toml_extension() {
-        let path = temp_path("save_json").with_extension("json");
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("config.json");
         let config = Config::default();
 
         write_file(&config, &path).unwrap();
         let content = fs::read_to_string(&path).unwrap();
-        let _ = fs::remove_file(&path);
 
         assert!(content.trim_start().starts_with('{'));
     }
