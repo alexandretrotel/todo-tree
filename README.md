@@ -60,7 +60,7 @@ Run `tt init` or add a `.todorc.json`:
 }
 ```
 
-Set `"format"` (`tree`, `json` or `sarif`) to replace the default output of `scan`. Unknown keys are errors.
+Set `"format"` (`tree`, `json` or `sarif`) and `"group_by"` (`file` or `tag`) to replace the defaults of `scan`. Unknown keys are errors.
 
 The nearest `.todorc.json` in the current or a parent directory is used, or the file given with `--config`. CLI flags override it.
 

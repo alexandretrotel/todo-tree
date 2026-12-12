@@ -36,6 +36,7 @@ impl Settings {
             include: select.include.clone(),
             exclude: select.exclude.clone(),
             format: output.format,
+            group_by: output.group_by,
             color: global.color,
             ignore_case: select.ignore_case.then_some(true),
             optional_colon: select.optional_colon.then_some(true),
@@ -89,7 +90,7 @@ impl Settings {
             human: HumanOptions {
                 colored: super::stdout_colored(config.color),
                 show_summary: !global.quiet,
-                group_by: output.group_by.unwrap_or_default(),
+                group_by: config.group_by.unwrap_or_default(),
             },
         };
 

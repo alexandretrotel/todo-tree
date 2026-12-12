@@ -4,7 +4,7 @@ mod layer;
 pub use file::{FILE_NAME, local_target, read_file, write_file};
 pub use layer::Layer;
 
-use crate::domain::{ColorMode, OutputFormat, default_tag_names};
+use crate::domain::{ColorMode, GroupBy, OutputFormat, default_tag_names};
 use crate::error::Result;
 use serde::Serialize;
 use std::path::Path;
@@ -16,6 +16,8 @@ pub struct Config {
     pub exclude: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_by: Option<GroupBy>,
     pub color: ColorMode,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_pattern: Option<String>,
@@ -34,6 +36,7 @@ impl Default for Config {
             include: Vec::new(),
             exclude: Vec::new(),
             format: None,
+            group_by: None,
             color: ColorMode::Auto,
             custom_pattern: None,
             ignore_case: false,
@@ -64,6 +67,7 @@ impl Config {
             include: merged.include.unwrap_or_default(),
             exclude: merged.exclude.unwrap_or_default(),
             format: merged.format,
+            group_by: merged.group_by,
             color: merged.color.unwrap_or_default(),
             custom_pattern: merged.custom_pattern,
             ignore_case: merged.ignore_case.unwrap_or_default(),
@@ -82,6 +86,7 @@ impl From<Config> for Layer {
             include: Some(config.include),
             exclude: Some(config.exclude),
             format: config.format,
+            group_by: config.group_by,
             color: Some(config.color),
             custom_pattern: config.custom_pattern,
             ignore_case: Some(config.ignore_case),

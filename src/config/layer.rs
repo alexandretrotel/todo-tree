@@ -1,4 +1,4 @@
-use crate::domain::{ColorMode, OutputFormat};
+use crate::domain::{ColorMode, GroupBy, OutputFormat};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -12,6 +12,8 @@ pub struct Layer {
     pub exclude: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_by: Option<GroupBy>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<ColorMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -41,6 +43,7 @@ impl Layer {
                 (base, extra) => extra.or(base),
             },
             format: over.format.or(self.format),
+            group_by: over.group_by.or(self.group_by),
             color: over.color.or(self.color),
             custom_pattern: over.custom_pattern.or(self.custom_pattern),
             ignore_case: over.ignore_case.or(self.ignore_case),

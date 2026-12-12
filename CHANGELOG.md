@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `hidden`, `follow` and `max_depth` config keys, matching `--hidden`, `--follow` and `--max-depth`.
 - `-H` as a short form of `--hidden`.
+- A `group_by` config key (`file` or `tag`), matching `--group-by`.
 
 ### Fixed
 
