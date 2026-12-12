@@ -1,5 +1,6 @@
-use super::{run, work_dir};
+use super::run;
 use crate::domain::{Blame, Report, UnixTime};
+use crate::fs::dir_of;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -47,7 +48,7 @@ fn blame_file(file: &Path, lines: &[usize]) -> HashMap<usize, Blame> {
     args.extend(ranges.iter().map(String::as_str));
     let name = name.to_string_lossy();
     args.extend(["--", &name]);
-    run(work_dir(file), &args)
+    run(dir_of(file), &args)
         .map(|out| parse_line_porcelain(&out))
         .unwrap_or_default()
 }

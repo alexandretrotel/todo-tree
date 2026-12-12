@@ -5,6 +5,7 @@ pub use file_filter::{FileFilter, ScanOptions};
 pub use matcher::{MatchOptions, Matcher};
 
 use crate::domain::{Item, Report};
+use crate::fs::dir_of;
 use ignore::WalkState;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -26,12 +27,7 @@ impl Scanner {
 
     pub fn scan(&self) -> Report {
         let start = Instant::now();
-        let root = self.filter.root();
-        let base = if root.is_file() {
-            root.parent().unwrap_or(root)
-        } else {
-            root
-        };
+        let base = dir_of(self.filter.root());
 
         let (tx, rx) = mpsc::channel::<(PathBuf, Vec<Item>)>();
         self.filter.walker().build_parallel().run(|| {
