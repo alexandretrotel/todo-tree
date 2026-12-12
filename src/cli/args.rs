@@ -39,15 +39,6 @@ pub struct GlobalOptions {
         short,
         long,
         global = true,
-        conflicts_with = "quiet",
-        help = "Show detailed errors, including source locations"
-    )]
-    pub verbose: bool,
-
-    #[arg(
-        short,
-        long,
-        global = true,
         help = "Only print results: no summary, progress, or status messages"
     )]
     pub quiet: bool,

@@ -33,7 +33,7 @@ pub fn main(bin_name: &'static str) -> ! {
                 eprintln!("{} {message}", error_label(colored));
             }
         }
-        Err(error) => report_error(error, cli.global.verbose, colored),
+        Err(error) => report_error(error, colored),
     }
     std::process::exit(ExitCode::of(&result) as i32);
 }
@@ -50,16 +50,10 @@ fn run(cli: &Cli, bin_name: &'static str) -> Result<Outcome> {
     }
 }
 
-fn report_error(error: &Error, verbose: bool, colored: bool) {
+fn report_error(error: &Error, colored: bool) {
     eprintln!("{} {error}", error_label(colored));
-    let mut cause = error.source();
-    while let Some(current) = cause {
-        eprintln!("  caused by: {current}");
-        cause = current.source();
-    }
-    let backtrace = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
-    if verbose || backtrace {
-        eprintln!("\n{error:#?}");
+    for cause in std::iter::successors(error.source(), |&cause| cause.source()) {
+        eprintln!("  caused by: {cause}");
     }
 }
 
