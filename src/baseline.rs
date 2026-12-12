@@ -1,8 +1,8 @@
 use crate::domain::Report;
 use crate::error::{Error, Result};
 use serde::Deserialize;
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::collections::HashMap;
+use std::path::Path;
 
 #[derive(Debug, Default)]
 pub struct Baseline {
@@ -36,31 +36,19 @@ impl Baseline {
 
     pub fn subtract(&self, result: &mut Report) {
         let mut remaining = self.counts.clone();
-        let mut drop: HashSet<(PathBuf, usize)> = HashSet::new();
-
-        for (path, items) in result.files() {
-            let display = path.display().to_string();
-            for (idx, item) in items.iter().enumerate() {
-                let key = BaselineKey {
-                    path: display.clone(),
-                    tag: item.tag.to_string(),
-                    message: item.message.clone(),
-                };
-                if let Some(count) = remaining.get_mut(&key)
-                    && *count > 0
-                {
+        result.retain(|path, item| {
+            let key = BaselineKey {
+                path: path.display().to_string(),
+                tag: item.tag.to_string(),
+                message: item.message.clone(),
+            };
+            match remaining.get_mut(&key) {
+                Some(count) if *count > 0 => {
                     *count -= 1;
-                    drop.insert((path.to_path_buf(), idx));
+                    false
                 }
+                _ => true,
             }
-        }
-
-        let mut positions: HashMap<PathBuf, usize> = HashMap::new();
-        result.retain(|path, _| {
-            let idx = positions.entry(path.to_path_buf()).or_insert(0);
-            let keep = !drop.contains(&(path.to_path_buf(), *idx));
-            *idx += 1;
-            keep
         });
     }
 }
@@ -95,6 +83,7 @@ struct BaselineKey {
 mod tests {
     use super::*;
     use crate::domain::item;
+    use std::path::PathBuf;
 
     fn todo(message: &str, line: usize) -> crate::domain::Item {
         crate::domain::Item {
