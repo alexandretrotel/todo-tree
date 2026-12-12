@@ -287,13 +287,12 @@ impl ValueEnum for OutputFormat {
 
 impl ValueEnum for SortOrder {
     fn value_variants<'a>() -> &'a [Self] {
-        &[Self::File, Self::Line, Self::Priority, Self::Age]
+        &[Self::File, Self::Priority, Self::Age]
     }
 
     fn to_possible_value(&self) -> Option<PossibleValue> {
         Some(match self {
             Self::File => PossibleValue::new("file").help("Sort by file path"),
-            Self::Line => PossibleValue::new("line").help("Sort by line number"),
             Self::Priority => PossibleValue::new("priority").help("Sort by tag priority"),
             Self::Age => PossibleValue::new("age")
                 .help("Sort by age from git blame, oldest first (implies --blame)"),

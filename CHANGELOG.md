@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Removed
+
+- `--sort line`: items within a file were already in line order, so it produced the same output as `--sort file`.
+
 ### Changed
 
 - CI checks for unused dependencies with `cargo-shear` instead of `cargo-machete`.

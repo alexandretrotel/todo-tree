@@ -8,7 +8,6 @@ use std::time::Duration;
 pub enum SortOrder {
     #[default]
     File,
-    Line,
     Priority,
     Age,
 }
@@ -118,7 +117,6 @@ impl Report {
         for items in self.files.values_mut() {
             match order {
                 SortOrder::File => {}
-                SortOrder::Line => items.sort_by_key(|item| item.line),
                 SortOrder::Priority => items.sort_by_key(|item| std::cmp::Reverse(item.priority)),
                 SortOrder::Age => items.sort_by_key(|item| {
                     item.blame
