@@ -2,12 +2,13 @@ pub fn closest_match<'a, I>(input: &str, candidates: I) -> Option<&'a str>
 where
     I: IntoIterator<Item = &'a str>,
 {
+    let input = input.to_lowercase();
     let max_distance = (input.chars().count() / 2).max(1);
 
     candidates
         .into_iter()
         .map(|candidate| {
-            let distance = strsim::levenshtein(&input.to_lowercase(), &candidate.to_lowercase());
+            let distance = strsim::levenshtein(&input, &candidate.to_lowercase());
             (candidate, distance)
         })
         .filter(|(_, distance)| *distance <= max_distance)
