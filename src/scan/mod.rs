@@ -69,7 +69,10 @@ mod tests {
     }
 
     fn scanner(dir: &Path, options: ScanOptions) -> Result<Scanner> {
-        Ok(Scanner::new(parser(), FileFilter::new(dir, options)?))
+        Ok(Scanner::new(
+            parser(),
+            FileFilter::new(dir.to_path_buf(), options)?,
+        ))
     }
 
     #[test]
@@ -96,14 +99,6 @@ mod tests {
         assert_eq!(result.summary().total_count, 1);
         assert_eq!(result.summary().files_with_todos, 1);
         assert_eq!(result.summary().files_scanned, 2);
-    }
-
-    #[test]
-    fn scan_errors_on_nonexistent_path() {
-        let dir =
-            std::env::temp_dir().join("todo_tree_scanner_test_missing_dir_definitely_not_here");
-        let result = scanner(&dir, ScanOptions::default()).map(|s| s.scan());
-        assert!(result.is_err());
     }
 
     #[test]

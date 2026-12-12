@@ -65,7 +65,7 @@ impl Settings {
             },
         )?;
         let filter = FileFilter::new(
-            &root,
+            root.clone(),
             ScanOptions {
                 include: config.include,
                 exclude: config.exclude,

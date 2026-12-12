@@ -20,8 +20,7 @@ pub struct FileFilter {
 }
 
 impl FileFilter {
-    pub fn new(root: &Path, options: ScanOptions) -> Result<Self> {
-        let root = root.canonicalize().map_err(Error::read(root))?;
+    pub fn new(root: PathBuf, options: ScanOptions) -> Result<Self> {
         let overrides = build_overrides(&root, &options.include, &options.exclude)?;
         Ok(Self {
             root,
