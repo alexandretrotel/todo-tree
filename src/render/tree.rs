@@ -11,223 +11,86 @@ const PIPE_INDENT: &str = "│   ";
 const BLANK_INDENT: &str = "    ";
 
 pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
+    let colored = options.human.colored;
     if result.is_empty() {
-        writeln!(
-            writer,
-            "{}",
-            paint(
-                "No TODO items found.",
-                Style::new().dimmed(),
-                options.human.colored
-            )
-        )?;
-        return Ok(());
+        let empty = paint("No TODO items found.", Style::new().dimmed(), colored);
+        return writeln!(writer, "{empty}");
     }
 
-    if !options.human.group_by_tag {
-        write_by_file(writer, result, options)
+    let root = result.root();
+    if options.human.group_by_tag {
+        let by_tag = result.items_by_tag();
+        for (idx, (tag, items)) in by_tag.iter().enumerate() {
+            let header = format!("{} ({})", styled_tag(tag, options), items.len());
+            let lines = items.iter().map(|(path, item)| {
+                let label = paint(path.display(), Style::new().bold(), colored);
+                let line_col = format!(":{}:{}", item.line, item.column);
+                format!(
+                    "{}{} {}",
+                    linked(root, path, item.line, label, options),
+                    paint(line_col, Style::new().cyan(), colored),
+                    item_text(item, options)
+                )
+            });
+            write_group(writer, idx + 1 == by_tag.len(), &header, lines)?;
+        }
     } else {
-        write_by_tag(writer, result, options)
-    }
-}
-
-fn write_by_file<W: Write>(
-    writer: &mut W,
-    result: &Report,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    let files = result.files();
-    let total_files = files.len();
-
-    for (idx, (path, items)) in files.enumerate() {
-        let is_last_file = idx == total_files - 1;
-        write_file_header(
-            writer,
-            result.root(),
-            path,
-            items.len(),
-            is_last_file,
-            options,
-        )?;
-
-        for (item_idx, item) in items.iter().enumerate() {
-            let is_last_item = item_idx == items.len() - 1;
-            write_file_item(
-                writer,
-                result.root(),
-                path,
-                item,
-                is_last_file,
-                is_last_item,
-                options,
-            )?;
+        let total = result.files().len();
+        for (idx, (path, items)) in result.files().enumerate() {
+            let label = paint(path.display(), Style::new().bold(), colored);
+            let count = paint(format!("({})", items.len()), Style::new().dimmed(), colored);
+            let header = format!("{} {count}", linked(root, path, 1, label, options));
+            let lines = items.iter().map(|item| {
+                let label = paint(format!("L{}", item.line), Style::new().cyan(), colored);
+                format!(
+                    "[{}] {}: {}",
+                    linked(root, path, item.line, label, options),
+                    styled_tag(&item.tag, options),
+                    item_text(item, options)
+                )
+            });
+            write_group(writer, idx + 1 == total, &header, lines)?;
         }
     }
-
     Ok(())
 }
 
-fn write_file_header<W: Write>(
+fn write_group<W: Write>(
     writer: &mut W,
-    root: &Path,
-    path: &Path,
-    item_count: usize,
     is_last: bool,
-    options: &PrintOptions,
+    header: &str,
+    lines: impl ExactSizeIterator<Item = String>,
 ) -> io::Result<()> {
-    let count = paint(
-        format!("({item_count})"),
-        Style::new().dimmed(),
-        options.human.colored,
-    );
-    writeln!(
-        writer,
-        "{} {} {}",
-        connector(is_last),
-        styled_path(root, path, 1, options),
-        count
-    )
-}
-
-fn write_file_item<W: Write>(
-    writer: &mut W,
-    root: &Path,
-    path: &Path,
-    item: &Item,
-    is_last_file: bool,
-    is_last_item: bool,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    writeln!(
-        writer,
-        "{}{} [{}] {}: {}{}{}",
-        child_indent(is_last_file),
-        connector(is_last_item),
-        styled_line_number(root, path, item.line, options),
-        styled_tag(&item.tag, options),
-        author_prefix(item, options),
-        item.message,
-        blame_suffix(item, options)
-    )
-}
-
-fn write_by_tag<W: Write>(
-    writer: &mut W,
-    result: &Report,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    let by_tag = result.items_by_tag();
-    let total_tags = by_tag.len();
-    for (idx, (tag, items)) in by_tag.iter().enumerate() {
-        let is_last_tag = idx == total_tags - 1;
-        write_tag_header(writer, tag, items.len(), is_last_tag, options)?;
-
-        for (item_idx, (path, item)) in items.iter().enumerate() {
-            let is_last_item = item_idx == items.len() - 1;
-            write_tag_item(
-                writer,
-                result.root(),
-                path,
-                item,
-                is_last_tag,
-                is_last_item,
-                options,
-            )?;
-        }
+    writeln!(writer, "{} {header}", connector(is_last))?;
+    let indent = if is_last { BLANK_INDENT } else { PIPE_INDENT };
+    let count = lines.len();
+    for (idx, line) in lines.enumerate() {
+        writeln!(writer, "{indent}{} {line}", connector(idx + 1 == count))?;
     }
-
     Ok(())
-}
-
-fn write_tag_header<W: Write>(
-    writer: &mut W,
-    tag: &str,
-    item_count: usize,
-    is_last: bool,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    writeln!(
-        writer,
-        "{} {} ({})",
-        connector(is_last),
-        styled_tag(tag, options),
-        item_count
-    )
-}
-
-fn write_tag_item<W: Write>(
-    writer: &mut W,
-    root: &Path,
-    path: &Path,
-    item: &Item,
-    is_last_tag: bool,
-    is_last_item: bool,
-    options: &PrintOptions,
-) -> io::Result<()> {
-    writeln!(
-        writer,
-        "{}{} {}{} {}{}{}",
-        child_indent(is_last_tag),
-        connector(is_last_item),
-        styled_path(root, path, item.line, options),
-        styled_line_col(item, options),
-        author_prefix(item, options),
-        item.message,
-        blame_suffix(item, options)
-    )
 }
 
 fn connector(is_last: bool) -> &'static str {
     if is_last { ELBOW } else { TEE }
 }
 
-fn child_indent(parent_is_last: bool) -> &'static str {
-    if parent_is_last {
-        BLANK_INDENT
-    } else {
-        PIPE_INDENT
-    }
-}
-
-fn styled_path(root: &Path, path: &Path, line: usize, options: &PrintOptions) -> String {
-    let label = paint(
-        path.display().to_string(),
-        Style::new().bold(),
-        options.human.colored,
-    );
+fn linked(root: &Path, path: &Path, line: usize, label: String, options: &PrintOptions) -> String {
     osc8_link(&root.join(path), line, &label, options).unwrap_or(label)
 }
 
-fn styled_line_number(root: &Path, path: &Path, line: usize, options: &PrintOptions) -> String {
-    let label = paint(
-        format!("L{line}"),
-        Style::new().cyan(),
-        options.human.colored,
-    );
-    osc8_link(&root.join(path), line, &label, options).unwrap_or(label)
-}
-
-fn author_prefix(item: &Item, options: &PrintOptions) -> String {
-    let Some(author) = &item.author else {
-        return String::new();
-    };
-    let author = paint(
-        format!("({author})"),
-        Style::new().yellow(),
-        options.human.colored,
-    );
-    format!("{author} ")
-}
-
-fn blame_suffix(item: &Item, options: &PrintOptions) -> String {
-    let Some(blame) = &item.blame else {
-        return String::new();
-    };
-    paint(
-        format!(" · {}", format_blame(blame, UnixTime::now())),
-        Style::new().dimmed(),
-        options.human.colored,
-    )
+fn item_text(item: &Item, options: &PrintOptions) -> String {
+    let colored = options.human.colored;
+    let author = item.author.as_ref().map_or_else(String::new, |author| {
+        format!(
+            "{} ",
+            paint(format!("({author})"), Style::new().yellow(), colored)
+        )
+    });
+    let blame = item.blame.as_ref().map_or_else(String::new, |blame| {
+        let text = format!(" · {}", format_blame(blame, UnixTime::now()));
+        paint(text, Style::new().dimmed(), colored)
+    });
+    format!("{author}{}{blame}", item.message)
 }
 
 fn format_blame(blame: &Blame, now: UnixTime) -> String {
@@ -251,35 +114,17 @@ fn format_age(timestamp: UnixTime, now: UnixTime) -> String {
     }
 }
 
-fn styled_line_col(item: &Item, options: &PrintOptions) -> String {
-    paint(
-        format!(":{}:{}", item.line, item.column),
-        Style::new().cyan(),
-        options.human.colored,
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::HumanOptions;
     use crate::render::style::ForceHyperlinks;
+    use crate::render::test_options;
     use std::path::PathBuf;
 
     fn item(tag: &str, line: usize, author: Option<&str>) -> Item {
         Item {
             author: author.map(str::to_string),
             ..crate::domain::item(tag, line)
-        }
-    }
-
-    fn options() -> PrintOptions {
-        PrintOptions {
-            human: HumanOptions {
-                colored: false,
-                ..HumanOptions::default()
-            },
-            ..PrintOptions::default()
         }
     }
 
@@ -307,7 +152,7 @@ mod tests {
         let result = Report::default();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &options()).unwrap();
+        write(&mut buf, &result, &test_options(false, false)).unwrap();
 
         assert_eq!(
             String::from_utf8(buf).unwrap().trim(),
@@ -320,7 +165,7 @@ mod tests {
         let result = two_file_result();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &options()).unwrap();
+        write(&mut buf, &result, &test_options(false, false)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         let a_pos = output.find("a.rs").unwrap();
@@ -334,16 +179,9 @@ mod tests {
     #[test]
     fn write_by_file_colored_variant_with_author() {
         let result = two_file_result();
-        let opts = PrintOptions {
-            human: HumanOptions {
-                colored: true,
-                ..HumanOptions::default()
-            },
-            ..PrintOptions::default()
-        };
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &test_options(true, false)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("msg"));
@@ -352,17 +190,9 @@ mod tests {
     #[test]
     fn write_by_tag_groups_items_under_tag_headers() {
         let result = two_file_result();
-        let opts = PrintOptions {
-            human: HumanOptions {
-                group_by_tag: true,
-                colored: false,
-                ..HumanOptions::default()
-            },
-            ..options()
-        };
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &test_options(false, true)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("FIXME (1)"));
@@ -373,17 +203,9 @@ mod tests {
     #[test]
     fn write_by_tag_colored_variant() {
         let result = two_file_result();
-        let opts = PrintOptions {
-            human: HumanOptions {
-                group_by_tag: true,
-                colored: true,
-                ..HumanOptions::default()
-            },
-            ..PrintOptions::default()
-        };
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &test_options(true, true)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("msg"));
@@ -392,16 +214,9 @@ mod tests {
     #[test]
     fn write_by_tag_marks_non_last_items_within_a_tag() {
         let result = tag_with_multiple_items_result();
-        let opts = PrintOptions {
-            human: HumanOptions {
-                group_by_tag: true,
-                ..HumanOptions::default()
-            },
-            ..options()
-        };
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &opts).unwrap();
+        write(&mut buf, &result, &test_options(false, true)).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert_eq!(output.matches("├──").count(), 1);
@@ -409,58 +224,47 @@ mod tests {
     }
 
     #[test]
-    fn styled_path_links_existing_path_on_supported_terminal() {
+    fn linked_wraps_existing_path_on_supported_terminal() {
         let _hyperlinks = ForceHyperlinks::set("1");
 
-        let path = styled_path(
-            Path::new(""),
-            Path::new("Cargo.toml"),
-            1,
-            &PrintOptions::default(),
-        );
-        assert!(path.contains("\x1b]8;;file://"));
-        assert!(path.contains("Cargo.toml"));
-    }
-
-    #[test]
-    fn styled_path_is_plain_label_when_uncolored() {
-        let _hyperlinks = ForceHyperlinks::set("1");
-
-        let opts = PrintOptions {
-            human: HumanOptions {
-                colored: false,
-                ..HumanOptions::default()
-            },
-            ..options()
-        };
-        assert_eq!(
-            styled_path(Path::new(""), Path::new("Cargo.toml"), 1, &opts),
-            "Cargo.toml"
-        );
-    }
-
-    #[test]
-    fn styled_line_number_links_existing_path_on_supported_terminal() {
-        let _hyperlinks = ForceHyperlinks::set("1");
-
-        let line = styled_line_number(
+        let link = linked(
             Path::new(""),
             Path::new("Cargo.toml"),
             42,
+            "L42".to_string(),
             &PrintOptions::default(),
         );
-        assert!(line.contains("\x1b]8;;file://"));
-        assert!(line.contains("L42"));
+        assert!(link.contains("\x1b]8;;file://"));
+        assert!(link.contains("L42"));
     }
 
     #[test]
-    fn styled_line_number_has_no_link_when_path_does_not_exist() {
+    fn linked_is_plain_label_when_uncolored() {
+        let _hyperlinks = ForceHyperlinks::set("1");
+
+        let link = linked(
+            Path::new(""),
+            Path::new("Cargo.toml"),
+            1,
+            "Cargo.toml".to_string(),
+            &test_options(false, false),
+        );
+        assert_eq!(link, "Cargo.toml");
+    }
+
+    #[test]
+    fn linked_is_plain_label_when_path_does_not_exist() {
         let _hyperlinks = ForceHyperlinks::set("1");
 
         let missing = Path::new("/definitely/not/a/real/path/hopefully.rs");
-        let line = styled_line_number(Path::new(""), missing, 1, &PrintOptions::default());
-        assert!(!line.contains("\x1b]8;;"));
-        assert!(line.contains("L1"));
+        let link = linked(
+            Path::new(""),
+            missing,
+            1,
+            "L1".to_string(),
+            &PrintOptions::default(),
+        );
+        assert_eq!(link, "L1");
     }
 
     #[test]
