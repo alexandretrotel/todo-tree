@@ -1,37 +1,24 @@
 use super::summary::SummaryJson;
-use crate::domain::{Blame, Report, Tag};
+use crate::domain::{Item, Report};
 use serde::Serialize;
 use std::io::{self, Write};
 
 #[derive(Debug, Serialize)]
-pub struct JsonOutput {
-    pub files: Vec<JsonFileEntry>,
+pub struct JsonOutput<'a> {
+    pub files: Vec<JsonFileEntry<'a>>,
     pub summary: SummaryJson,
 }
 
-impl JsonOutput {
-    pub fn from_scan_result(result: &Report) -> Self {
-        let mut files: Vec<JsonFileEntry> = result
+impl<'a> JsonOutput<'a> {
+    pub fn from_scan_result(result: &'a Report) -> Self {
+        let mut files: Vec<_> = result
             .files()
             .map(|(path, items)| JsonFileEntry {
                 path: path.display().to_string(),
-                items: items
-                    .iter()
-                    .map(|item| JsonItem {
-                        tag: item.tag.clone(),
-                        message: item.message.clone(),
-                        line: item.line,
-                        column: item.column,
-                        author: item.author.clone(),
-                        priority: format!("{:?}", item.priority),
-                        blame: item.blame.clone(),
-                    })
-                    .collect(),
+                items,
             })
             .collect();
-
         files.sort_by(|a, b| a.path.cmp(&b.path));
-
         Self {
             files,
             summary: SummaryJson::from(&result.summary()),
@@ -40,22 +27,9 @@ impl JsonOutput {
 }
 
 #[derive(Debug, Serialize)]
-pub struct JsonFileEntry {
+pub struct JsonFileEntry<'a> {
     pub path: String,
-    pub items: Vec<JsonItem>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct JsonItem {
-    pub tag: Tag,
-    pub message: String,
-    pub line: usize,
-    pub column: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub author: Option<String>,
-    pub priority: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blame: Option<Blame>,
+    pub items: &'a [Item],
 }
 
 pub fn write<W: Write>(writer: &mut W, result: &Report) -> io::Result<()> {
@@ -65,7 +39,6 @@ pub fn write<W: Write>(writer: &mut W, result: &Report) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::Item;
     use std::path::PathBuf;
 
     fn item(tag: &str, author: Option<&str>) -> Item {
@@ -94,7 +67,7 @@ mod tests {
             .find(|i| i.tag == "TODO")
             .unwrap();
         assert_eq!(with_author.author.as_deref(), Some("alice"));
-        assert_eq!(with_author.priority, "Medium");
+        assert_eq!(with_author.priority, crate::domain::Priority::Medium);
     }
 
     #[test]
