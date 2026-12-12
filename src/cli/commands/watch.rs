@@ -16,7 +16,7 @@ pub fn run(args: &WatchArgs, global: &GlobalOptions) -> Result<Outcome> {
             "watch does not support the sarif format; use scan --format sarif".to_string(),
         ));
     }
-    let path = settings.root.clone();
+    let path = &settings.root;
 
     let report = settings.scan()?;
     settings.report_tag_typos(&report);
@@ -27,7 +27,7 @@ pub fn run(args: &WatchArgs, global: &GlobalOptions) -> Result<Outcome> {
         new_debouncer(Duration::from_millis(args.debounce_ms), tx).map_err(Error::WatchStart)?;
     debouncer
         .watcher()
-        .watch(&path, RecursiveMode::Recursive)
+        .watch(path, RecursiveMode::Recursive)
         .map_err(|source| Error::Watch {
             path: path.clone(),
             source,
@@ -40,8 +40,7 @@ pub fn run(args: &WatchArgs, global: &GlobalOptions) -> Result<Outcome> {
         );
     }
 
-    let mut last_watch_error: Option<String> = None;
-    let mut repeat_count = 0u32;
+    let mut last_error: Option<(String, u32)> = None;
 
     for result in rx {
         match result {
@@ -59,17 +58,19 @@ pub fn run(args: &WatchArgs, global: &GlobalOptions) -> Result<Outcome> {
             }
             Err(err) => {
                 let message = err.to_string();
-                if last_watch_error.as_deref() == Some(message.as_str()) {
-                    repeat_count += 1;
-                    eprint!("\rWatch error: {message} (x{})", repeat_count + 1);
-                    io::stderr().flush().ok();
-                } else {
-                    if repeat_count > 0 {
-                        eprintln!();
+                match &mut last_error {
+                    Some((last, count)) if *last == message => {
+                        *count += 1;
+                        eprint!("\rWatch error: {message} (x{count})");
+                        io::stderr().flush().ok();
                     }
-                    eprintln!("Watch error: {message}");
-                    last_watch_error = Some(message);
-                    repeat_count = 0;
+                    _ => {
+                        if last_error.as_ref().is_some_and(|(_, count)| *count > 1) {
+                            eprintln!();
+                        }
+                        eprintln!("Watch error: {message}");
+                        last_error = Some((message, 1));
+                    }
                 }
             }
         }
