@@ -74,7 +74,7 @@ pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
 
 fn write_tags(target: &Path, tags: &[String]) -> Result<()> {
     let mut layer = if target.exists() {
-        Layer::read_file(target)?
+        config::read_file(target)?
     } else {
         Layer::default()
     };

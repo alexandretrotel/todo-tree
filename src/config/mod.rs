@@ -1,9 +1,7 @@
-mod discover;
 mod file;
 mod layer;
 
-pub use discover::{FILE_NAME, local_target};
-pub use file::write_file;
+pub use file::{FILE_NAME, local_target, read_file, write_file};
 pub use layer::Layer;
 
 use crate::domain::{OutputFormat, default_tag_names};
@@ -44,9 +42,9 @@ impl Config {
     pub fn resolve(start: &Path, explicit: Option<&Path>) -> Result<Self> {
         let file = match explicit
             .map(Path::to_path_buf)
-            .or_else(|| discover::nearest(start))
+            .or_else(|| file::nearest(start))
         {
-            Some(path) => Layer::read_file(&path)?,
+            Some(path) => read_file(&path)?,
             None => Layer::default(),
         };
         Ok(Self::default().apply(file))

@@ -1,21 +1,32 @@
 use super::Layer;
 use crate::error::{Error, Result};
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-impl Layer {
-    pub fn read_file(path: &Path) -> Result<Self> {
-        let content = std::fs::read_to_string(path).map_err(Error::read(path))?;
-        serde_json::from_str(&content).map_err(|source| Error::Config {
-            path: path.to_path_buf(),
-            source,
-        })
-    }
+pub const FILE_NAME: &str = ".todorc.json";
+
+pub fn local_target(dir: &Path) -> PathBuf {
+    nearest(dir).unwrap_or_else(|| dir.join(FILE_NAME))
+}
+
+pub fn read_file(path: &Path) -> Result<Layer> {
+    let content = std::fs::read_to_string(path).map_err(Error::read(path))?;
+    serde_json::from_str(&content).map_err(|source| Error::Config {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 pub fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
     let content = serde_json::to_string_pretty(value).map_err(Error::SerializeConfig)?;
     std::fs::write(path, content).map_err(Error::write(path))
+}
+
+pub(super) fn nearest(start: &Path) -> Option<PathBuf> {
+    start
+        .ancestors()
+        .map(|dir| dir.join(FILE_NAME))
+        .find(|path| path.exists())
 }
 
 #[cfg(test)]
@@ -32,7 +43,7 @@ mod tests {
         let path = dir.path().join("config.json");
         fs::write(&path, r#"{"tags": ["TODO", "FIXME"], "ignore_case": true}"#).unwrap();
 
-        let layer = Layer::read_file(&path).unwrap();
+        let layer = read_file(&path).unwrap();
 
         assert_eq!(
             layer.tags,
@@ -47,7 +58,7 @@ mod tests {
         let path = dir.path().join("config.json");
         fs::write(&path, r#"{"format": "sarif"}"#).unwrap();
 
-        let layer = Layer::read_file(&path).unwrap();
+        let layer = read_file(&path).unwrap();
 
         assert_eq!(layer.format, Some(OutputFormat::Sarif));
     }
@@ -58,7 +69,7 @@ mod tests {
         let path = dir.path().join("config.json");
         fs::write(&path, r#"{"json": true}"#).unwrap();
 
-        let result = Layer::read_file(&path);
+        let result = read_file(&path);
 
         let Err(Error::Config { source, .. }) = result else {
             panic!("expected a config error");
@@ -74,7 +85,7 @@ mod tests {
         let path = dir.path().join("config.json");
         fs::write(&path, r#"{"format": "yaml"}"#).unwrap();
 
-        let result = Layer::read_file(&path);
+        let result = read_file(&path);
 
         assert!(result.is_err());
     }
@@ -83,7 +94,7 @@ mod tests {
     fn read_file_errors_on_missing_file() {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("config.json");
-        assert!(Layer::read_file(&path).is_err());
+        assert!(read_file(&path).is_err());
     }
 
     #[test]
@@ -92,7 +103,7 @@ mod tests {
         let path = dir.path().join("config.json");
         fs::write(&path, "{ not json").unwrap();
 
-        let result = Layer::read_file(&path);
+        let result = read_file(&path);
 
         assert!(result.is_err());
     }
@@ -117,8 +128,58 @@ mod tests {
         };
 
         write_file(&config, &path).unwrap();
-        let loaded = Layer::read_file(&path).unwrap();
+        let loaded = read_file(&path).unwrap();
 
         assert_eq!(loaded.tags, Some(vec!["NOTE".to_string()]));
+    }
+
+    #[test]
+    fn nearest_ignores_unsupported_file_names() {
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
+        fs::write(dir.join(".todorc"), "{}").unwrap();
+        fs::write(dir.join(".todorc.toml"), "").unwrap();
+        fs::write(dir.join(".todorc.yaml"), "").unwrap();
+
+        let found = nearest(dir);
+
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn nearest_recurses_into_parent_directories() {
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
+        let child = dir.join("child");
+        fs::create_dir_all(&child).unwrap();
+        fs::write(dir.join(".todorc.json"), "{}").unwrap();
+
+        let found = nearest(&child);
+
+        assert_eq!(found, Some(dir.join(".todorc.json")));
+    }
+
+    #[test]
+    fn nearest_stops_at_the_closest_config() {
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
+        let child = dir.join("child");
+        fs::create_dir_all(&child).unwrap();
+        fs::write(dir.join(".todorc.json"), "{}").unwrap();
+        fs::write(child.join(".todorc.json"), "{}").unwrap();
+
+        let found = nearest(&child);
+
+        assert_eq!(found, Some(child.join(".todorc.json")));
+    }
+
+    #[test]
+    fn local_target_defaults_to_json_in_the_given_dir() {
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path();
+
+        let target = local_target(dir);
+
+        assert_eq!(target, dir.join(".todorc.json"));
     }
 }
