@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings list printed by `init`. See the README for the config keys.
 - The "Scanning..." progress indicator shown on stderr for scans longer than a second.
 
+### Added
+
+- `hidden` and `follow_symlinks` config keys, matching `--hidden` and `--follow-symlinks`.
+- `-L` as a short form of `--follow-symlinks`.
+
 ### Changed
 
 - `--depth 0` scans only the given directory instead of meaning "unlimited". Omit `--depth` for no limit.

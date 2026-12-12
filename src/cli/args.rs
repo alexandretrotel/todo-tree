@@ -118,7 +118,7 @@ pub struct SelectArgs {
         help = "Maximum directory depth to scan [default: unlimited]"
     )]
     pub depth: Option<usize>,
-    #[arg(long, help = "Follow symlinks when scanning")]
+    #[arg(short = 'L', long, help = "Follow symlinks when scanning")]
     pub follow_symlinks: bool,
     #[arg(
         long,

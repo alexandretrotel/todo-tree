@@ -53,7 +53,9 @@ Run `tt init` or add a `.todorc.json`:
   "exclude": ["target/**", "node_modules/**"],
   "no_color": false,
   "ignore_case": false,
-  "optional_colon": false
+  "optional_colon": false,
+  "hidden": false,
+  "follow_symlinks": false
 }
 ```
 

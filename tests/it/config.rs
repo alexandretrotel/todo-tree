@@ -37,6 +37,26 @@ fn exclude_lists_append_file_and_args() {
 }
 
 #[test]
+fn walk_and_match_keys() {
+    let project = Project::new()
+        .file(
+            ".hidden/a.rs",
+            "// TODO: in a hidden directory
+",
+        )
+        .file(
+            "b.rs",
+            "// FIXME without colon
+",
+        )
+        .file(
+            ".todorc.json",
+            r#"{"hidden": true, "optional_colon": true}"#,
+        );
+    assert_cli_snapshot!(project.run(&["scan"]));
+}
+
+#[test]
 fn custom_pattern() {
     let project = Project::new()
         .file("a.txt", "TODO first\n  FIXME: second\n")

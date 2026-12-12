@@ -39,6 +39,8 @@ impl Settings {
             no_color: global.no_color.then_some(true),
             ignore_case: select.ignore_case.then_some(true),
             optional_colon: select.optional_colon.then_some(true),
+            hidden: select.hidden.then_some(true),
+            follow_symlinks: select.follow_symlinks.then_some(true),
             ..Layer::default()
         });
         if !global.quiet {
@@ -70,8 +72,8 @@ impl Settings {
                 include: config.include,
                 exclude: config.exclude,
                 max_depth: select.depth,
-                follow_symlinks: select.follow_symlinks,
-                hidden: select.hidden,
+                follow_symlinks: config.follow_symlinks,
+                hidden: config.hidden,
             },
         )?;
         let repo = match (&select.since, format) {

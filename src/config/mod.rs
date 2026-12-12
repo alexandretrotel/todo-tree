@@ -21,6 +21,8 @@ pub struct Config {
     pub custom_pattern: Option<String>,
     pub ignore_case: bool,
     pub optional_colon: bool,
+    pub hidden: bool,
+    pub follow_symlinks: bool,
 }
 
 impl Default for Config {
@@ -34,6 +36,8 @@ impl Default for Config {
             custom_pattern: None,
             ignore_case: false,
             optional_colon: false,
+            hidden: false,
+            follow_symlinks: false,
         }
     }
 }
@@ -61,6 +65,8 @@ impl Config {
             custom_pattern: merged.custom_pattern,
             ignore_case: merged.ignore_case.unwrap_or_default(),
             optional_colon: merged.optional_colon.unwrap_or_default(),
+            hidden: merged.hidden.unwrap_or_default(),
+            follow_symlinks: merged.follow_symlinks.unwrap_or_default(),
         }
     }
 }
@@ -76,6 +82,8 @@ impl From<Config> for Layer {
             custom_pattern: config.custom_pattern,
             ignore_case: Some(config.ignore_case),
             optional_colon: Some(config.optional_colon),
+            hidden: Some(config.hidden),
+            follow_symlinks: Some(config.follow_symlinks),
         }
     }
 }
@@ -133,5 +141,7 @@ mod tests {
         assert!(config.custom_pattern.is_none());
         assert!(!config.ignore_case);
         assert!(!config.optional_colon);
+        assert!(!config.hidden);
+        assert!(!config.follow_symlinks);
     }
 }
