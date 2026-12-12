@@ -4,8 +4,9 @@ expression: "project.run(&[\"scan\"])"
 ---
 exit: 0
 --- stdout
-a.txt:1:1 [TODO] first
-a.txt:2:3 [FIXME] second
+└── a.txt (2)
+    ├── [L1] TODO: first
+    └── [L2] FIXME: second
 
 Found 2 TODO items in 1 file (1 file scanned in [duration])
   FIXME: 1, TODO: 1

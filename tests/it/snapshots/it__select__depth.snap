@@ -1,10 +1,11 @@
 ---
 source: tests/it/select.rs
-expression: "Project::sample().file(\"top.rs\",\n\"// TODO: top\\n\").run(&[\"scan\", \"--format\", \"flat\", \"--depth\", \"1\"])"
+expression: "Project::sample().file(\"top.rs\",\n\"// TODO: top\\n\").run(&[\"scan\", \"--depth\", \"1\"])"
 ---
 exit: 0
 --- stdout
-top.rs:1:4 [TODO] top
+└── top.rs (1)
+    └── [L1] TODO: top
 
 Found 1 TODO item in 1 file (2 files scanned in [duration])
   TODO: 1

@@ -3,26 +3,12 @@ use crate::support::Project;
 
 #[test]
 fn fail_on_match_exits_5() {
-    assert_cli_snapshot!(Project::sample().run(&[
-        "scan",
-        "-q",
-        "--format",
-        "flat",
-        "--fail-on",
-        "fixme,bug"
-    ]));
+    assert_cli_snapshot!(Project::sample().run(&["scan", "-q", "--fail-on", "fixme,bug"]));
 }
 
 #[test]
 fn fail_on_without_match_exits_0() {
-    assert_cli_snapshot!(Project::sample().run(&[
-        "scan",
-        "-q",
-        "--format",
-        "flat",
-        "--fail-on",
-        "BUG"
-    ]));
+    assert_cli_snapshot!(Project::sample().run(&["scan", "-q", "--fail-on", "BUG"]));
 }
 
 #[test]
@@ -68,8 +54,8 @@ fn invalid_glob_exits_1() {
 }
 
 #[test]
-fn group_by_tag_with_flat_exits_1() {
-    assert_cli_snapshot!(Project::sample().run(&["scan", "--group-by-tag", "--format", "flat"]));
+fn group_by_tag_with_json_exits_1() {
+    assert_cli_snapshot!(Project::sample().run(&["scan", "--group-by-tag", "--format", "json"]));
 }
 
 #[test]
@@ -106,8 +92,6 @@ fn empty_array_baseline_is_accepted() {
     assert_cli_snapshot!(Project::sample().file("base.json", "[]").run(&[
         "scan",
         "-q",
-        "--format",
-        "flat",
         "--baseline",
         "base.json"
     ]));

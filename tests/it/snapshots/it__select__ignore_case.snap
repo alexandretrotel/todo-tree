@@ -4,7 +4,8 @@ expression: "format!(\"{strict}=== --ignore-case\\n{loose}\")"
 ---
 exit: 0
 --- stdout
-a.rs:2:4 [TODO] upper
+└── a.rs (1)
+    └── [L2] TODO: upper
 
 Found 1 TODO item in 1 file (1 file scanned in [duration])
   TODO: 1
@@ -12,8 +13,9 @@ Found 1 TODO item in 1 file (1 file scanned in [duration])
 === --ignore-case
 exit: 0
 --- stdout
-a.rs:1:4 [TODO] lower
-a.rs:2:4 [TODO] upper
+└── a.rs (2)
+    ├── [L1] TODO: lower
+    └── [L2] TODO: upper
 
 Found 2 TODO items in 1 file (1 file scanned in [duration])
   TODO: 2

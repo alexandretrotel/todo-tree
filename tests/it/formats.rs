@@ -22,10 +22,8 @@ fn flat() {
 }
 
 #[test]
-fn flat_sorted_by_priority() {
-    assert_cli_snapshot!(
-        Project::sample().run(&["scan", "--format", "flat", "--sort", "priority"])
-    );
+fn tree_sorted_by_priority() {
+    assert_cli_snapshot!(Project::sample().run(&["scan", "--sort", "priority"]));
 }
 
 #[test]
@@ -69,7 +67,7 @@ fn stats_json() {
 
 #[test]
 fn scan_single_file() {
-    assert_cli_snapshot!(Project::sample().run(&["scan", "src/main.rs", "--format", "flat"]));
+    assert_cli_snapshot!(Project::sample().run(&["scan", "src/main.rs"]));
 }
 
 #[test]
@@ -79,7 +77,7 @@ fn non_utf8_and_binary_files() {
         .file("latin1.txt", "");
     std::fs::write(project.join("latin1.txt"), b"// TODO: caf\xe9\n").unwrap();
     std::fs::write(project.join("blob.bin"), b"\x00\x01// TODO: in binary\n").unwrap();
-    assert_cli_snapshot!(project.run(&["scan", "--format", "flat"]));
+    assert_cli_snapshot!(project.run(&["scan"]));
 }
 
 #[test]
@@ -92,7 +90,7 @@ fn force_color_and_no_color_flag() {
         .env_remove("NO_COLOR")
         .env("FORCE_COLOR", "1")
         .arg("--no-color");
-    let colored = project.render(colored.args(["scan", "--format", "flat"]));
-    let plain = project.render(plain.args(["scan", "--format", "flat"]));
+    let colored = project.render(colored.args(["scan"]));
+    let plain = project.render(plain.args(["scan"]));
     assert_cli_snapshot!(format!("{colored}=== --no-color\n{plain}").replace('\x1b', "\\e"));
 }

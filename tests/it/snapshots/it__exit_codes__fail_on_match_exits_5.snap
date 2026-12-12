@@ -1,13 +1,16 @@
 ---
 source: tests/it/exit_codes.rs
-expression: "Project::sample().run(&[\"scan\", \"-q\", \"--format\", \"flat\", \"--fail-on\",\n\"fixme,bug\"])"
+expression: "Project::sample().run(&[\"scan\", \"-q\", \"--fail-on\", \"fixme,bug\"])"
 ---
 exit: 5
 --- stdout
-scripts/build.py:1:3 [TODO] cache downloads
-src/lib.rs:1:4 [HACK] temporary workaround
-src/lib.rs:3:4 [NOTE] keep in sync with docs
-src/main.rs:2:4 [TODO] wire up args
-src/main.rs:3:4 [FIXME] (ana) crash on empty input
+├── scripts/build.py (1)
+│   └── [L1] TODO: cache downloads
+├── src/lib.rs (2)
+│   ├── [L1] HACK: temporary workaround
+│   └── [L3] NOTE: keep in sync with docs
+└── src/main.rs (2)
+    ├── [L2] TODO: wire up args
+    └── [L3] FIXME: (ana) crash on empty input
 --- stderr
 error: found 1 item matching --fail-on fixme,bug

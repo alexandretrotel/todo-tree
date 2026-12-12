@@ -14,7 +14,7 @@ fn since_reports_changed_and_untracked_lines() {
     let project = project
         .file("src/main.rs", "fn main() {}\n// TODO: wire up args\n// FIXME(ana): crash on empty input\n// BUG: new on branch\n")
         .file("new.rs", "// TODO: untracked file\n");
-    assert_cli_snapshot!(project.run(&["scan", "--format", "flat", "--since", "main"]));
+    assert_cli_snapshot!(project.run(&["scan", "--since", "main"]));
 }
 
 #[test]
@@ -33,7 +33,7 @@ fn baseline_hides_known_items() {
         .stdout;
     std::fs::write(project.join("baseline.json"), baseline).unwrap();
     let project = project.file("src/lib.rs", "// HACK: temporary workaround\npub fn f() {}\n// NOTE: keep in sync with docs\n// TODO: added later\n");
-    assert_cli_snapshot!(project.run(&["scan", "--format", "flat", "--baseline", "baseline.json"]));
+    assert_cli_snapshot!(project.run(&["scan", "--baseline", "baseline.json"]));
 }
 
 #[test]
@@ -43,9 +43,9 @@ fn blame_json() {
 }
 
 #[test]
-fn blame_flat_sorted_by_age() {
+fn blame_sorted_by_age() {
     let project = repo().file("src/lib.rs", "// HACK: temporary workaround\npub fn f() {}\n// NOTE: keep in sync with docs\n// TODO: uncommitted\n");
-    assert_cli_snapshot!(project.run(&["scan", "--format", "flat", "--sort", "age"]));
+    assert_cli_snapshot!(project.run(&["scan", "--sort", "age"]));
 }
 
 #[test]

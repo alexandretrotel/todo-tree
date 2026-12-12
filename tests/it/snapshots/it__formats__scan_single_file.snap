@@ -1,11 +1,12 @@
 ---
 source: tests/it/formats.rs
-expression: "Project::sample().run(&[\"scan\", \"src/main.rs\", \"--format\", \"flat\"])"
+expression: "Project::sample().run(&[\"scan\", \"src/main.rs\"])"
 ---
 exit: 0
 --- stdout
-main.rs:2:4 [TODO] wire up args
-main.rs:3:4 [FIXME] (ana) crash on empty input
+└── main.rs (2)
+    ├── [L2] TODO: wire up args
+    └── [L3] FIXME: (ana) crash on empty input
 
 Found 2 TODO items in 1 file (1 file scanned in [duration])
   FIXME: 1, TODO: 1

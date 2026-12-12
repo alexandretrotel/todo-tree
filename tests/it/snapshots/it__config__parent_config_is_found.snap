@@ -2,7 +2,8 @@
 source: tests/it/config.rs
 expression: "String::from_utf8_lossy(&output.stdout)"
 ---
-main.rs:3:4 [FIXME] (ana) crash on empty input
+└── main.rs (1)
+    └── [L3] FIXME: (ana) crash on empty input
 
 Found 1 TODO item in 1 file (2 files scanned in [duration])
   FIXME: 1

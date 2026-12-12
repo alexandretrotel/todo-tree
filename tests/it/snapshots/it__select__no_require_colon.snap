@@ -4,7 +4,8 @@ expression: "format!(\"{strict}=== --no-require-colon\\n{loose}\")"
 ---
 exit: 0
 --- stdout
-a.rs:3:4 [TODO] with colon
+└── a.rs (1)
+    └── [L3] TODO: with colon
 
 Found 1 TODO item in 1 file (1 file scanned in [duration])
   TODO: 1
@@ -12,9 +13,10 @@ Found 1 TODO item in 1 file (1 file scanned in [duration])
 === --no-require-colon
 exit: 0
 --- stdout
-a.rs:1:4 [TODO] without colon
-a.rs:2:4 [TODO] 
-a.rs:3:4 [TODO] with colon
+└── a.rs (3)
+    ├── [L1] TODO: without colon
+    ├── [L2] TODO: 
+    └── [L3] TODO: with colon
 
 Found 3 TODO items in 1 file (1 file scanned in [duration])
   TODO: 3

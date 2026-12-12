@@ -1,0 +1,19 @@
+---
+source: tests/it/git.rs
+expression: "project.run(&[\"scan\", \"--sort\", \"age\"])"
+---
+exit: 0
+--- stdout
+├── scripts/build.py (1)
+│   └── [L1] TODO: cache downloads · Ana, [age]
+├── src/lib.rs (3)
+│   ├── [L1] HACK: temporary workaround · Ana, [age]
+│   ├── [L3] NOTE: keep in sync with docs · Ana, [age]
+│   └── [L4] TODO: uncommitted · uncommitted
+└── src/main.rs (2)
+    ├── [L2] TODO: wire up args · Ana, [age]
+    └── [L3] FIXME: (ana) crash on empty input · Ana, [age]
+
+Found 6 TODO items in 3 files (4 files scanned in [duration])
+  TODO: 3, FIXME: 1, HACK: 1, NOTE: 1
+--- stderr

@@ -4,7 +4,8 @@ expression: "format!(\"{colored}=== --no-color\\n{plain}\").replace('\\x1b', \"\
 ---
 exit: 0
 --- stdout
-\e[1ma.rs\e[0m\e[36m:1:4\e[0m [\e[31;1mFIXME\e[0m] colored
+└── \e[1ma.rs\e[0m \e[2m(1)\e[0m
+    └── [\e[36mL1\e[0m] \e[31;1mFIXME\e[0m: colored
 
 \e[1mFound 1 TODO item in 1 file (1 file scanned in [duration])\e[0m
   \e[31;1mFIXME\e[0m: 1
@@ -12,7 +13,8 @@ exit: 0
 === --no-color
 exit: 0
 --- stdout
-a.rs:1:4 [FIXME] colored
+└── a.rs (1)
+    └── [L1] FIXME: colored
 
 Found 1 TODO item in 1 file (1 file scanned in [duration])
   FIXME: 1

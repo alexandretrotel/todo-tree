@@ -1,11 +1,12 @@
 ---
 source: tests/it/select.rs
-expression: "project.run(&[\"scan\", \"--format\", \"flat\", \"--include\", \"*.rs\", \"--exclude\",\n\"src/lib.rs\"])"
+expression: "project.run(&[\"scan\", \"--include\", \"*.rs\", \"--exclude\", \"src/lib.rs\"])"
 ---
 exit: 0
 --- stdout
-src/main.rs:2:4 [TODO] wire up args
-src/main.rs:3:4 [FIXME] (ana) crash on empty input
+└── src/main.rs (2)
+    ├── [L2] TODO: wire up args
+    └── [L3] FIXME: (ana) crash on empty input
 
 Found 2 TODO items in 1 file (1 file scanned in [duration])
   FIXME: 1, TODO: 1

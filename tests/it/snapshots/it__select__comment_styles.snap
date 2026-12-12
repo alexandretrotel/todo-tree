@@ -1,19 +1,20 @@
 ---
 source: tests/it/select.rs
-expression: "project.run(&[\"scan\", \"--format\", \"flat\"])"
+expression: "project.run(&[\"scan\"])"
 ---
 exit: 0
 --- stdout
-mixed.txt:1:4 [TODO] slash
-mixed.txt:2:3 [TODO] hash
-mixed.txt:3:6 [TODO] html -->
-mixed.txt:4:3 [TODO] semi
-mixed.txt:5:4 [TODO] block */
-mixed.txt:6:4 [TODO] star
-mixed.txt:7:4 [TODO] sql
-mixed.txt:8:3 [TODO] tex
-mixed.txt:9:5 [TODO] bat
-mixed.txt:10:4 [TODO] cmd
+└── mixed.txt (10)
+    ├── [L1] TODO: slash
+    ├── [L2] TODO: hash
+    ├── [L3] TODO: html -->
+    ├── [L4] TODO: semi
+    ├── [L5] TODO: block */
+    ├── [L6] TODO: star
+    ├── [L7] TODO: sql
+    ├── [L8] TODO: tex
+    ├── [L9] TODO: bat
+    └── [L10] TODO: cmd
 
 Found 10 TODO items in 1 file (1 file scanned in [duration])
   TODO: 10

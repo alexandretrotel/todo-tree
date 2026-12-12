@@ -3,14 +3,13 @@ use crate::support::Project;
 
 #[test]
 fn local_json_config() {
-    let project = Project::sample().file(".todorc.json", r#"{"tags": ["HACK"], "format": "flat"}"#);
+    let project = Project::sample().file(".todorc.json", r#"{"tags": ["HACK"], "format": "json"}"#);
     assert_cli_snapshot!(project.run(&["scan"]));
 }
 
 #[test]
 fn parent_config_is_found() {
-    let project =
-        Project::sample().file(".todorc.json", r#"{"tags": ["FIXME"], "format": "flat"}"#);
+    let project = Project::sample().file(".todorc.json", r#"{"tags": ["FIXME"]}"#);
     let mut cmd = project.cmd();
     cmd.current_dir(project.join("src")).args(["scan", "."]);
     let output = cmd.output().unwrap();
@@ -20,23 +19,20 @@ fn parent_config_is_found() {
 #[test]
 fn explicit_config_flag() {
     let project = Project::sample()
-        .file(".todorc.json", r#"{"tags": ["FIXME"], "format": "flat"}"#)
-        .file("other.json", r#"{"tags": ["NOTE"], "format": "flat"}"#);
+        .file(".todorc.json", r#"{"tags": ["FIXME"]}"#)
+        .file("other.json", r#"{"tags": ["NOTE"]}"#);
     assert_cli_snapshot!(project.run(&["scan", "--config", "other.json"]));
 }
 
 #[test]
 fn args_override_file() {
     let project = Project::sample().file(".todorc.json", r#"{"tags": ["FIXME"]}"#);
-    assert_cli_snapshot!(project.run(&["scan", "--tags", "NOTE", "--format", "flat"]));
+    assert_cli_snapshot!(project.run(&["scan", "--tags", "NOTE"]));
 }
 
 #[test]
 fn exclude_lists_append_file_and_args() {
-    let project = Project::sample().file(
-        ".todorc.json",
-        r#"{"exclude": ["scripts/**"], "format": "flat"}"#,
-    );
+    let project = Project::sample().file(".todorc.json", r#"{"exclude": ["scripts/**"]}"#);
     assert_cli_snapshot!(project.run(&["scan", "--exclude", "src/lib.rs"]));
 }
 
@@ -44,7 +40,10 @@ fn exclude_lists_append_file_and_args() {
 fn custom_pattern() {
     let project = Project::new()
         .file("a.txt", "TODO first\n  FIXME: second\n")
-        .file(".todorc.json", r#"{"custom_pattern": "(^|\\s)($TAGS)(?:\\(([^)]+)\\))?:?\\s*(.*)$", "format": "flat"}"#);
+        .file(
+            ".todorc.json",
+            r#"{"custom_pattern": "(^|\\s)($TAGS)(?:\\(([^)]+)\\))?:?\\s*(.*)$"}"#,
+        );
     assert_cli_snapshot!(project.run(&["scan"]));
 }
 

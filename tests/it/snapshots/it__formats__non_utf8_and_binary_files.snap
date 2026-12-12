@@ -1,11 +1,13 @@
 ---
 source: tests/it/formats.rs
-expression: "project.run(&[\"scan\", \"--format\", \"flat\"])"
+expression: "project.run(&[\"scan\"])"
 ---
 exit: 0
 --- stdout
-latin1.txt:1:4 [TODO] caf�
-ok.rs:1:4 [TODO] visible
+├── latin1.txt (1)
+│   └── [L1] TODO: caf�
+└── ok.rs (1)
+    └── [L1] TODO: visible
 
 Found 2 TODO items in 2 files (3 files scanned in [duration])
   TODO: 2
