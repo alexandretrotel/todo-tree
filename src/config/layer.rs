@@ -1,25 +1,25 @@
-use super::de::{opt_flag, opt_list};
+use super::de;
 use crate::domain::OutputFormat;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Layer {
-    #[serde(deserialize_with = "opt_list", skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "de::list", skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
-    #[serde(deserialize_with = "opt_list", skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "de::list", skip_serializing_if = "Option::is_none")]
     pub include: Option<Vec<String>>,
-    #[serde(deserialize_with = "opt_list", skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "de::list", skip_serializing_if = "Option::is_none")]
     pub exclude: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
-    #[serde(deserialize_with = "opt_flag", skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "de::flag", skip_serializing_if = "Option::is_none")]
     pub no_color: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_pattern: Option<String>,
-    #[serde(deserialize_with = "opt_flag", skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "de::flag", skip_serializing_if = "Option::is_none")]
     pub ignore_case: Option<bool>,
-    #[serde(deserialize_with = "opt_flag", skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "de::flag", skip_serializing_if = "Option::is_none")]
     pub require_colon: Option<bool>,
 }
 
