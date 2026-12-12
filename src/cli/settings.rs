@@ -67,8 +67,8 @@ impl Settings {
         let filter = FileFilter::new(
             &root,
             ScanOptions {
-                include: config.include.clone(),
-                exclude: config.exclude.clone(),
+                include: config.include,
+                exclude: config.exclude,
                 max_depth: select.depth.unwrap_or(0),
                 follow_links: select.follow_links,
                 hidden: select.hidden,
