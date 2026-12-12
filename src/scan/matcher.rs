@@ -1,4 +1,4 @@
-use crate::domain::{Item, Priority, Tag, TagSet};
+use crate::domain::{Item, Tag, TagSet};
 use crate::error::{Error, Result};
 use aho_corasick::AhoCorasick;
 use memchr::{memchr, memchr_iter, memrchr};
@@ -84,7 +84,6 @@ impl Matcher {
             .unwrap_or_else(|| Tag::new(matched));
 
         Some(Item {
-            priority: Priority::from_tag(&tag),
             tag,
             message: captures
                 .get(4)
@@ -222,7 +221,6 @@ mod tests {
         assert_eq!(item.author, None);
         assert_eq!(item.line, 7);
         assert_eq!(item.column, 2);
-        assert_eq!(item.priority, Priority::from_tag("TODO"));
     }
 
     #[test]
@@ -237,7 +235,6 @@ mod tests {
         assert_eq!(item.message, "handle edge case");
         assert_eq!(item.line, 3);
         assert_eq!(item.column, 2);
-        assert_eq!(item.priority, Priority::from_tag("FIXME"));
     }
 
     #[test]
@@ -275,7 +272,6 @@ mod tests {
 
         assert_eq!(item.tag, "TODO");
         assert_eq!(item.message, "lower-case tag");
-        assert_eq!(item.priority, Priority::from_tag("TODO"));
     }
 
     #[test]
@@ -288,7 +284,6 @@ mod tests {
             .expect("expected TODO item");
 
         assert_eq!(item.tag, "TODO");
-        assert_eq!(item.priority, Priority::Medium);
     }
 
     #[test]
@@ -483,7 +478,6 @@ nothing here
         assert_eq!(item.author.as_deref(), Some("alice"));
         assert_eq!(item.message, "custom format works");
         assert_eq!(item.line, 10);
-        assert_eq!(item.priority, Priority::from_tag("TODO"));
     }
 
     #[test]

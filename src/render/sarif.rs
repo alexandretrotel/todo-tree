@@ -22,7 +22,7 @@ fn sarif_log(result: &Report, options: &PrintOptions) -> Value {
             tags.insert(item.tag.as_str());
             results.push(json!({
                 "ruleId": item.tag,
-                "level": level(item.priority),
+                "level": level(item.priority()),
                 "message": { "text": format!("{}: {}", item.tag, item.message) },
                 "locations": [{
                     "physicalLocation": {

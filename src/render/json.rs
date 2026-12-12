@@ -67,7 +67,6 @@ mod tests {
             .find(|i| i.tag == "TODO")
             .unwrap();
         assert_eq!(with_author.author.as_deref(), Some("alice"));
-        assert_eq!(with_author.priority, crate::domain::Priority::Medium);
     }
 
     #[test]

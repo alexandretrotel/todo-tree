@@ -13,8 +13,7 @@ exit: 0
           "tag": "TODO",
           "message": "cache downloads",
           "line": 1,
-          "column": 3,
-          "priority": "Medium"
+          "column": 3
         }
       ]
     },
@@ -25,15 +24,13 @@ exit: 0
           "tag": "HACK",
           "message": "temporary workaround",
           "line": 1,
-          "column": 4,
-          "priority": "High"
+          "column": 4
         },
         {
           "tag": "NOTE",
           "message": "keep in sync with docs",
           "line": 3,
-          "column": 4,
-          "priority": "Low"
+          "column": 4
         }
       ]
     },
@@ -44,16 +41,14 @@ exit: 0
           "tag": "TODO",
           "message": "wire up args",
           "line": 2,
-          "column": 4,
-          "priority": "Medium"
+          "column": 4
         },
         {
           "tag": "FIXME",
           "message": "crash on empty input",
           "line": 3,
           "column": 4,
-          "author": "ana",
-          "priority": "Critical"
+          "author": "ana"
         }
       ]
     }

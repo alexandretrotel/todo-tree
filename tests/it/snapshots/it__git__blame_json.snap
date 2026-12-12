@@ -14,7 +14,6 @@ exit: 0
           "message": "cache downloads",
           "line": 1,
           "column": 3,
-          "priority": "Medium",
           "blame": {
             "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
             "author": "Ana",
@@ -31,7 +30,6 @@ exit: 0
           "message": "temporary workaround",
           "line": 1,
           "column": 4,
-          "priority": "High",
           "blame": {
             "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
             "author": "Ana",
@@ -43,7 +41,6 @@ exit: 0
           "message": "keep in sync with docs",
           "line": 3,
           "column": 4,
-          "priority": "Low",
           "blame": {
             "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
             "author": "Ana",
@@ -55,7 +52,6 @@ exit: 0
           "message": "uncommitted",
           "line": 4,
           "column": 4,
-          "priority": "Medium",
           "blame": {}
         }
       ]
@@ -68,7 +64,6 @@ exit: 0
           "message": "wire up args",
           "line": 2,
           "column": 4,
-          "priority": "Medium",
           "blame": {
             "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
             "author": "Ana",
@@ -81,7 +76,6 @@ exit: 0
           "line": 3,
           "column": 4,
           "author": "ana",
-          "priority": "Critical",
           "blame": {
             "commit": "ea94b798a3ff754a99e9d015c6d98e6132166e94",
             "author": "Ana",

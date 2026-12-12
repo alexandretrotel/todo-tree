@@ -193,7 +193,7 @@ impl Summary {
 fn sort_items<T>(items: &mut [T], order: SortOrder, item: impl Fn(&T) -> &Item) {
     match order {
         SortOrder::File => {}
-        SortOrder::Priority => items.sort_by_key(|entry| std::cmp::Reverse(item(entry).priority)),
+        SortOrder::Priority => items.sort_by_key(|entry| std::cmp::Reverse(item(entry).priority())),
         SortOrder::Age => items.sort_by_key(|entry| {
             item(entry)
                 .blame

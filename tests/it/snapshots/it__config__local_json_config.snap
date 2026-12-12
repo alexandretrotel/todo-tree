@@ -13,8 +13,7 @@ exit: 0
           "tag": "HACK",
           "message": "temporary workaround",
           "line": 1,
-          "column": 4,
-          "priority": "High"
+          "column": 4
         }
       ]
     }

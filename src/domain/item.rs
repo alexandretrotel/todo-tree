@@ -9,9 +9,14 @@ pub struct Item {
     pub column: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
-    pub priority: Priority,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blame: Option<Blame>,
+}
+
+impl Item {
+    pub fn priority(&self) -> Priority {
+        Priority::from_tag(&self.tag)
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
@@ -55,7 +60,6 @@ pub(crate) mod tests {
             line,
             column: 1,
             author: None,
-            priority: Priority::from_tag(tag),
             blame: None,
         }
     }
