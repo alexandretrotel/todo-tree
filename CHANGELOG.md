@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 
-- The global config (`$XDG_CONFIG_HOME/todo-tree/config.{json,toml}` or the platform config directory) is no longer read. Only the nearest `.todorc.json` / `.todorc.toml` applies, so a scan gives the same result on every machine. Set per-user defaults with `TODO_TREE_*` environment variables, or pass `--config`.
-- An extensionless `.todorc` is no longer recognized. Rename it to `.todorc.json` or `.todorc.toml`. A `--config` path is read as TOML when it ends in `.toml` and as JSON otherwise.
+- The global config (`$XDG_CONFIG_HOME/todo-tree/config.{json,toml}` or the platform config directory) is no longer read. Only the nearest `.todorc.json` applies, so a scan gives the same result on every machine. Set per-user defaults with `TODO_TREE_*` environment variables, or pass `--config`.
+- An extensionless `.todorc` is no longer recognized. Rename it to `.todorc.json`.
+- TOML config is removed: `.todorc.toml` is no longer read and `tt init --format` is gone. Convert the file to `.todorc.json`.
 
 ### Removed
 

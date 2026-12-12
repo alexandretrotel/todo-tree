@@ -6,8 +6,8 @@ mod layer;
 #[cfg(test)]
 mod testing;
 
-pub use discover::local_target;
-pub use file::{ConfigFormat, write_file};
+pub use discover::{FILE_NAME, local_target};
+pub use file::write_file;
 pub use layer::Layer;
 
 use crate::domain::{OutputFormat, default_tag_names};

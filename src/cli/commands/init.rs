@@ -7,8 +7,7 @@ use std::io::IsTerminal;
 use std::path::PathBuf;
 
 pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
-    let filename = args.format.local_file_name();
-
+    let filename = config::FILE_NAME;
     let path = PathBuf::from(filename);
 
     if path.exists() && !args.force && !confirm_overwrite(filename, global.no_input)? {

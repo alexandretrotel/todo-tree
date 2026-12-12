@@ -1,19 +1,16 @@
-use super::ConfigFormat;
 use std::path::{Path, PathBuf};
 
-const FORMATS: [ConfigFormat; 2] = [ConfigFormat::Json, ConfigFormat::Toml];
+pub const FILE_NAME: &str = ".todorc.json";
 
 pub fn local_target(dir: &Path) -> PathBuf {
-    nearest(dir).unwrap_or_else(|| dir.join(ConfigFormat::Json.local_file_name()))
+    nearest(dir).unwrap_or_else(|| dir.join(FILE_NAME))
 }
 
 pub(super) fn nearest(start: &Path) -> Option<PathBuf> {
-    start.ancestors().find_map(|dir| {
-        FORMATS
-            .iter()
-            .map(|format| dir.join(format.local_file_name()))
-            .find(|path| path.exists())
-    })
+    start
+        .ancestors()
+        .map(|dir| dir.join(FILE_NAME))
+        .find(|path| path.exists())
 }
 
 #[cfg(test)]
@@ -26,23 +23,13 @@ mod tests {
     fn nearest_ignores_unsupported_file_names() {
         let tmp = TempDir::new().unwrap();
         let dir = tmp.path();
-        fs::write(dir.join(".todorc.yaml"), "tags:\n  - TODO\n").unwrap();
+        fs::write(dir.join(".todorc"), "{}").unwrap();
+        fs::write(dir.join(".todorc.toml"), "").unwrap();
+        fs::write(dir.join(".todorc.yaml"), "").unwrap();
 
         let found = nearest(dir);
 
         assert_eq!(found, None);
-    }
-
-    #[test]
-    fn nearest_prefers_json_over_toml() {
-        let tmp = TempDir::new().unwrap();
-        let dir = tmp.path();
-        fs::write(dir.join(".todorc.json"), "{}").unwrap();
-        fs::write(dir.join(".todorc.toml"), "").unwrap();
-
-        let found = nearest(dir);
-
-        assert_eq!(found, Some(dir.join(".todorc.json")));
     }
 
     #[test]
@@ -51,11 +38,11 @@ mod tests {
         let dir = tmp.path();
         let child = dir.join("child");
         fs::create_dir_all(&child).unwrap();
-        fs::write(dir.join(".todorc.toml"), "").unwrap();
+        fs::write(dir.join(".todorc.json"), "{}").unwrap();
 
         let found = nearest(&child);
 
-        assert_eq!(found, Some(dir.join(".todorc.toml")));
+        assert_eq!(found, Some(dir.join(".todorc.json")));
     }
 
     #[test]

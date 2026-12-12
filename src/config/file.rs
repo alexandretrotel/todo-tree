@@ -1,31 +1,9 @@
 use super::Layer;
 use crate::error::{Error, Result};
 use figment::Figment;
-use figment::providers::{Format, Json, Toml};
+use figment::providers::{Format, Json};
 use serde::Serialize;
 use std::path::Path;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConfigFormat {
-    Json,
-    Toml,
-}
-
-impl ConfigFormat {
-    pub const fn local_file_name(self) -> &'static str {
-        match self {
-            Self::Json => ".todorc.json",
-            Self::Toml => ".todorc.toml",
-        }
-    }
-
-    fn from_path(path: &Path) -> Self {
-        match path.extension().and_then(|e| e.to_str()) {
-            Some("toml") => Self::Toml,
-            _ => Self::Json,
-        }
-    }
-}
 
 impl Layer {
     pub fn read_file(path: &Path) -> Result<Self> {
@@ -33,25 +11,18 @@ impl Layer {
             path: path.to_path_buf(),
             source,
         })?;
-
-        let figment = match ConfigFormat::from_path(path) {
-            ConfigFormat::Json => Figment::from(Json::string(&content)),
-            ConfigFormat::Toml => Figment::from(Toml::string(&content)),
-        };
-
-        figment.extract().map_err(|source| Error::Config {
-            path: path.to_path_buf(),
-            source: Box::new(source),
-        })
+        Figment::from(Json::string(&content))
+            .extract()
+            .map_err(|source| Error::Config {
+                path: path.to_path_buf(),
+                source: Box::new(source),
+            })
     }
 }
 
 pub fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
-    let content = match ConfigFormat::from_path(path) {
-        ConfigFormat::Toml => toml::to_string_pretty(value).map_err(|e| e.to_string()),
-        ConfigFormat::Json => serde_json::to_string_pretty(value).map_err(|e| e.to_string()),
-    }
-    .map_err(Error::SerializeConfig)?;
+    let content =
+        serde_json::to_string_pretty(value).map_err(|e| Error::SerializeConfig(e.to_string()))?;
     std::fs::write(path, content).map_err(|source| Error::Write {
         path: path.to_path_buf(),
         source,
@@ -84,8 +55,8 @@ mod tests {
     #[test]
     fn read_file_parses_format() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("config.toml");
-        fs::write(&path, "format = \"sarif\"\n").unwrap();
+        let path = dir.path().join("config.json");
+        fs::write(&path, r#"{"format": "sarif"}"#).unwrap();
 
         let layer = Layer::read_file(&path).unwrap();
 
@@ -120,21 +91,6 @@ mod tests {
     }
 
     #[test]
-    fn read_file_parses_toml() {
-        let dir = TempDir::new().unwrap();
-        let path = dir.path().join("config.toml");
-        fs::write(&path, "tags = [\"TODO\", \"FIXME\"]\nignore_case = true\n").unwrap();
-
-        let layer = Layer::read_file(&path).unwrap();
-
-        assert_eq!(
-            layer.tags,
-            Some(vec!["TODO".to_string(), "FIXME".to_string()])
-        );
-        assert_eq!(layer.ignore_case, Some(true));
-    }
-
-    #[test]
     fn read_file_errors_on_missing_file() {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("config.json");
@@ -144,8 +100,8 @@ mod tests {
     #[test]
     fn read_file_errors_on_unparseable_content() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("config.toml");
-        fs::write(&path, "not: valid { toml or json").unwrap();
+        let path = dir.path().join("config.json");
+        fs::write(&path, "{ not json").unwrap();
 
         let result = Layer::read_file(&path);
 
@@ -155,7 +111,7 @@ mod tests {
     #[test]
     fn write_file_omits_an_unset_format() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("config.toml");
+        let path = dir.path().join("config.json");
         write_file(&Config::default(), &path).unwrap();
         let content = fs::read_to_string(&path).unwrap();
 
@@ -163,9 +119,9 @@ mod tests {
     }
 
     #[test]
-    fn write_file_then_read_file_round_trips_toml() {
+    fn write_file_then_read_file_round_trips() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("config.toml");
+        let path = dir.path().join("config.json");
         let config = Config {
             tags: vec!["NOTE".to_string()],
             ..Config::default()
@@ -175,17 +131,5 @@ mod tests {
         let loaded = Layer::read_file(&path).unwrap();
 
         assert_eq!(loaded.tags, Some(vec!["NOTE".to_string()]));
-    }
-
-    #[test]
-    fn write_file_writes_json_for_non_toml_extension() {
-        let dir = TempDir::new().unwrap();
-        let path = dir.path().join("config.json");
-        let config = Config::default();
-
-        write_file(&config, &path).unwrap();
-        let content = fs::read_to_string(&path).unwrap();
-
-        assert!(content.trim_start().starts_with('{'));
     }
 }

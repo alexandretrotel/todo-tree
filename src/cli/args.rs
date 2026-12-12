@@ -1,4 +1,3 @@
-use crate::config::ConfigFormat;
 use crate::domain::OutputFormat;
 use crate::domain::SortOrder;
 use clap::builder::PossibleValue;
@@ -242,12 +241,6 @@ pub struct TagsArgs {
 
 #[derive(Args, Debug, Clone)]
 pub struct InitArgs {
-    #[arg(
-        long,
-        default_value = "json",
-        help = "Configuration format: json or toml"
-    )]
-    pub format: ConfigFormat,
     #[arg(short, long, help = "Overwrite the config file if it exists")]
     pub force: bool,
 }
@@ -296,19 +289,6 @@ impl ValueEnum for SortOrder {
             Self::Priority => PossibleValue::new("priority").help("Sort by tag priority"),
             Self::Age => PossibleValue::new("age")
                 .help("Sort by age from git blame, oldest first (implies --blame)"),
-        })
-    }
-}
-
-impl ValueEnum for ConfigFormat {
-    fn value_variants<'a>() -> &'a [Self] {
-        &[Self::Json, Self::Toml]
-    }
-
-    fn to_possible_value(&self) -> Option<PossibleValue> {
-        Some(match self {
-            Self::Json => PossibleValue::new("json").help("Generate JSON config"),
-            Self::Toml => PossibleValue::new("toml").help("Generate TOML config"),
         })
     }
 }

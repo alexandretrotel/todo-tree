@@ -8,12 +8,6 @@ fn local_json_config() {
 }
 
 #[test]
-fn local_toml_config() {
-    let project = Project::sample().file(".todorc.toml", "tags = [\"NOTE\"]\nformat = \"flat\"\n");
-    assert_cli_snapshot!(project.run(&["scan"]));
-}
-
-#[test]
 fn parent_config_is_found() {
     let project =
         Project::sample().file(".todorc.json", r#"{"tags": ["FIXME"], "format": "flat"}"#);
@@ -80,16 +74,6 @@ fn init_creates_json_config() {
     assert_cli_snapshot!(format!(
         "{output}=== .todorc.json\n{}",
         project.read(".todorc.json")
-    ));
-}
-
-#[test]
-fn init_creates_toml_config() {
-    let project = Project::new();
-    let output = project.run(&["init", "--format", "toml"]);
-    assert_cli_snapshot!(format!(
-        "{output}=== .todorc.toml\n{}",
-        project.read(".todorc.toml")
     ));
 }
 

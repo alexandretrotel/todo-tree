@@ -25,7 +25,7 @@ tt scan --blame --sort age      # who added each TODO, oldest first
 tt scan --fail-on FIXME,BUG     # exit with code 5 if any are found
 tt scan --format flat           # one line per TODO
 tt stats                        # statistics
-tt init                         # create a .todorc.json (--format toml)
+tt init                         # create a .todorc.json
 tt completions zsh              # shell completions
 tt man                          # man page
 ```
@@ -45,7 +45,7 @@ There's also a [GitHub Action](https://github.com/alexandretrotel/todo-tree-acti
 
 ## Configuration
 
-Run `tt init` or add a `.todorc.json` / `.todorc.toml`:
+Run `tt init` or add a `.todorc.json`:
 
 ```json
 {
@@ -60,7 +60,7 @@ Run `tt init` or add a `.todorc.json` / `.todorc.toml`:
 
 Set `"format"` (`tree`, `flat`, `json` or `sarif`) to replace the default output of `scan` and `watch`. Unknown keys are errors.
 
-The nearest `.todorc.json` or `.todorc.toml` in the current or a parent directory is used (JSON wins if both exist), or the file given with `--config`. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` or `TODO_TREE_FORMAT=json` override the file, and CLI flags override both.
+The nearest `.todorc.json` in the current or a parent directory is used, or the file given with `--config`. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` or `TODO_TREE_FORMAT=json` override the file, and CLI flags override both.
 
 ## Acknowledgments
 
