@@ -8,5 +8,5 @@ pub fn run(args: &ScanArgs, global: &GlobalOptions) -> Result<Outcome> {
     let report = settings.scan()?;
     settings.report_tag_typos(&report);
     settings.print(&report)?;
-    Ok(Outcome::fail_on(&report, args.fail_on.tags()))
+    Ok(Outcome::fail_on(&report, args.fail_on.tags.as_deref()))
 }

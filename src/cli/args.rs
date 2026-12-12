@@ -180,18 +180,13 @@ impl OutputArgs {
 #[derive(Args, Debug, Clone, Default)]
 pub struct FailOnArgs {
     #[arg(
-        long,
+        id = "fail_on",
+        long = "fail-on",
         value_delimiter = ',',
         value_name = "TAGS",
         help = "Exit with code 5 if any of these tags are found (comma-separated)"
     )]
-    pub fail_on: Option<Vec<String>>,
-}
-
-impl FailOnArgs {
-    pub fn tags(&self) -> Option<&[String]> {
-        self.fail_on.as_deref()
-    }
+    pub tags: Option<Vec<String>>,
 }
 
 #[derive(Args, Debug, Clone, Default)]

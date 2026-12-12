@@ -21,5 +21,5 @@ pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
         )
         .map_err(Error::Output)?;
     }
-    Ok(Outcome::fail_on(&result, args.fail_on.tags()))
+    Ok(Outcome::fail_on(&result, args.fail_on.tags.as_deref()))
 }
