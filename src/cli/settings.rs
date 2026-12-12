@@ -7,10 +7,12 @@ use crate::error::{Error, Result};
 use crate::git::{self, Repo};
 use crate::render::{HumanOptions, PrintOptions};
 use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
-use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
+
+const SPINNER: &str = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
 pub struct Settings {
     pub root: PathBuf,
@@ -167,37 +169,33 @@ fn scan_with_progress(scanner: &Scanner, path: &Path, enabled: bool) -> Report {
     }
 
     std::thread::scope(|scope| {
-        let handle = scope.spawn(|| scanner.scan());
+        let (tx, rx) = mpsc::channel();
+        scope.spawn(move || tx.send(scanner.scan()));
         let start = Instant::now();
-        let spinner = ProgressBar::hidden();
-
-        while !handle.is_finished() {
-            std::thread::sleep(Duration::from_millis(50));
-            if spinner.is_hidden() && start.elapsed() >= Duration::from_secs(1) {
-                spinner.set_draw_target(ProgressDrawTarget::stderr());
-                spinner.set_style(
-                    ProgressStyle::with_template("{spinner} Scanning {msg}... {elapsed}")
-                        .expect("valid progress template"),
-                );
-                spinner.set_message(path.display().to_string());
-                spinner.enable_steady_tick(Duration::from_millis(100));
+        let delay = Duration::from_secs(1);
+        let mut frames = SPINNER.chars().cycle();
+        let result = loop {
+            match rx.recv_timeout(Duration::from_millis(100)) {
+                Err(RecvTimeoutError::Timeout) if start.elapsed() >= delay => {
+                    let frame = frames.next().unwrap_or(' ');
+                    let elapsed = start.elapsed().as_secs();
+                    eprint!("\r{frame} Scanning {}... {elapsed}s", path.display());
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                result => break result,
             }
+        };
+        if start.elapsed() >= delay {
+            eprint!("\r\x1b[2K");
         }
-
-        spinner.finish_and_clear();
-        handle.join().expect("scan thread panicked")
+        result.expect("scan thread panicked")
     })
 }
 
 fn show_progress(quiet: bool) -> bool {
-    !quiet && !is_ci() && io::stderr().is_terminal()
-}
-
-fn is_ci() -> bool {
-    match std::env::var("CI") {
-        Ok(value) => !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"),
-        Err(_) => false,
-    }
+    let ci = std::env::var("CI")
+        .is_ok_and(|v| !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false"));
+    !quiet && !ci && io::stderr().is_terminal()
 }
 
 #[cfg(test)]
