@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 
+- `--follow-links` is renamed `--follow-symlinks`.
 - Config is a single JSON file: the nearest `.todorc.json`, or the file given with `--config`. CLI flags override it, and nothing else is read, so a scan gives the same result on every machine.
   - The global config (`$XDG_CONFIG_HOME/todo-tree/config.{json,toml}` or the platform config directory) is no longer read. Use a shell alias or `--config` for per-user defaults.
   - TOML config is removed: `.todorc.toml` is no longer read and `tt init --format` is gone. Convert the file to `.todorc.json`.

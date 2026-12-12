@@ -70,7 +70,7 @@ impl Settings {
                 include: config.include,
                 exclude: config.exclude,
                 max_depth: select.depth,
-                follow_links: select.follow_links,
+                follow_symlinks: select.follow_symlinks,
                 hidden: select.hidden,
             },
         )?;

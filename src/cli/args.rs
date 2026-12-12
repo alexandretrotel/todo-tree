@@ -119,7 +119,7 @@ pub struct SelectArgs {
     )]
     pub depth: Option<usize>,
     #[arg(long, help = "Follow symlinks when scanning")]
-    pub follow_links: bool,
+    pub follow_symlinks: bool,
     #[arg(
         long,
         help = "Include hidden files and directories (.git is always skipped)"
