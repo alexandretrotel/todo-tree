@@ -35,14 +35,14 @@ macro_rules! assert_cli_snapshot {
 
 pub struct Project {
     dir: TempDir,
-    xdg: TempDir,
+    home: TempDir,
 }
 
 impl Project {
     pub fn new() -> Self {
         Self {
             dir: TempDir::new().unwrap(),
-            xdg: TempDir::new().unwrap(),
+            home: TempDir::new().unwrap(),
         }
     }
 
@@ -64,13 +64,6 @@ impl Project {
         let path = self.dir.path().join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, content).unwrap();
-        self
-    }
-
-    pub fn global_config(self, name: &str, content: &str) -> Self {
-        let dir = self.xdg.path().join("todo-tree");
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join(name), content).unwrap();
         self
     }
 
@@ -119,8 +112,8 @@ impl Project {
         cmd.current_dir(self.path())
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-            .env("HOME", self.xdg.path())
-            .env("XDG_CONFIG_HOME", self.xdg.path())
+            .env("HOME", self.home.path())
+            .env("XDG_CONFIG_HOME", self.home.path())
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("NO_COLOR", "1")

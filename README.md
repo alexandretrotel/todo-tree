@@ -60,7 +60,7 @@ Run `tt init` or add a `.todorc.json` / `.todorc.toml`:
 
 Set `"format"` (`tree`, `flat`, `json` or `sarif`) to replace the default output of `scan` and `watch`. Unknown keys are errors.
 
-Config is searched in the current and parent directories, then in `$XDG_CONFIG_HOME/todo-tree/` or the platform config directory. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` or `TODO_TREE_FORMAT=json` override the file, and CLI flags override both.
+The nearest `.todorc.json` or `.todorc.toml` in the current or a parent directory is used (JSON wins if both exist), or the file given with `--config`. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` or `TODO_TREE_FORMAT=json` override the file, and CLI flags override both.
 
 ## Acknowledgments
 

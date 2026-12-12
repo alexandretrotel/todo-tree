@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Breaking Changes
+
+- The global config (`$XDG_CONFIG_HOME/todo-tree/config.{json,toml}` or the platform config directory) is no longer read. Only the nearest `.todorc.json` / `.todorc.toml` applies, so a scan gives the same result on every machine. Set per-user defaults with `TODO_TREE_*` environment variables, or pass `--config`.
+
 ### Removed
 
 - `--sort line`: items within a file were already in line order, so it produced the same output as `--sort file`.

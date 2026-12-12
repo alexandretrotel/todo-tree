@@ -24,7 +24,6 @@ toml = "1"
 supports-hyperlinks = "3.2"
 memchr = "2.8"
 notify-debouncer-mini = "0.8"
-directories = "6"
 owo-colors = "4.4"
 thiserror = "2"
 figment = { version = "0.10", features = ["env", "json", "toml"] }

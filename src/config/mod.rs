@@ -46,15 +46,14 @@ impl Default for Config {
 
 impl Config {
     pub fn resolve(start: &Path, explicit: Option<&Path>) -> Result<Self> {
-        let paths = match explicit {
-            Some(path) => vec![path.to_path_buf()],
-            None => discover::files(start),
+        let file = match explicit
+            .map(Path::to_path_buf)
+            .or_else(|| discover::nearest(start))
+        {
+            Some(path) => Layer::read_file(&path)?,
+            None => Layer::default(),
         };
-        let mut layer = Layer::default();
-        for path in paths {
-            layer = layer.merge(Layer::read_file(&path)?);
-        }
-        Ok(Self::default().apply(layer.merge(Layer::from_env()?)))
+        Ok(Self::default().apply(file.merge(Layer::from_env()?)))
     }
 
     pub fn apply(self, layer: Layer) -> Self {
@@ -90,6 +89,7 @@ impl From<Config> for Layer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::testing::{ENV_LOCK, temp_path};
 
     #[test]
     fn apply_replaces_set_fields_and_appends_exclude() {
@@ -113,6 +113,22 @@ mod tests {
         assert!(config.ignore_case);
         assert!(!config.require_colon);
         assert!(!config.no_color);
+    }
+
+    #[test]
+    fn resolve_errors_on_a_broken_parent_config() {
+        let dir = temp_path("broken_parent");
+        let child = dir.join("child");
+        std::fs::create_dir_all(&child).unwrap();
+        std::fs::write(dir.join(".todorc.json"), "{ not json").unwrap();
+
+        let result = {
+            let _lock = ENV_LOCK.lock().unwrap();
+            Config::resolve(&child, None)
+        };
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert!(matches!(result, Err(crate::error::Error::Config { .. })));
     }
 
     #[test]

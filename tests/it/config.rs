@@ -24,13 +24,6 @@ fn parent_config_is_found() {
 }
 
 #[test]
-fn global_config_is_fallback() {
-    let project =
-        Project::sample().global_config("config.toml", "tags = \"TODO\"\nformat = \"flat\"\n");
-    assert_cli_snapshot!(project.run(&["scan"]));
-}
-
-#[test]
 fn explicit_config_flag() {
     let project = Project::sample()
         .file(".todorc.json", r#"{"tags": ["FIXME"], "format": "flat"}"#)
@@ -114,18 +107,4 @@ fn init_force_overwrites() {
         "{output}=== .todorc.json\n{}",
         project.read(".todorc.json")
     ));
-}
-
-#[test]
-fn local_config_layers_over_global() {
-    let project = Project::sample()
-        .global_config(
-            "config.toml",
-            "format = \"flat\"\nexclude = [\"scripts/**\"]\n",
-        )
-        .file(
-            ".todorc.json",
-            r#"{"tags": ["TODO", "NOTE"], "exclude": ["src/main.rs"]}"#,
-        );
-    assert_cli_snapshot!(project.run(&["scan"]));
 }
