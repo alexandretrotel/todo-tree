@@ -1,9 +1,9 @@
 use crate::error::{Error, Result};
 use ignore::WalkBuilder;
 use ignore::overrides::{Override, OverrideBuilder};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct ScanOptions {
     pub include: Vec<String>,
     pub exclude: Vec<String>,
@@ -12,39 +12,17 @@ pub struct ScanOptions {
     pub hidden: bool,
 }
 
-#[derive(Debug, Clone)]
-pub struct FileFilter {
-    root: PathBuf,
-    options: ScanOptions,
-    overrides: Option<Override>,
-}
-
-impl FileFilter {
-    pub fn new(root: PathBuf, options: ScanOptions) -> Result<Self> {
-        let overrides = build_overrides(&root, &options.include, &options.exclude)?;
-        Ok(Self {
-            root,
-            options,
-            overrides,
-        })
+pub fn walker(root: &Path, options: &ScanOptions) -> Result<WalkBuilder> {
+    let mut builder = WalkBuilder::new(root);
+    builder
+        .hidden(!options.hidden)
+        .filter_entry(|entry| entry.file_name() != ".git")
+        .follow_links(options.follow)
+        .max_depth(options.max_depth);
+    if let Some(overrides) = build_overrides(root, &options.include, &options.exclude)? {
+        builder.overrides(overrides);
     }
-
-    pub fn root(&self) -> &Path {
-        &self.root
-    }
-
-    pub fn walker(&self) -> WalkBuilder {
-        let mut builder = WalkBuilder::new(&self.root);
-        builder
-            .hidden(!self.options.hidden)
-            .filter_entry(|entry| entry.file_name() != ".git")
-            .follow_links(self.options.follow)
-            .max_depth(self.options.max_depth);
-        if let Some(overrides) = &self.overrides {
-            builder.overrides(overrides.clone());
-        }
-        builder
-    }
+    Ok(builder)
 }
 
 fn build_overrides(

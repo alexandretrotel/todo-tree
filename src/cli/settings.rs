@@ -5,7 +5,7 @@ use crate::domain::{GroupBy, OutputFormat, Report, SortOrder, Tag, TagSet, defau
 use crate::error::{Error, Result};
 use crate::git::{self, Repo};
 use crate::render::{HumanOptions, PrintOptions};
-use crate::scan::{FileFilter, MatchOptions, Matcher, ScanOptions, Scanner};
+use crate::scan::{MatchOptions, Matcher, ScanOptions, Scanner};
 use std::path::PathBuf;
 
 pub struct Scan {
@@ -64,9 +64,10 @@ pub fn resolve(
             custom_pattern: config.custom_pattern.as_deref(),
         },
     )?;
-    let filter = FileFilter::new(
-        root.clone(),
-        ScanOptions {
+    let scanner = Scanner::new(
+        &root,
+        matcher,
+        &ScanOptions {
             include: config.include,
             exclude: config.exclude,
             max_depth: config.max_depth,
@@ -90,7 +91,7 @@ pub fn resolve(
     };
 
     let scan = Scan {
-        scanner: Scanner::new(matcher, filter),
+        scanner,
         since: select.since.clone().zip(repo),
         blame: output.blame || output.sort == SortOrder::Age,
         sort: output.sort,

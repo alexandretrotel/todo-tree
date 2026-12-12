@@ -1,32 +1,37 @@
 mod file_filter;
 mod matcher;
 
-pub use file_filter::{FileFilter, ScanOptions};
+pub use file_filter::ScanOptions;
 pub use matcher::{MatchOptions, Matcher};
 
 use crate::domain::{Item, Report};
+use crate::error::Result;
 use crate::fs::dir_of;
-use ignore::WalkState;
+use ignore::{WalkBuilder, WalkState};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Instant;
 
 pub struct Scanner {
+    base: PathBuf,
     matcher: Matcher,
-    filter: FileFilter,
+    walker: WalkBuilder,
 }
 
 impl Scanner {
-    pub fn new(matcher: Matcher, filter: FileFilter) -> Self {
-        Self { matcher, filter }
+    pub fn new(root: &Path, matcher: Matcher, options: &ScanOptions) -> Result<Self> {
+        Ok(Self {
+            base: dir_of(root).to_path_buf(),
+            matcher,
+            walker: file_filter::walker(root, options)?,
+        })
     }
 
     pub fn scan(&self) -> Report {
         let start = Instant::now();
-        let base = dir_of(self.filter.root());
 
         let (tx, rx) = mpsc::channel::<(PathBuf, Vec<Item>)>();
-        self.filter.walker().build_parallel().run(|| {
+        self.walker.build_parallel().run(|| {
             let matcher = self.matcher.clone();
             let tx = tx.clone();
             Box::new(move |entry| {
@@ -44,11 +49,12 @@ impl Scanner {
         });
         drop(tx);
 
-        let mut result = Report::new(base.to_path_buf());
+        let mut result = Report::new(self.base.clone());
         for (path, items) in rx {
-            let path = path
-                .strip_prefix(base)
-                .map_or(path.clone(), Path::to_path_buf);
+            let path = match path.strip_prefix(&self.base) {
+                Ok(relative) => relative.to_path_buf(),
+                Err(_) => path,
+            };
             result.add_file(path, items);
         }
         result.duration = start.elapsed();
@@ -60,7 +66,6 @@ impl Scanner {
 mod tests {
     use super::*;
     use crate::domain::TagSet;
-    use crate::error::Result;
     use std::fs;
     use tempfile::TempDir;
 
@@ -69,10 +74,7 @@ mod tests {
     }
 
     fn scanner(dir: &Path, options: ScanOptions) -> Result<Scanner> {
-        Ok(Scanner::new(
-            parser(),
-            FileFilter::new(dir.to_path_buf(), options)?,
-        ))
+        Scanner::new(dir, parser(), &options)
     }
 
     #[test]
