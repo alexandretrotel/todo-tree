@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 pub enum Error {
     #[error("{0}")]
     Usage(String),
+    #[error("{0}")]
+    FailOn(String),
     #[error("Failed to resolve path: {}. Check that it exists and you have permission to read it.", path.display())]
     ResolvePath {
         path: PathBuf,

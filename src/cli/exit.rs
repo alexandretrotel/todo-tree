@@ -1,37 +1,29 @@
 use crate::domain::Report;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::render::plural;
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum Outcome {
-    Clean,
-    FailOn(String),
-}
-
-impl Outcome {
-    pub fn fail_on(report: &Report, tags: Option<&[String]>) -> Self {
-        let Some(tags) = tags else {
-            return Self::Clean;
-        };
-        let count = report
-            .items()
-            .filter(|(_, item)| tags.iter().any(|tag| tag.eq_ignore_ascii_case(&item.tag)))
-            .count();
-        if count == 0 {
-            return Self::Clean;
-        }
-        Self::FailOn(format!(
-            "found {} matching --fail-on {}",
-            plural(count, "item"),
-            tags.join(",")
-        ))
+pub fn fail_on(report: &Report, tags: Option<&[String]>) -> Result<()> {
+    let Some(tags) = tags else {
+        return Ok(());
+    };
+    let count = report
+        .items()
+        .filter(|(_, item)| tags.iter().any(|tag| tag.eq_ignore_ascii_case(&item.tag)))
+        .count();
+    if count == 0 {
+        return Ok(());
     }
+    Err(Error::FailOn(format!(
+        "found {} matching --fail-on {}",
+        plural(count, "item"),
+        tags.join(",")
+    )))
 }
 
-pub fn exit_code(result: &Result<Outcome>) -> i32 {
+pub fn exit_code(result: &Result<()>) -> i32 {
     match result {
-        Ok(Outcome::Clean) => 0,
-        Ok(Outcome::FailOn(_)) => 1,
+        Ok(()) => 0,
+        Err(Error::FailOn(_)) => 1,
         Err(_) => 2,
     }
 }
@@ -51,43 +43,43 @@ mod tests {
         report
     }
 
-    fn fail_on(tags: &[&str]) -> Outcome {
+    fn message(tags: &[&str]) -> Option<String> {
         let tags: Vec<String> = tags.iter().map(ToString::to_string).collect();
-        Outcome::fail_on(&report(), Some(&tags))
+        fail_on(&report(), Some(&tags)).err().map(|e| e.to_string())
     }
 
     #[test]
     fn fail_on_counts_matching_tags_case_insensitively() {
-        let outcome = fail_on(&["todo"]);
         assert_eq!(
-            outcome,
-            Outcome::FailOn("found 1 item matching --fail-on todo".to_string())
+            message(&["todo"]).as_deref(),
+            Some("found 1 item matching --fail-on todo")
         );
-        assert_eq!(exit_code(&Ok(outcome)), 1);
+        let tags = ["todo".to_string()];
+        assert_eq!(exit_code(&fail_on(&report(), Some(&tags))), 1);
     }
 
     #[test]
     fn fail_on_message_pluralizes_and_joins_tags() {
         assert_eq!(
-            fail_on(&["FIXME", "BUG"]),
-            Outcome::FailOn("found 2 items matching --fail-on FIXME,BUG".to_string())
+            message(&["FIXME", "BUG"]).as_deref(),
+            Some("found 2 items matching --fail-on FIXME,BUG")
         );
     }
 
     #[test]
-    fn fail_on_without_matches_is_clean() {
-        assert_eq!(fail_on(&["BUG"]), Outcome::Clean);
-        assert_eq!(Outcome::fail_on(&report(), None), Outcome::Clean);
+    fn fail_on_without_matches_is_ok() {
+        assert_eq!(message(&["BUG"]), None);
+        assert!(fail_on(&report(), None).is_ok());
     }
 
     #[test]
-    fn clean_outcome_exits_zero() {
-        assert_eq!(exit_code(&Ok(Outcome::Clean)), 0);
+    fn ok_exits_zero() {
+        assert_eq!(exit_code(&Ok(())), 0);
     }
 
     #[test]
     fn errors_exit_two() {
-        let error = crate::error::Error::Usage("something went wrong".to_string());
+        let error = Error::Usage("something went wrong".to_string());
         assert_eq!(exit_code(&Err(error)), 2);
     }
 }

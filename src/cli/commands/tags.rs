@@ -1,5 +1,4 @@
 use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
-use crate::cli::exit::Outcome;
 use crate::cli::stdout_colored;
 use crate::cli::suggest::closest_match;
 use crate::config::{self, Config, Layer};
@@ -10,7 +9,7 @@ use serde::Serialize;
 use std::io::{self, Write};
 use std::path::Path;
 
-pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
+pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<()> {
     let current_dir = std::env::current_dir().map_err(Error::CurrentDir)?;
     let mut config = Config::resolve(&current_dir, global.config.as_deref())?;
     let target = global
@@ -45,13 +44,13 @@ pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
     } else {
         let colored = stdout_colored(global.color.unwrap_or(config.color));
         print_tags(&config, args.format, colored, global.quiet).map_err(Error::Output)?;
-        return Ok(Outcome::Clean);
+        return Ok(());
     };
 
     if !global.quiet {
         println!("{message}");
     }
-    Ok(Outcome::Clean)
+    Ok(())
 }
 
 fn write_tags(target: &Path, tags: &[String]) -> Result<()> {

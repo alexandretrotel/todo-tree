@@ -1,23 +1,22 @@
 use crate::cli::args::GlobalOptions;
-use crate::cli::exit::Outcome;
 use crate::config::{self, Config};
 use crate::error::{Error, Result};
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 
-pub fn run(force: bool, global: &GlobalOptions) -> Result<Outcome> {
+pub fn run(force: bool, global: &GlobalOptions) -> Result<()> {
     let filename = config::FILE_NAME;
     let path = PathBuf::from(filename);
 
     if path.exists() && !force && !confirm_overwrite(filename)? {
-        return Ok(Outcome::Clean);
+        return Ok(());
     }
 
     config::write_file(&Config::default(), &path)?;
     if !global.quiet {
         println!("Created configuration file: {filename}");
     }
-    Ok(Outcome::Clean)
+    Ok(())
 }
 
 fn confirm_overwrite(filename: &str) -> Result<bool> {

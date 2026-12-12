@@ -1,10 +1,10 @@
 use crate::cli::args::{GlobalOptions, OutputArgs, ReportFormat, StatsArgs};
-use crate::cli::exit::Outcome;
+use crate::cli::exit;
 use crate::cli::settings;
 use crate::error::{Error, Result};
 use crate::render::summary;
 
-pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
+pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<()> {
     let (scan, print_options) = settings::resolve(&args.select, &OutputArgs::default(), global)?;
     let result = scan.run()?;
     let summary = result.summary();
@@ -15,5 +15,5 @@ pub fn run(args: &StatsArgs, global: &GlobalOptions) -> Result<Outcome> {
         summary::write_text(&mut stdout, &summary, print_options.colored, global.quiet)
             .map_err(Error::Output)?;
     }
-    Ok(Outcome::fail_on(&result, args.fail_on.tags.as_deref()))
+    exit::fail_on(&result, args.fail_on.tags.as_deref())
 }
