@@ -19,19 +19,10 @@ impl ConfigFormat {
         }
     }
 
-    fn from_extension(path: &Path) -> Option<Self> {
+    fn from_path(path: &Path) -> Self {
         match path.extension().and_then(|e| e.to_str()) {
-            Some("json") => Some(Self::Json),
-            Some("toml") => Some(Self::Toml),
-            _ => None,
-        }
-    }
-
-    fn sniff(content: &str) -> Self {
-        if serde_json::from_str::<serde_json::Value>(content).is_ok() {
-            Self::Json
-        } else {
-            Self::Toml
+            Some("toml") => Self::Toml,
+            _ => Self::Json,
         }
     }
 }
@@ -43,10 +34,7 @@ impl Layer {
             source,
         })?;
 
-        let format =
-            ConfigFormat::from_extension(path).unwrap_or_else(|| ConfigFormat::sniff(&content));
-
-        let figment = match format {
+        let figment = match ConfigFormat::from_path(path) {
             ConfigFormat::Json => Figment::from(Json::string(&content)),
             ConfigFormat::Toml => Figment::from(Toml::string(&content)),
         };
@@ -59,9 +47,9 @@ impl Layer {
 }
 
 pub fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
-    let content = match ConfigFormat::from_extension(path) {
-        Some(ConfigFormat::Toml) => toml::to_string_pretty(value).map_err(|e| e.to_string()),
-        _ => serde_json::to_string_pretty(value).map_err(|e| e.to_string()),
+    let content = match ConfigFormat::from_path(path) {
+        ConfigFormat::Toml => toml::to_string_pretty(value).map_err(|e| e.to_string()),
+        ConfigFormat::Json => serde_json::to_string_pretty(value).map_err(|e| e.to_string()),
     }
     .map_err(Error::SerializeConfig)?;
     std::fs::write(path, content).map_err(|source| Error::Write {

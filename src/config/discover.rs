@@ -1,11 +1,7 @@
 use super::ConfigFormat;
 use std::path::{Path, PathBuf};
 
-const LOCAL_CONFIG_NAMES: [&str; 3] = [
-    ".todorc",
-    ConfigFormat::Json.local_file_name(),
-    ConfigFormat::Toml.local_file_name(),
-];
+const FORMATS: [ConfigFormat; 2] = [ConfigFormat::Json, ConfigFormat::Toml];
 
 pub fn local_target(dir: &Path) -> PathBuf {
     nearest(dir).unwrap_or_else(|| dir.join(ConfigFormat::Json.local_file_name()))
@@ -13,9 +9,9 @@ pub fn local_target(dir: &Path) -> PathBuf {
 
 pub(super) fn nearest(start: &Path) -> Option<PathBuf> {
     start.ancestors().find_map(|dir| {
-        LOCAL_CONFIG_NAMES
+        FORMATS
             .iter()
-            .map(|name| dir.join(name))
+            .map(|format| dir.join(format.local_file_name()))
             .find(|path| path.exists())
     })
 }
@@ -30,6 +26,7 @@ mod tests {
     fn nearest_ignores_unsupported_file_names() {
         let dir = temp_path("unsupported_names");
         fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(".todorc"), r#"{"tags": ["NOTE"]}"#).unwrap();
         fs::write(dir.join(".todorc.yaml"), "tags:\n  - TODO\n").unwrap();
 
         let found = nearest(&dir);
