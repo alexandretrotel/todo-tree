@@ -59,10 +59,7 @@ pub struct JsonItem {
 }
 
 pub fn write<W: Write>(writer: &mut W, result: &Report) -> io::Result<()> {
-    let json_result = JsonOutput::from_scan_result(result);
-    let json_str = serde_json::to_string_pretty(&json_result).map_err(io::Error::other)?;
-    writeln!(writer, "{json_str}")?;
-    Ok(())
+    super::write_json(writer, &JsonOutput::from_scan_result(result))
 }
 
 #[cfg(test)]

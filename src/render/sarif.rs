@@ -11,9 +11,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
-    let log = sarif_log(result, options);
-    let text = serde_json::to_string_pretty(&log).map_err(io::Error::other)?;
-    writeln!(writer, "{text}")
+    super::write_json(writer, &sarif_log(result, options))
 }
 
 fn sarif_log(result: &Report, options: &PrintOptions) -> Sarif {

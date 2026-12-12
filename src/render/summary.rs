@@ -90,9 +90,7 @@ pub fn write_text<W: Write>(
 }
 
 pub fn write_json<W: Write>(writer: &mut W, summary: &Summary) -> io::Result<()> {
-    let text =
-        serde_json::to_string_pretty(&SummaryJson::from(summary)).map_err(io::Error::other)?;
-    writeln!(writer, "{text}")
+    super::write_json(writer, &SummaryJson::from(summary))
 }
 
 #[derive(Debug, Serialize)]

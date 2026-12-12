@@ -4,7 +4,7 @@ use crate::cli::suggest::closest_match;
 use crate::config::{self, Config, Layer};
 use crate::domain::{Priority, default_tag_names};
 use crate::error::{Error, Result};
-use crate::render::{paint, priority_color};
+use crate::render::{self, paint, priority_color};
 use owo_colors::Style;
 use serde::Serialize;
 use std::io::{self, Write};
@@ -87,8 +87,7 @@ fn write_json<W: Write>(writer: &mut W, tags: &[String]) -> io::Result<()> {
         default_tags: default_tag_names(),
         tags,
     };
-    let text = serde_json::to_string_pretty(&json).map_err(io::Error::other)?;
-    writeln!(writer, "{text}")
+    render::write_json(writer, &json)
 }
 
 fn write_text<W: Write>(

@@ -8,6 +8,7 @@ mod tree;
 pub use style::{paint, priority_color};
 
 use crate::domain::{OutputFormat, Report};
+use serde::Serialize;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
@@ -78,6 +79,11 @@ impl Printer {
 
         Ok(())
     }
+}
+
+pub fn write_json<W: Write, T: Serialize>(writer: &mut W, value: &T) -> io::Result<()> {
+    let text = serde_json::to_string_pretty(value).map_err(io::Error::other)?;
+    writeln!(writer, "{text}")
 }
 
 #[cfg(test)]
