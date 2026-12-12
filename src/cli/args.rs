@@ -19,7 +19,7 @@ const GLOBAL: &str = "Global options";
   tt                                    Scan the current directory\n\
   tt scan ./src --tags TODO,FIXME       Scan for specific tags only\n\
   tt watch --format json > todos.jsonl  Re-scan on save, streaming JSON\n\
-  tt scan --format flat --tags BUG      List only BUG items, one per line\n\
+  tt scan --tags BUG                    List only BUG items\n\
   tt stats --no-color                   Summary counts, no color"
 )]
 pub struct Cli {
@@ -265,13 +265,12 @@ pub enum ReportFormat {
 
 impl ValueEnum for OutputFormat {
     fn value_variants<'a>() -> &'a [Self] {
-        &[Self::Tree, Self::Flat, Self::Json, Self::Sarif]
+        &[Self::Tree, Self::Json, Self::Sarif]
     }
 
     fn to_possible_value(&self) -> Option<PossibleValue> {
         Some(PossibleValue::new(self.name()).help(match self {
             Self::Tree => "File-grouped tree",
-            Self::Flat => "One line per item",
             Self::Json => "JSON",
             Self::Sarif => "SARIF 2.1.0, for GitHub code scanning",
         }))

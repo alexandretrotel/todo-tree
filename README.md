@@ -23,7 +23,7 @@ tt watch ./src                  # re-scan on file changes
 tt scan --since main            # only TODOs added or changed since main
 tt scan --blame --sort age      # who added each TODO, oldest first
 tt scan --fail-on FIXME,BUG     # exit with code 5 if any are found
-tt scan --format flat           # one line per TODO
+tt scan --group-by-tag          # group by tag, one line per TODO
 tt stats                        # statistics
 tt init                         # create a .todorc.json
 tt completions zsh              # shell completions
@@ -32,7 +32,7 @@ tt man                          # man page
 
 Scans respect `.gitignore`. Two flags control the output:
 
-- `--format` picks the shape: `tree` (default), `flat`, `json` or `sarif` (not for `watch`). `stats` and `tags` take `--format text|json`.
+- `--format` picks the shape: `tree` (default), `json` or `sarif` (not for `watch`). `stats` and `tags` take `--format text|json`.
 - `--no-color` (or a non-empty `NO_COLOR`) turns off colors and hyperlinks.
 
 `--group-by-tag` needs the tree format and is an error with any other. Use `-q` to print only results.
@@ -58,7 +58,7 @@ Run `tt init` or add a `.todorc.json`:
 }
 ```
 
-Set `"format"` (`tree`, `flat`, `json` or `sarif`) to replace the default output of `scan` and `watch`. Unknown keys are errors.
+Set `"format"` (`tree`, `json` or `sarif`) to replace the default output of `scan` and `watch`. Unknown keys are errors.
 
 The nearest `.todorc.json` in the current or a parent directory is used, or the file given with `--config`. CLI flags override it.
 

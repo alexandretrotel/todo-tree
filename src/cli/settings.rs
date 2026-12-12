@@ -92,7 +92,7 @@ impl Settings {
             repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
             human: HumanOptions {
                 colored,
-                show_summary: !global.quiet && format.is_human(),
+                show_summary: !global.quiet && format == OutputFormat::Tree,
                 group_by_tag: output.group_by_tag,
             },
         });
@@ -134,7 +134,7 @@ impl Settings {
     }
 
     pub fn print(&self, report: &Report) -> Result<()> {
-        if self.quiet && report.is_empty() && self.printer.format().is_human() {
+        if self.quiet && report.is_empty() && self.printer.format() == OutputFormat::Tree {
             return Ok(());
         }
         self.printer.print(report).map_err(Error::Output)

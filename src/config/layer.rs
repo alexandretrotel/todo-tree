@@ -61,14 +61,14 @@ mod tests {
         };
         let over = Layer {
             tags: Some(list(&["NOTE"])),
-            format: Some(OutputFormat::Flat),
+            format: Some(OutputFormat::Json),
             ..Layer::default()
         };
 
         let merged = base.merge(over);
 
         assert_eq!(merged.tags, Some(list(&["NOTE"])));
-        assert_eq!(merged.format, Some(OutputFormat::Flat));
+        assert_eq!(merged.format, Some(OutputFormat::Json));
         assert_eq!(merged.ignore_case, Some(true));
     }
 

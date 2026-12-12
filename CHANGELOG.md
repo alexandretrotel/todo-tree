@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An extensionless `.todorc` is no longer recognized. Rename it to `.todorc.json`.
   - `TODO_TREE_*` environment variables are no longer read. Pass the matching flag instead (`--tags`, `--format`, `--exclude`, ...). `NO_COLOR` still works.
   - List keys (`tags`, `include`, `exclude`) must be JSON arrays. A comma-separated string is an error. Flags must be `true` or `false`.
+- The `flat` output format is removed (`--format flat` and `"format": "flat"`). `tree` is the human format and `json`/`sarif` the machine formats. For one `path:line:col` line per item, use `--group-by-tag`. To script, use `--format json`, for example `tt scan --format json | jq -r '.files[] | .path as $p | .items[] | "\($p):\(.line) [\(.tag)] \(.message)"'`.
 
 ### Removed
 

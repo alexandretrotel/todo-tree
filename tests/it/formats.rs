@@ -17,11 +17,6 @@ fn tree_group_by_tag() {
 }
 
 #[test]
-fn flat() {
-    assert_cli_snapshot!(Project::sample().run(&["scan", "--format", "flat"]));
-}
-
-#[test]
 fn tree_sorted_by_priority() {
     assert_cli_snapshot!(Project::sample().run(&["scan", "--sort", "priority"]));
 }

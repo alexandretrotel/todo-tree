@@ -1,7 +1,6 @@
 pub mod stats;
 pub mod tags;
 
-mod flat;
 mod json;
 mod sarif;
 mod style;
@@ -70,12 +69,11 @@ impl Printer {
     pub fn write<W: Write>(&self, writer: &mut W, result: &Report) -> io::Result<()> {
         match self.options.format {
             OutputFormat::Tree => tree::write(writer, result, &self.options)?,
-            OutputFormat::Flat => flat::write(writer, result, &self.options)?,
             OutputFormat::Json => json::write(writer, result)?,
             OutputFormat::Sarif => sarif::write(writer, result, &self.options)?,
         }
 
-        if self.options.human.show_summary && self.options.format.is_human() {
+        if self.options.human.show_summary && self.options.format == OutputFormat::Tree {
             writeln!(writer)?;
             summary::write(writer, result, &self.options)?;
         }
@@ -120,17 +118,6 @@ mod tests {
     }
 
     #[test]
-    fn write_renders_flat_without_summary() {
-        let printer = Printer::new(opts(OutputFormat::Flat, false));
-        let mut buf = Vec::new();
-        printer.write(&mut buf, &result_with_one_item()).unwrap();
-        let output = String::from_utf8(buf).unwrap();
-
-        assert!(output.contains("a.rs"));
-        assert!(!output.contains("Found"));
-    }
-
-    #[test]
     fn write_renders_json_and_never_appends_summary() {
         let printer = Printer::new(opts(OutputFormat::Json, true));
         let mut buf = Vec::new();
@@ -143,7 +130,7 @@ mod tests {
 
     #[test]
     fn print_writes_to_stdout_without_error() {
-        let printer = Printer::new(opts(OutputFormat::Flat, false));
+        let printer = Printer::new(opts(OutputFormat::Json, false));
         printer.print(&result_with_one_item()).unwrap();
     }
 
