@@ -100,6 +100,25 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Write release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG##*v}"
+          awk -v heading="## todo-tree-$version" '$0 == heading { found = 1; next } found && /^## / { exit } found' CHANGELOG.md |
+            sed -e 's/^###/##/' -e '/./,$!d' >"$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "::error::CHANGELOG.md has no '## todo-tree-$version' section"
+            exit 1
+          fi
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)
+          if [ -n "$previous" ]; then
+            printf '**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$previous" "$TAG" >>"$RUNNER_TEMP/notes.md"
+          fi
+          cat "$RUNNER_TEMP/notes.md"
 
       - name: Download all artifacts
         uses: actions/download-artifact@v8
@@ -112,7 +131,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/notes.md
           files: |
             artifacts/**/*.tar.gz
             artifacts/**/*.zip
