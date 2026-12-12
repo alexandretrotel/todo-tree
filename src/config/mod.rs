@@ -4,7 +4,7 @@ mod layer;
 pub use file::{FILE_NAME, local_target, read_file, write_file};
 pub use layer::Layer;
 
-use crate::domain::{OutputFormat, default_tag_names};
+use crate::domain::{ColorMode, OutputFormat, default_tag_names};
 use crate::error::Result;
 use serde::Serialize;
 use std::path::Path;
@@ -16,7 +16,7 @@ pub struct Config {
     pub exclude: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
-    pub no_color: bool,
+    pub color: ColorMode,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_pattern: Option<String>,
     pub ignore_case: bool,
@@ -34,7 +34,7 @@ impl Default for Config {
             include: Vec::new(),
             exclude: Vec::new(),
             format: None,
-            no_color: false,
+            color: ColorMode::Auto,
             custom_pattern: None,
             ignore_case: false,
             optional_colon: false,
@@ -64,7 +64,7 @@ impl Config {
             include: merged.include.unwrap_or_default(),
             exclude: merged.exclude.unwrap_or_default(),
             format: merged.format,
-            no_color: merged.no_color.unwrap_or_default(),
+            color: merged.color.unwrap_or_default(),
             custom_pattern: merged.custom_pattern,
             ignore_case: merged.ignore_case.unwrap_or_default(),
             optional_colon: merged.optional_colon.unwrap_or_default(),
@@ -82,7 +82,7 @@ impl From<Config> for Layer {
             include: Some(config.include),
             exclude: Some(config.exclude),
             format: config.format,
-            no_color: Some(config.no_color),
+            color: Some(config.color),
             custom_pattern: config.custom_pattern,
             ignore_case: Some(config.ignore_case),
             optional_colon: Some(config.optional_colon),
@@ -119,7 +119,7 @@ mod tests {
         );
         assert!(config.ignore_case);
         assert!(config.optional_colon);
-        assert!(!config.no_color);
+        assert_eq!(config.color, ColorMode::Auto);
     }
 
     #[test]
@@ -142,7 +142,7 @@ mod tests {
         assert!(config.include.is_empty());
         assert!(config.exclude.is_empty());
         assert!(config.format.is_none());
-        assert!(!config.no_color);
+        assert_eq!(config.color, ColorMode::Auto);
         assert!(config.custom_pattern.is_none());
         assert!(!config.ignore_case);
         assert!(!config.optional_colon);

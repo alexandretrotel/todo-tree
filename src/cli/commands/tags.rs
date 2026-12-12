@@ -43,7 +43,8 @@ pub fn run(args: &TagsArgs, global: &GlobalOptions) -> Result<Outcome> {
         write_tags(&target, &config.tags)?;
         "Tags reset to defaults".to_string()
     } else {
-        print_tags(&config, args.format, global.quiet).map_err(Error::Output)?;
+        let colored = stdout_colored(global.color.unwrap_or(config.color));
+        print_tags(&config, args.format, colored, global.quiet).map_err(Error::Output)?;
         return Ok(Outcome::Clean);
     };
 
@@ -63,7 +64,12 @@ fn write_tags(target: &Path, tags: &[String]) -> Result<()> {
     config::write_file(&layer, target)
 }
 
-fn print_tags(config: &Config, format: Option<ReportFormat>, quiet: bool) -> io::Result<()> {
+fn print_tags(
+    config: &Config,
+    format: Option<ReportFormat>,
+    colored: bool,
+    quiet: bool,
+) -> io::Result<()> {
     let mut stdout = io::stdout().lock();
     if format == Some(ReportFormat::Json) {
         let json = TagsJson {
@@ -72,7 +78,6 @@ fn print_tags(config: &Config, format: Option<ReportFormat>, quiet: bool) -> io:
         };
         return render::write_json(&mut stdout, &json);
     }
-    let colored = stdout_colored(config.no_color);
     if !quiet {
         let heading = paint("Configured tags", Style::new().bold(), colored);
         writeln!(stdout, "{heading}")?;

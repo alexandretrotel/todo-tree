@@ -4,6 +4,7 @@ mod exit;
 mod settings;
 mod suggest;
 
+use crate::domain::ColorMode;
 use crate::error::{Error, Result};
 use crate::render::{AnsiColor, paint};
 use anstream::stream::RawStream;
@@ -24,7 +25,7 @@ pub fn main(bin_name: &'static str) -> ! {
     let cli = Cli::parse();
     let command = cli.command.unwrap_or(Command::Scan(ScanArgs::default()));
     let result = run(command, &cli.global, bin_name);
-    let colored = colored(cli.global.no_color, &io::stderr());
+    let colored = colored(cli.global.color.unwrap_or_default(), &io::stderr());
     match &result {
         Ok(Outcome::Clean) => {}
         Ok(Outcome::FailOn(message)) => eprintln!("{} {message}", error_label(colored)),
@@ -38,8 +39,8 @@ pub fn main(bin_name: &'static str) -> ! {
     std::process::exit(exit_code(&result));
 }
 
-pub fn stdout_colored(no_color: bool) -> bool {
-    colored(no_color, &io::stdout())
+pub fn stdout_colored(mode: ColorMode) -> bool {
+    colored(mode, &io::stdout())
 }
 
 fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Result<Outcome> {
@@ -74,6 +75,10 @@ fn error_label(colored: bool) -> String {
     paint("error:", AnsiColor::Red.on_default().bold(), colored)
 }
 
-fn colored<S: RawStream>(no_color: bool, stream: &S) -> bool {
-    !no_color && AutoStream::choice(stream) != ColorChoice::Never
+fn colored<S: RawStream>(mode: ColorMode, stream: &S) -> bool {
+    match mode {
+        ColorMode::Auto => AutoStream::choice(stream) != ColorChoice::Never,
+        ColorMode::Always => true,
+        ColorMode::Never => false,
+    }
 }

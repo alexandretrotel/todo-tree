@@ -1,6 +1,6 @@
 ---
 source: tests/it/formats.rs
-expression: "format!(\"{colored}=== --no-color\\n{plain}\").replace('\\x1b', \"\\\\e\")"
+expression: "format!(\"{colored}=== --color never\\n{plain}\").replace('\\x1b', \"\\\\e\")"
 ---
 exit: 0
 --- stdout
@@ -10,7 +10,7 @@ exit: 0
 \e[1mFound 1 TODO item in 1 file (1 file scanned in [duration])\e[0m
   \e[1m\e[31mFIXME\e[0m: 1
 --- stderr
-=== --no-color
+=== --color never
 exit: 0
 --- stdout
 └── a.rs (1)

@@ -1,4 +1,4 @@
-use crate::domain::{OutputFormat, SortOrder};
+use crate::domain::{ColorMode, OutputFormat, SortOrder};
 use clap::{ArgGroup, Args, Parser, Subcommand, ValueHint};
 use clap_complete::Shell;
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ Examples:\n\
   tt                                    Scan the current directory\n\
   tt scan ./src --tags TODO,FIXME       Scan for specific tags only\n\
   tt scan --tags BUG                    List only BUG items\n\
-  tt stats --no-color                   Summary counts, no color"
+  tt stats --color never                Summary counts, no color"
 )]
 pub struct Cli {
     #[command(flatten)]
@@ -31,9 +31,10 @@ pub struct GlobalOptions {
     #[arg(
         long,
         global = true,
-        help = "Disable colored output (also set by a non-empty NO_COLOR)"
+        value_name = "WHEN",
+        help = "When to use colors and hyperlinks [default: auto]"
     )]
-    pub no_color: bool,
+    pub color: Option<ColorMode>,
 
     #[arg(
         short,

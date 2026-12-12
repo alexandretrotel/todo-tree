@@ -76,7 +76,7 @@ fn non_utf8_and_binary_files() {
 }
 
 #[test]
-fn force_color_and_no_color_flag() {
+fn force_color_and_color_never() {
     let project = Project::new().file("a.rs", "// FIXME: colored\n");
     let mut colored = project.cmd();
     colored.env_remove("NO_COLOR").env("CLICOLOR_FORCE", "1");
@@ -84,8 +84,8 @@ fn force_color_and_no_color_flag() {
     plain
         .env_remove("NO_COLOR")
         .env("CLICOLOR_FORCE", "1")
-        .arg("--no-color");
+        .args(["--color", "never"]);
     let colored = project.render(colored.args(["scan"]));
     let plain = project.render(plain.args(["scan"]));
-    assert_cli_snapshot!(format!("{colored}=== --no-color\n{plain}").replace('\x1b', "\\e"));
+    assert_cli_snapshot!(format!("{colored}=== --color never\n{plain}").replace('\x1b', "\\e"));
 }

@@ -27,6 +27,18 @@ pub enum OutputFormat {
     Sarif,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum ColorMode {
+    #[default]
+    #[value(help = "Color when writing to a terminal (honors NO_COLOR and CLICOLOR_FORCE)")]
+    Auto,
+    #[value(help = "Always color")]
+    Always,
+    #[value(help = "Never color")]
+    Never,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Report {
     pub files_scanned: usize,

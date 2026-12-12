@@ -36,7 +36,7 @@ impl Settings {
             include: select.include.clone(),
             exclude: select.exclude.clone(),
             format: output.format,
-            no_color: global.no_color.then_some(true),
+            color: global.color,
             ignore_case: select.ignore_case.then_some(true),
             optional_colon: select.optional_colon.then_some(true),
             hidden: select.hidden.then_some(true),
@@ -87,7 +87,7 @@ impl Settings {
             format,
             repo_root: repo.as_ref().map(|repo| repo.root().to_path_buf()),
             human: HumanOptions {
-                colored: super::stdout_colored(config.no_color),
+                colored: super::stdout_colored(config.color),
                 show_summary: !global.quiet,
                 group_by_tag: output.group_by_tag,
             },

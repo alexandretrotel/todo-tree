@@ -29,7 +29,7 @@ Created configuration file: .todorc.json
   ],
   "include": [],
   "exclude": [],
-  "no_color": false,
+  "color": "auto",
   "ignore_case": false,
   "optional_colon": false,
   "hidden": false,

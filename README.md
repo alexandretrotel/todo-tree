@@ -32,7 +32,7 @@ tt man                          # man page
 Scans respect `.gitignore`. Two flags control the output:
 
 - `--format` picks the shape: `tree` (default), `json` or `sarif`. `stats` and `tags` take `--format text|json`.
-- `--no-color` (or a non-empty `NO_COLOR`) turns off colors and hyperlinks.
+- `--color never` (or a non-empty `NO_COLOR`) turns off colors and hyperlinks. `--color always` forces them.
 
 `--group-by-tag` needs the tree format and is an error with any other. Use `-q` to print only results.
 
@@ -51,7 +51,7 @@ Run `tt init` or add a `.todorc.json`:
   "tags": ["TODO", "FIXME", "BUG", "NOTE", "HACK", "WARN", "PERF"],
   "include": ["*.rs", "*.ts"],
   "exclude": ["target/**", "node_modules/**"],
-  "no_color": false,
+  "color": "auto",
   "ignore_case": false,
   "optional_colon": false,
   "hidden": false,

@@ -1,4 +1,4 @@
-use crate::domain::OutputFormat;
+use crate::domain::{ColorMode, OutputFormat};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -13,7 +13,7 @@ pub struct Layer {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub no_color: Option<bool>,
+    pub color: Option<ColorMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_pattern: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -41,7 +41,7 @@ impl Layer {
                 (base, extra) => extra.or(base),
             },
             format: over.format.or(self.format),
-            no_color: over.no_color.or(self.no_color),
+            color: over.color.or(self.color),
             custom_pattern: over.custom_pattern.or(self.custom_pattern),
             ignore_case: over.ignore_case.or(self.ignore_case),
             optional_colon: over.optional_colon.or(self.optional_colon),

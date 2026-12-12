@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `-e` for `--exclude` is now `-E`.
   - `--depth` is renamed `--max-depth` (still `-d`).
   - `--follow-links` is renamed `--follow` (`-L`).
+  - `--no-color` and the `no_color` config key are replaced by `--color <auto|always|never>` and `"color"`. `NO_COLOR` and `CLICOLOR_FORCE` still apply in `auto`.
 - `--no-require-colon` and the `require_colon` config key are replaced by `--optional-colon` and `optional_colon` (default `false`). Replace `"require_colon": false` with `"optional_colon": true`.
 - Exit codes follow the lint-tool convention: `0` when nothing matched `--fail-on`, `1` when `--fail-on` matched, `2` for any error (usage, config, I/O or git). Before, `--fail-on` exited `5`, config errors `3`, I/O errors `4`, and other errors `1`.
 - Config is a single JSON file: the nearest `.todorc.json`, or the file given with `--config`. CLI flags override it, and nothing else is read, so a scan gives the same result on every machine.
@@ -38,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `hidden`, `follow` and `max_depth` config keys, matching `--hidden`, `--follow` and `--max-depth`.
 - `-H` as a short form of `--hidden`.
+
+### Fixed
+
+- `tags` honors `--color`. It used to read only the config file.
 
 ### Changed
 
