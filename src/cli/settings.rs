@@ -69,7 +69,7 @@ impl Settings {
             ScanOptions {
                 include: config.include,
                 exclude: config.exclude,
-                max_depth: select.depth.unwrap_or(0),
+                max_depth: select.depth,
                 follow_links: select.follow_links,
                 hidden: select.hidden,
             },

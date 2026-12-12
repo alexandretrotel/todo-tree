@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub struct ScanOptions {
     pub include: Vec<String>,
     pub exclude: Vec<String>,
-    pub max_depth: usize,
+    pub max_depth: Option<usize>,
     pub follow_links: bool,
     pub hidden: bool,
 }
@@ -39,7 +39,7 @@ impl FileFilter {
             .hidden(!self.options.hidden)
             .filter_entry(|entry| entry.file_name() != ".git")
             .follow_links(self.options.follow_links)
-            .max_depth((self.options.max_depth > 0).then_some(self.options.max_depth));
+            .max_depth(self.options.max_depth);
         if let Some(overrides) = &self.overrides {
             builder.overrides(overrides.clone());
         }

@@ -78,7 +78,7 @@ mod tests {
     #[test]
     fn default_options_have_no_limits() {
         let options = ScanOptions::default();
-        assert_eq!(options.max_depth, 0);
+        assert_eq!(options.max_depth, None);
         assert!(!options.hidden);
         assert!(!options.follow_links);
         assert!(options.include.is_empty());
@@ -200,7 +200,7 @@ mod tests {
         fs::write(nested.join("deep.rs"), "// TODO: deep\n").unwrap();
 
         let options = ScanOptions {
-            max_depth: 1,
+            max_depth: Some(1),
             ..Default::default()
         };
         let result = scanner(dir, options).map(|s| s.scan()).unwrap();
