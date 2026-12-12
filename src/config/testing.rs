@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-static XDG_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub fn set_env(key: &str, value: Option<&std::ffi::OsStr>) {
     unsafe {
@@ -13,7 +13,7 @@ pub fn set_env(key: &str, value: Option<&std::ffi::OsStr>) {
 }
 
 pub fn with_xdg<T>(value: Option<&Path>, f: impl FnOnce() -> T) -> T {
-    let _lock = XDG_ENV_LOCK.lock().unwrap();
+    let _lock = ENV_LOCK.lock().unwrap();
     let previous = std::env::var_os("XDG_CONFIG_HOME");
     set_env("XDG_CONFIG_HOME", value.map(Path::as_os_str));
     let result = f();

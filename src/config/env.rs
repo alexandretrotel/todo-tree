@@ -20,10 +20,8 @@ impl Layer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::testing::set_env;
+    use crate::config::testing::{ENV_LOCK, set_env};
     use crate::domain::OutputFormat;
-
-    static TODO_TREE_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn clear_todo_tree_env() {
         for var in [
@@ -41,7 +39,7 @@ mod tests {
 
     #[test]
     fn apply_env_overrides_applies_every_recognized_var() {
-        let _lock = TODO_TREE_ENV_LOCK.lock().unwrap();
+        let _lock = ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
         set_env("TODO_TREE_TAGS", Some("CUSTOM, OTHER".as_ref()));
@@ -68,7 +66,7 @@ mod tests {
 
     #[test]
     fn apply_env_overrides_rejects_an_unknown_format() {
-        let _lock = TODO_TREE_ENV_LOCK.lock().unwrap();
+        let _lock = ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
         set_env("TODO_TREE_FORMAT", Some("yaml".as_ref()));
@@ -80,7 +78,7 @@ mod tests {
 
     #[test]
     fn apply_env_overrides_is_a_no_op_when_unset() {
-        let _lock = TODO_TREE_ENV_LOCK.lock().unwrap();
+        let _lock = ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
         assert_eq!(Layer::from_env().unwrap(), Layer::default());
