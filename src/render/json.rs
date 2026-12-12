@@ -1,4 +1,3 @@
-use super::summary::SummaryJson;
 use crate::domain::{Item, Report};
 use serde::Serialize;
 use std::io::{self, Write};
@@ -6,7 +5,6 @@ use std::io::{self, Write};
 #[derive(Debug, Serialize)]
 pub struct JsonOutput<'a> {
     pub files: Vec<JsonFileEntry<'a>>,
-    pub summary: SummaryJson,
 }
 
 impl<'a> JsonOutput<'a> {
@@ -19,10 +17,7 @@ impl<'a> JsonOutput<'a> {
             })
             .collect();
         files.sort_by(|a, b| a.path.cmp(&b.path));
-        Self {
-            files,
-            summary: SummaryJson::from(&result.summary()),
-        }
+        Self { files }
     }
 }
 
@@ -49,7 +44,7 @@ mod tests {
     }
 
     #[test]
-    fn from_scan_result_maps_items_and_summary() {
+    fn from_scan_result_maps_items() {
         let mut result = Report::default();
         result.add_file(
             PathBuf::from("a.rs"),
@@ -60,7 +55,6 @@ mod tests {
 
         assert_eq!(output.files.len(), 1);
         assert_eq!(output.files[0].items.len(), 2);
-        assert_eq!(output.summary.total_count, 2);
         let with_author = output.files[0]
             .items
             .iter()
@@ -79,7 +73,7 @@ mod tests {
         let output = String::from_utf8(buf).unwrap();
 
         let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
-        assert_eq!(parsed["summary"]["total_count"], 1);
+        assert!(parsed.get("summary").is_none());
         assert_eq!(parsed["files"][0]["path"], "a.rs");
     }
 }
