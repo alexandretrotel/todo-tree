@@ -57,15 +57,31 @@ impl Config {
     }
 
     pub fn apply(self, layer: Layer) -> Self {
+        let merged = Layer::from(self).merge(layer);
         Self {
-            tags: layer.tags.unwrap_or(self.tags),
-            include: layer.include.unwrap_or(self.include),
-            exclude: [self.exclude, layer.exclude.unwrap_or_default()].concat(),
-            format: layer.format.or(self.format),
-            no_color: layer.no_color.unwrap_or(self.no_color),
-            custom_pattern: layer.custom_pattern.or(self.custom_pattern),
-            ignore_case: layer.ignore_case.unwrap_or(self.ignore_case),
-            require_colon: layer.require_colon.unwrap_or(self.require_colon),
+            tags: merged.tags.unwrap_or_default(),
+            include: merged.include.unwrap_or_default(),
+            exclude: merged.exclude.unwrap_or_default(),
+            format: merged.format,
+            no_color: merged.no_color.unwrap_or_default(),
+            custom_pattern: merged.custom_pattern,
+            ignore_case: merged.ignore_case.unwrap_or_default(),
+            require_colon: merged.require_colon.unwrap_or_default(),
+        }
+    }
+}
+
+impl From<Config> for Layer {
+    fn from(config: Config) -> Self {
+        Self {
+            tags: Some(config.tags),
+            include: Some(config.include),
+            exclude: Some(config.exclude),
+            format: config.format,
+            no_color: Some(config.no_color),
+            custom_pattern: config.custom_pattern,
+            ignore_case: Some(config.ignore_case),
+            require_colon: Some(config.require_colon),
         }
     }
 }
