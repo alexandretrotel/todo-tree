@@ -1,4 +1,4 @@
-use super::{Config, Layer};
+use super::Layer;
 use crate::error::{Error, Result};
 use figment::Figment;
 use figment::providers::{Format, Json, Toml};
@@ -56,19 +56,9 @@ impl Layer {
             source: Box::new(source),
         })
     }
-
-    pub fn write_file(&self, path: &Path) -> Result<()> {
-        write_file(self, path)
-    }
 }
 
-impl Config {
-    pub fn write_file(&self, path: &Path) -> Result<()> {
-        write_file(self, path)
-    }
-}
-
-fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
+pub fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
     let content = match ConfigFormat::from_extension(path) {
         Some(ConfigFormat::Toml) => toml::to_string_pretty(value).map_err(|e| e.to_string()),
         _ => serde_json::to_string_pretty(value).map_err(|e| e.to_string()),
@@ -83,6 +73,7 @@ fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Config;
     use crate::config::testing::temp_path;
     use crate::domain::OutputFormat;
     use std::fs;
@@ -175,7 +166,7 @@ mod tests {
     #[test]
     fn write_file_omits_an_unset_format() {
         let path = temp_path("no_format").with_extension("toml");
-        Config::default().write_file(&path).unwrap();
+        write_file(&Config::default(), &path).unwrap();
         let content = fs::read_to_string(&path).unwrap();
         let _ = fs::remove_file(&path);
 
@@ -190,7 +181,7 @@ mod tests {
             ..Config::default()
         };
 
-        config.write_file(&path).unwrap();
+        write_file(&config, &path).unwrap();
         let loaded = Layer::read_file(&path).unwrap();
         let _ = fs::remove_file(&path);
 
@@ -202,7 +193,7 @@ mod tests {
         let path = temp_path("save_json").with_extension("json");
         let config = Config::default();
 
-        config.write_file(&path).unwrap();
+        write_file(&config, &path).unwrap();
         let content = fs::read_to_string(&path).unwrap();
         let _ = fs::remove_file(&path);
 

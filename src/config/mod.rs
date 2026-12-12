@@ -7,7 +7,7 @@ mod layer;
 mod testing;
 
 pub use discover::local_target;
-pub use file::ConfigFormat;
+pub use file::{ConfigFormat, write_file};
 pub use layer::Layer;
 
 use crate::domain::{OutputFormat, default_tag_names};

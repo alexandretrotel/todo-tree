@@ -77,5 +77,5 @@ fn write_tags(target: &Path, tags: &[String]) -> Result<()> {
         Layer::default()
     };
     layer.tags = Some(tags.to_vec());
-    layer.write_file(target)
+    config::write_file(&layer, target)
 }

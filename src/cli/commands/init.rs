@@ -1,6 +1,6 @@
 use crate::cli::args::{GlobalOptions, InitArgs};
 use crate::cli::exit::Outcome;
-use crate::config::Config;
+use crate::config::{self, Config};
 use crate::error::{Error, Result};
 use dialoguer::Confirm;
 use std::io::IsTerminal;
@@ -15,8 +15,7 @@ pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
         return Ok(Outcome::Clean);
     }
 
-    let config = Config::default();
-    config.write_file(&path)?;
+    config::write_file(&Config::default(), &path)?;
 
     if global.quiet {
         return Ok(Outcome::Clean);
