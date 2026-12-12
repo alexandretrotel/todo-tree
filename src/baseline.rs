@@ -11,10 +11,7 @@ pub struct Baseline {
 
 impl Baseline {
     pub fn load(path: &Path) -> Result<Self> {
-        let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
-            path: path.to_path_buf(),
-            source,
-        })?;
+        let content = std::fs::read_to_string(path).map_err(Error::read(path))?;
         Self::parse(&content).map_err(|source| Error::Baseline {
             path: path.to_path_buf(),
             source,

@@ -23,10 +23,7 @@ pub struct FileFilter {
 
 impl FileFilter {
     pub fn new(root: &Path, options: ScanOptions) -> Result<Self> {
-        let root = root.canonicalize().map_err(|source| Error::Read {
-            path: root.to_path_buf(),
-            source,
-        })?;
+        let root = root.canonicalize().map_err(Error::read(root))?;
         let overrides = build_overrides(&root, &options.include, &options.exclude)?;
         let gitignore = root_gitignore(&root);
         Ok(Self {

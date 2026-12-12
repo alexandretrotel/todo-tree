@@ -37,10 +37,7 @@ fn repo_root(path: &Path) -> Result<PathBuf> {
         })?;
     PathBuf::from(out.trim())
         .canonicalize()
-        .map_err(|source| Error::Read {
-            path: path.to_path_buf(),
-            source,
-        })
+        .map_err(Error::read(path))
 }
 
 fn run(dir: &Path, args: &[&str]) -> Result<String> {

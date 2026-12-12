@@ -5,10 +5,7 @@ use std::path::Path;
 
 impl Layer {
     pub fn read_file(path: &Path) -> Result<Self> {
-        let content = std::fs::read_to_string(path).map_err(|source| Error::Read {
-            path: path.to_path_buf(),
-            source,
-        })?;
+        let content = std::fs::read_to_string(path).map_err(Error::read(path))?;
         serde_json::from_str(&content).map_err(|source| Error::Config {
             path: path.to_path_buf(),
             source,
@@ -18,10 +15,7 @@ impl Layer {
 
 pub fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
     let content = serde_json::to_string_pretty(value).map_err(Error::SerializeConfig)?;
-    std::fs::write(path, content).map_err(|source| Error::Write {
-        path: path.to_path_buf(),
-        source,
-    })
+    std::fs::write(path, content).map_err(Error::write(path))
 }
 
 #[cfg(test)]
