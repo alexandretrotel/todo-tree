@@ -1,7 +1,7 @@
 use super::{Priority, Tag};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Item {
     pub tag: Tag,
     pub message: String,
@@ -10,11 +10,11 @@ pub struct Item {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
     pub priority: Priority,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub blame: Option<Blame>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 pub struct Blame {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
@@ -24,7 +24,7 @@ pub struct Blame {
     pub timestamp: Option<UnixTime>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct UnixTime(pub i64);
 
