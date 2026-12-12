@@ -11,7 +11,7 @@ use std::path::PathBuf;
     about = "A CLI tool to find and display TODO-style comments in your codebase",
     long_about = "A CLI tool to find and display TODO-style comments in your codebase\n\
 \n\
-\x1b[1m\x1b[4mExamples:\x1b[0m\n\
+Examples:\n\
   tt                                    Scan the current directory\n\
   tt scan ./src --tags TODO,FIXME       Scan for specific tags only\n\
   tt scan --tags BUG                    List only BUG items\n\
