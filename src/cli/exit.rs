@@ -1,5 +1,6 @@
 use crate::domain::Report;
 use crate::error::{Error, Result};
+use crate::render::plural;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExitCode {
@@ -49,8 +50,8 @@ impl Outcome {
             return None;
         };
         Some(format!(
-            "found {count} {} matching --fail-on {}",
-            if *count == 1 { "item" } else { "items" },
+            "found {} matching --fail-on {}",
+            plural(*count, "item"),
             tags.join(",")
         ))
     }
@@ -65,17 +66,7 @@ fn for_error(error: &Error) -> ExitCode {
         | Error::CurrentDir(_)
         | Error::Output(_)
         | Error::Prompt(_) => ExitCode::Io,
-        Error::Usage(_)
-        | Error::SerializeConfig(_)
-        | Error::Baseline { .. }
-        | Error::Glob { .. }
-        | Error::GlobMatcher(_)
-        | Error::GitUnavailable(_)
-        | Error::GitCommand { .. }
-        | Error::GitRepoNotFound { .. }
-        | Error::GitMergeBaseNotFound { .. }
-        | Error::WatchStart(_)
-        | Error::Watch { .. } => ExitCode::General,
+        _ => ExitCode::General,
     }
 }
 

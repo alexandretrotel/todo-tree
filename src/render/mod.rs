@@ -6,7 +6,7 @@ mod style;
 mod tree;
 
 pub use anstyle::{AnsiColor, Style};
-pub use style::{paint, tag_style};
+pub use style::{paint, plural, tag_style};
 
 use crate::domain::{OutputFormat, Report};
 use serde::Serialize;
