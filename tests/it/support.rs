@@ -138,7 +138,13 @@ impl Project {
             .replace(&canonical.display().to_string(), "[ROOT]")
             .replace(&self.path().display().to_string(), "[ROOT]");
         if cfg!(windows) {
-            text.replace(r"\\", "/").replace('\\', "/")
+            text.replace(r"\\", "/")
+                .replace('\\', "/")
+                .replace("tt.exe", "tt")
+                .replace(
+                    "The system cannot find the file specified.",
+                    "No such file or directory",
+                )
         } else {
             text
         }
