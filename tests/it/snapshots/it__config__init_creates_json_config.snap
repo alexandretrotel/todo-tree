@@ -5,13 +5,6 @@ expression: "format!(\"{output}=== .todorc.json\\n{}\", project.read(\".todorc.j
 exit: 0
 --- stdout
 Created configuration file: .todorc.json
-
-You can customize the following settings:
-  - tags: List of tags to search for
-  - include: File patterns to include
-  - exclude: File patterns to exclude
-  - format: Default output format (tree, json or sarif)
-  - no_color: Disable colored output
 --- stderr
 === .todorc.json
 {
