@@ -78,11 +78,6 @@ fn since_outside_repo_exits_1() {
 }
 
 #[test]
-fn watch_sarif_exits_1() {
-    assert_cli_snapshot!(Project::sample().run(&["watch", "--format", "sarif"]));
-}
-
-#[test]
 fn usage_error_exits_2() {
     assert_cli_snapshot!(Project::new().run(&["scan", "--nope"]));
 }

@@ -111,10 +111,6 @@ impl Settings {
         })
     }
 
-    pub fn filter(&self) -> &FileFilter {
-        self.scanner.filter()
-    }
-
     pub fn scan(&self) -> Result<Report> {
         let mut report = scan_with_progress(&self.scanner, &self.root, show_progress(self.quiet));
         if let (Some(since), Some(repo)) = (&self.since, &self.repo) {

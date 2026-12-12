@@ -14,7 +14,6 @@ use std::path::PathBuf;
 \x1b[1m\x1b[4mExamples:\x1b[0m\n\
   tt                                    Scan the current directory\n\
   tt scan ./src --tags TODO,FIXME       Scan for specific tags only\n\
-  tt watch --format json > todos.jsonl  Re-scan on save, streaming JSON\n\
   tt scan --tags BUG                    List only BUG items\n\
   tt stats --no-color                   Summary counts, no color"
 )]
@@ -73,8 +72,6 @@ pub struct GlobalOptions {
 pub enum Command {
     #[command(visible_alias = "s", about = "Scan files and print TODO matches")]
     Scan(ScanArgs),
-    #[command(visible_alias = "w", about = "Watch for file changes and re-scan")]
-    Watch(WatchArgs),
     #[command(visible_alias = "t", about = "Manage configured TODO tags")]
     Tags(TagsArgs),
     #[command(about = "Create a default configuration file")]
@@ -197,20 +194,6 @@ pub struct ScanArgs {
     pub output: OutputArgs,
     #[command(flatten)]
     pub fail_on: FailOnArgs,
-}
-
-#[derive(Args, Debug, Clone)]
-pub struct WatchArgs {
-    #[command(flatten)]
-    pub select: SelectArgs,
-    #[command(flatten)]
-    pub output: OutputArgs,
-    #[arg(
-        long,
-        default_value = "250",
-        help = "Debounce window in milliseconds before re-scanning after a file change"
-    )]
-    pub debounce_ms: u64,
 }
 
 #[derive(Args, Debug, Clone)]

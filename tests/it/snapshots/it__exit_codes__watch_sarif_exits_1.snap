@@ -1,8 +1,0 @@
----
-source: tests/it/exit_codes.rs
-expression: "Project::sample().run(&[\"watch\", \"--format\", \"sarif\"])"
----
-exit: 1
---- stdout
---- stderr
-error: watch does not support the sarif format; use scan --format sarif

@@ -1,7 +1,6 @@
 use crate::error::{Error, Result};
-use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use ignore::WalkBuilder;
 use ignore::overrides::{Override, OverrideBuilder};
-use ignore::{Match, WalkBuilder};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Default)]
@@ -18,19 +17,16 @@ pub struct FileFilter {
     root: PathBuf,
     options: ScanOptions,
     overrides: Option<Override>,
-    gitignore: Gitignore,
 }
 
 impl FileFilter {
     pub fn new(root: &Path, options: ScanOptions) -> Result<Self> {
         let root = root.canonicalize().map_err(Error::read(root))?;
         let overrides = build_overrides(&root, &options.include, &options.exclude)?;
-        let gitignore = root_gitignore(&root);
         Ok(Self {
             root,
             options,
             overrides,
-            gitignore,
         })
     }
 
@@ -49,29 +45,6 @@ impl FileFilter {
             builder.overrides(overrides.clone());
         }
         builder
-    }
-
-    pub fn is_relevant(&self, path: &Path) -> bool {
-        if !path.starts_with(&self.root) {
-            return true;
-        }
-        if !self.options.hidden && is_hidden(&self.root, path) {
-            return false;
-        }
-        let is_dir = path.is_dir();
-        if self
-            .gitignore
-            .matched_path_or_any_parents(path, is_dir)
-            .is_ignore()
-        {
-            return false;
-        }
-        !matches!(
-            self.overrides
-                .as_ref()
-                .map(|overrides| overrides.matched(path, is_dir)),
-            Some(Match::Ignore(_))
-        )
     }
 }
 
@@ -97,22 +70,4 @@ fn build_overrides(
         })?;
     }
     builder.build().map(Some).map_err(Error::GlobMatcher)
-}
-
-fn root_gitignore(root: &Path) -> Gitignore {
-    let mut builder = GitignoreBuilder::new(root);
-    builder.add(root.join(".gitignore"));
-    builder.build().unwrap_or_else(|_| Gitignore::empty())
-}
-
-fn is_hidden(root: &Path, path: &Path) -> bool {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .components()
-        .any(|component| {
-            component
-                .as_os_str()
-                .to_str()
-                .is_some_and(|name| name.starts_with('.'))
-        })
 }

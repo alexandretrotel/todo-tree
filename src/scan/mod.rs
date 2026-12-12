@@ -21,10 +21,6 @@ impl Scanner {
         Self { matcher, filter }
     }
 
-    pub fn filter(&self) -> &FileFilter {
-        &self.filter
-    }
-
     pub fn scan(&self) -> Report {
         let start = Instant::now();
         let base = dir_of(self.filter.root());

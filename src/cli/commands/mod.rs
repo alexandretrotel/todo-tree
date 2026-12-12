@@ -4,4 +4,3 @@ pub mod man;
 pub mod scan;
 pub mod stats;
 pub mod tags;
-pub mod watch;
