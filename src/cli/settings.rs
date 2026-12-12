@@ -40,7 +40,8 @@ impl Settings {
             ignore_case: select.ignore_case.then_some(true),
             optional_colon: select.optional_colon.then_some(true),
             hidden: select.hidden.then_some(true),
-            follow_symlinks: select.follow_symlinks.then_some(true),
+            follow: select.follow.then_some(true),
+            max_depth: select.max_depth,
             ..Layer::default()
         });
         if !global.quiet {
@@ -71,8 +72,8 @@ impl Settings {
             ScanOptions {
                 include: config.include,
                 exclude: config.exclude,
-                max_depth: select.depth,
-                follow_symlinks: config.follow_symlinks,
+                max_depth: config.max_depth,
+                follow: config.follow,
                 hidden: config.hidden,
             },
         )?;

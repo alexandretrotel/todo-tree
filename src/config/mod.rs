@@ -22,7 +22,9 @@ pub struct Config {
     pub ignore_case: bool,
     pub optional_colon: bool,
     pub hidden: bool,
-    pub follow_symlinks: bool,
+    pub follow: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_depth: Option<usize>,
 }
 
 impl Default for Config {
@@ -37,7 +39,8 @@ impl Default for Config {
             ignore_case: false,
             optional_colon: false,
             hidden: false,
-            follow_symlinks: false,
+            follow: false,
+            max_depth: None,
         }
     }
 }
@@ -66,7 +69,8 @@ impl Config {
             ignore_case: merged.ignore_case.unwrap_or_default(),
             optional_colon: merged.optional_colon.unwrap_or_default(),
             hidden: merged.hidden.unwrap_or_default(),
-            follow_symlinks: merged.follow_symlinks.unwrap_or_default(),
+            follow: merged.follow.unwrap_or_default(),
+            max_depth: merged.max_depth,
         }
     }
 }
@@ -83,7 +87,8 @@ impl From<Config> for Layer {
             ignore_case: Some(config.ignore_case),
             optional_colon: Some(config.optional_colon),
             hidden: Some(config.hidden),
-            follow_symlinks: Some(config.follow_symlinks),
+            follow: Some(config.follow),
+            max_depth: config.max_depth,
         }
     }
 }
@@ -142,6 +147,7 @@ mod tests {
         assert!(!config.ignore_case);
         assert!(!config.optional_colon);
         assert!(!config.hidden);
-        assert!(!config.follow_symlinks);
+        assert!(!config.follow);
+        assert!(config.max_depth.is_none());
     }
 }

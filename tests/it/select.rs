@@ -18,12 +18,12 @@ fn include_and_exclude() {
 }
 
 #[test]
-fn depth() {
-    assert_cli_snapshot!(
-        Project::sample()
-            .file("top.rs", "// TODO: top\n")
-            .run(&["scan", "--depth", "1"])
-    );
+fn max_depth() {
+    assert_cli_snapshot!(Project::sample().file("top.rs", "// TODO: top\n").run(&[
+        "scan",
+        "--max-depth",
+        "1"
+    ]));
 }
 
 #[test]

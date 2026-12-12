@@ -23,7 +23,9 @@ pub struct Layer {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub follow_symlinks: Option<bool>,
+    pub follow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_depth: Option<usize>,
 }
 
 impl Layer {
@@ -44,7 +46,8 @@ impl Layer {
             ignore_case: over.ignore_case.or(self.ignore_case),
             optional_colon: over.optional_colon.or(self.optional_colon),
             hidden: over.hidden.or(self.hidden),
-            follow_symlinks: over.follow_symlinks.or(self.follow_symlinks),
+            follow: over.follow.or(self.follow),
+            max_depth: over.max_depth.or(self.max_depth),
         }
     }
 }

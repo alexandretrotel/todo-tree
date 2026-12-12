@@ -33,5 +33,5 @@ Created configuration file: .todorc.json
   "ignore_case": false,
   "optional_colon": false,
   "hidden": false,
-  "follow_symlinks": false
+  "follow": false
 }

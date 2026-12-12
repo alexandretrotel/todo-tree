@@ -55,7 +55,8 @@ Run `tt init` or add a `.todorc.json`:
   "ignore_case": false,
   "optional_colon": false,
   "hidden": false,
-  "follow_symlinks": false
+  "follow": false,
+  "max_depth": 3
 }
 ```
 

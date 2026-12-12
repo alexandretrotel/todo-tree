@@ -86,14 +86,13 @@ pub struct SelectArgs {
     )]
     pub tags: Option<Vec<String>>,
     #[arg(
-        short,
         long,
         value_delimiter = ',',
         help = "File patterns to include (glob patterns, comma-separated)"
     )]
     pub include: Option<Vec<String>>,
     #[arg(
-        short,
+        short = 'E',
         long,
         value_delimiter = ',',
         help = "File patterns to exclude (glob patterns, comma-separated)"
@@ -113,19 +112,20 @@ pub struct SelectArgs {
     )]
     pub baseline: Option<PathBuf>,
     #[arg(
-        short,
+        short = 'd',
         long,
         help = "Maximum directory depth to scan [default: unlimited]"
     )]
-    pub depth: Option<usize>,
+    pub max_depth: Option<usize>,
     #[arg(short = 'L', long, help = "Follow symlinks when scanning")]
-    pub follow_symlinks: bool,
+    pub follow: bool,
     #[arg(
+        short = 'H',
         long,
         help = "Include hidden files and directories (.git is always skipped)"
     )]
     pub hidden: bool,
-    #[arg(long, help = "Ignore case when matching tags")]
+    #[arg(short = 'i', long, help = "Ignore case when matching tags")]
     pub ignore_case: bool,
     #[arg(long, help = "Also match tags without a trailing colon")]
     pub optional_colon: bool,

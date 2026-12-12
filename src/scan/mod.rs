@@ -80,7 +80,7 @@ mod tests {
         let options = ScanOptions::default();
         assert_eq!(options.max_depth, None);
         assert!(!options.hidden);
-        assert!(!options.follow_symlinks);
+        assert!(!options.follow);
         assert!(options.include.is_empty());
         assert!(options.exclude.is_empty());
     }
