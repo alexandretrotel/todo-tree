@@ -18,7 +18,7 @@ jobs:
 
       - name: Run Todo Tree
         id: todos
-        uses: alexandretrotel/todo-tree-action@v3
+        uses: alexandretrotel/todo-tree-action@v4
         with:
           sarif: true
 
