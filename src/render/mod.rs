@@ -1,10 +1,9 @@
-pub mod stats;
+pub mod summary;
 pub mod tags;
 
 mod json;
 mod sarif;
 mod style;
-mod summary;
 mod tree;
 
 pub use style::paint;
@@ -75,7 +74,7 @@ impl Printer {
 
         if self.options.human.show_summary && self.options.format == OutputFormat::Tree {
             writeln!(writer)?;
-            summary::write(writer, result, &self.options)?;
+            summary::write_footer(writer, &result.summary(), &self.options)?;
         }
 
         Ok(())

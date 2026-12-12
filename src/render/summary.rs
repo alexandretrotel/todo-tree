@@ -1,11 +1,18 @@
-use super::style::{format_duration, paint, plural, styled_tag};
-use crate::domain::Report;
-use crate::render::PrintOptions;
+use super::PrintOptions;
+use super::style::{format_duration, paint, plural, priority_color, styled_tag};
+use crate::domain::{Priority, Summary};
 use owo_colors::Style;
+use serde::Serialize;
+use std::collections::BTreeMap;
 use std::io::{self, Write};
 
-pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) -> io::Result<()> {
-    let summary = result.summary();
+const BAR_WIDTH: usize = 20;
+
+pub fn write_footer<W: Write>(
+    writer: &mut W,
+    summary: &Summary,
+    options: &PrintOptions,
+) -> io::Result<()> {
     let summary_line = format!(
         "Found {} in {} ({} scanned in {})",
         plural(summary.total_count, "TODO item"),
@@ -33,10 +40,98 @@ pub fn write<W: Write>(writer: &mut W, result: &Report, options: &PrintOptions) 
     Ok(())
 }
 
+pub fn write_text<W: Write>(
+    writer: &mut W,
+    summary: &Summary,
+    colored: bool,
+    quiet: bool,
+) -> io::Result<()> {
+    let tags = summary.sorted_tag_counts();
+
+    write_heading(writer, "TODO statistics", colored, quiet)?;
+    writeln!(writer, "  Total items:        {}", summary.total_count)?;
+    writeln!(writer, "  Files with TODOs:   {}", summary.files_with_todos)?;
+    writeln!(writer, "  Files scanned:      {}", summary.files_scanned)?;
+    writeln!(
+        writer,
+        "  Scan time:          {}",
+        format_duration(summary.duration)
+    )?;
+    if summary.files_with_todos > 0 {
+        writeln!(
+            writer,
+            "  Avg items per file: {:.2}",
+            summary.avg_items_per_file()
+        )?;
+    }
+
+    if !tags.is_empty() {
+        if !quiet {
+            writeln!(writer)?;
+        }
+        write_heading(writer, "By tag", colored, quiet)?;
+    }
+
+    for (tag, count) in tags {
+        let percentage = summary.tag_percentage(count);
+        let filled = ((percentage / 100.0) * BAR_WIDTH as f64) as usize;
+        let bar = "█".repeat(filled) + &"░".repeat(BAR_WIDTH - filled);
+        let label = format!("{tag:<8}");
+        let color = priority_color(Priority::from_tag(tag));
+        writeln!(
+            writer,
+            "  {} {count:>4} ({percentage:>5.1}%) {}",
+            paint(&label, Style::new().color(color), colored),
+            paint(&bar, Style::new().dimmed(), colored)
+        )?;
+    }
+
+    Ok(())
+}
+
+pub fn write_json<W: Write>(writer: &mut W, summary: &Summary) -> io::Result<()> {
+    let stats = StatsJson {
+        duration_ms: summary.duration.as_millis(),
+        files_scanned: summary.files_scanned,
+        files_with_todos: summary.files_with_todos,
+        items_per_file: summary.avg_items_per_file(),
+        tag_counts: summary
+            .tag_counts
+            .iter()
+            .map(|(tag, count)| (tag.as_str(), *count))
+            .collect(),
+        total_count: summary.total_count,
+    };
+    let text = serde_json::to_string_pretty(&stats).map_err(io::Error::other)?;
+    writeln!(writer, "{text}")
+}
+
+#[derive(Serialize)]
+struct StatsJson<'a> {
+    duration_ms: u128,
+    files_scanned: usize,
+    files_with_todos: usize,
+    items_per_file: f64,
+    tag_counts: BTreeMap<&'a str, usize>,
+    total_count: usize,
+}
+
+fn write_heading<W: Write>(
+    writer: &mut W,
+    text: &str,
+    colored: bool,
+    quiet: bool,
+) -> io::Result<()> {
+    if quiet {
+        return Ok(());
+    }
+    writeln!(writer, "{}", paint(text, Style::new().bold(), colored))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{Item, item as model_item};
+    use crate::domain::{Item, Report, item as model_item};
     use crate::render::HumanOptions;
     use std::path::PathBuf;
 
@@ -45,7 +140,7 @@ mod tests {
     }
 
     #[test]
-    fn write_uncolored_reports_counts() {
+    fn write_footer_uncolored_reports_counts() {
         let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO"), item("FIXME")]);
 
@@ -57,7 +152,7 @@ mod tests {
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();
-        write(&mut buf, &result, &opts).unwrap();
+        write_footer(&mut buf, &result.summary(), &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 2 TODO items in 1 file ("));
@@ -66,7 +161,7 @@ mod tests {
     }
 
     #[test]
-    fn write_colored_variant() {
+    fn write_footer_colored_variant() {
         let mut result = Report::default();
         result.add_file(PathBuf::from("a.rs"), vec![item("TODO")]);
 
@@ -78,7 +173,7 @@ mod tests {
             ..PrintOptions::default()
         };
         let mut buf = Vec::new();
-        write(&mut buf, &result, &opts).unwrap();
+        write_footer(&mut buf, &result.summary(), &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert!(output.contains("Found 1 TODO item in"));
@@ -86,12 +181,12 @@ mod tests {
     }
 
     #[test]
-    fn write_omits_breakdown_line_when_no_tags() {
+    fn write_footer_omits_breakdown_line_when_no_tags() {
         let result = Report::default();
         let opts = PrintOptions::default();
         let mut buf = Vec::new();
 
-        write(&mut buf, &result, &opts).unwrap();
+        write_footer(&mut buf, &result.summary(), &opts).unwrap();
         let output = String::from_utf8(buf).unwrap();
 
         assert_eq!(output.lines().count(), 1);
