@@ -12,7 +12,7 @@ pub enum ConfigFormat {
 }
 
 impl ConfigFormat {
-    pub fn local_file_name(self) -> &'static str {
+    pub const fn local_file_name(self) -> &'static str {
         match self {
             Self::Json => ".todorc.json",
             Self::Toml => ".todorc.toml",

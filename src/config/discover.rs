@@ -1,13 +1,18 @@
+use super::ConfigFormat;
 use directories::BaseDirs;
 use std::path::{Path, PathBuf};
 
-const LOCAL_CONFIG_NAMES: [&str; 3] = [".todorc", ".todorc.json", ".todorc.toml"];
+const LOCAL_CONFIG_NAMES: [&str; 3] = [
+    ".todorc",
+    ConfigFormat::Json.local_file_name(),
+    ConfigFormat::Toml.local_file_name(),
+];
 const GLOBAL_CONFIG_NAMES: [&str; 2] = ["config.json", "config.toml"];
 
 pub fn local_target(dir: &Path) -> PathBuf {
     dir.ancestors()
         .find_map(local_config)
-        .unwrap_or_else(|| dir.join(".todorc.json"))
+        .unwrap_or_else(|| dir.join(ConfigFormat::Json.local_file_name()))
 }
 
 pub(super) fn files(start: &Path) -> Vec<PathBuf> {
