@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An extensionless `.todorc` is no longer recognized. Rename it to `.todorc.json`.
   - `TODO_TREE_*` environment variables are no longer read. Pass the matching flag instead (`--tags`, `--format`, `--exclude`, ...). `NO_COLOR` still works.
   - List keys (`tags`, `include`, `exclude`) must be JSON arrays. A comma-separated string is an error. Flags must be `true` or `false`.
-- The `flat` output format is removed (`--format flat` and `"format": "flat"`). `tree` is the human format and `json`/`sarif` the machine formats. For one `path:line:col` line per item, use `--group-by-tag`. To script, use `--format json`, for example `tt scan --format json | jq -r '.files[] | .path as $p | .items[] | "\($p):\(.line) [\(.tag)] \(.message)"'`.
+- `--group-by-tag` is replaced by `--group-by <file|tag>` (default `file`).
+- The `flat` output format is removed (`--format flat` and `"format": "flat"`). `tree` is the human format and `json`/`sarif` the machine formats. For one `path:line:col` line per item, use `--group-by tag`. To script, use `--format json`, for example `tt scan --format json | jq -r '.files[] | .path as $p | .items[] | "\($p):\(.line) [\(.tag)] \(.message)"'`.
 
 ### Removed
 
@@ -43,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `tags` honors `--color`. It used to read only the config file.
-- `--group-by-tag` honors `--sort`. It used to always list items in path order.
+- `--group-by tag` honors `--sort`. It used to always list items in path order.
 
 ### Changed
 
@@ -52,7 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scan --format json` and `stats --format json` share one summary shape: `total_count`, `files_with_todos`, `files_scanned`, `items_per_file`, `tag_counts`, `duration_ms`. `scan` gains `items_per_file`, and `stats` lists the keys in that order instead of alphabetically.
 - CI checks for unused dependencies with `cargo-shear` instead of `cargo-machete`.
 - An invalid `.todorc` in a parent directory is now reported as an error instead of being skipped silently, the same as one in the scanned directory.
-- The tree format shows the author before the message (`[L1] TODO: (bob) message`), the same as `--group-by-tag` and the flat format. It used to appear after the tag (`[L1] TODO (bob): message`).
+- The tree format shows the author before the message (`[L1] TODO: (bob) message`), the same as `--group-by tag` and the flat format. It used to appear after the tag (`[L1] TODO (bob): message`).
 
 ## todo-tree-4.0.0
 

@@ -1,4 +1,4 @@
-use crate::domain::{ColorMode, OutputFormat, SortOrder};
+use crate::domain::{ColorMode, GroupBy, OutputFormat, SortOrder};
 use clap::{ArgGroup, Args, Parser, Subcommand, ValueHint};
 use clap_complete::Shell;
 use std::path::PathBuf;
@@ -143,8 +143,12 @@ pub struct OutputArgs {
     pub blame: bool,
     #[arg(long, default_value = "file", help = "Sort order for results")]
     pub sort: SortOrder,
-    #[arg(long, help = "Group output by tag (tree format only)")]
-    pub group_by_tag: bool,
+    #[arg(
+        long,
+        value_enum,
+        help = "Group tree output by file or tag [default: file]"
+    )]
+    pub group_by: Option<GroupBy>,
 }
 
 #[derive(Args, Default)]

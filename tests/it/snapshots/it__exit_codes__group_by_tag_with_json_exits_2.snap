@@ -1,8 +1,8 @@
 ---
 source: tests/it/exit_codes.rs
-expression: "Project::sample().run(&[\"scan\", \"--group-by-tag\", \"--format\", \"json\"])"
+expression: "Project::sample().run(&[\"scan\", \"--group-by\", \"tag\", \"--format\", \"json\"])"
 ---
 exit: 2
 --- stdout
 --- stderr
-error: --group-by-tag only applies to the tree format, but the output format is json
+error: --group-by tag only applies to the tree format, but the output format is json

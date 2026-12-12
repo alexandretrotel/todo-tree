@@ -22,7 +22,7 @@ tt scan ./src --tags TODO,FIXME # scan a directory for specific tags
 tt scan --since main            # only TODOs added or changed since main
 tt scan --blame --sort age      # who added each TODO, oldest first
 tt scan --fail-on FIXME,BUG     # exit with code 1 if any are found
-tt scan --group-by-tag          # group by tag, one line per TODO
+tt scan --group-by tag          # group by tag, one line per TODO
 tt stats                        # statistics
 tt init                         # create a .todorc.json
 tt completions zsh              # shell completions
@@ -34,7 +34,7 @@ Scans respect `.gitignore`. Two flags control the output:
 - `--format` picks the shape: `tree` (default), `json` or `sarif`. `stats` and `tags` take `--format text|json`.
 - `--color never` (or a non-empty `NO_COLOR`) turns off colors and hyperlinks. `--color always` forces them.
 
-`--group-by-tag` needs the tree format and is an error with any other. Use `-q` to print only results.
+`--group-by tag` needs the tree format and is an error with any other. Use `-q` to print only results.
 
 To stop TODOs from piling up in an existing codebase, save a baseline with `tt scan --format json > todo-baseline.json` and run `tt scan --baseline todo-baseline.json --fail-on TODO,FIXME` in CI: only TODOs added after the baseline count.
 

@@ -52,10 +52,10 @@ impl Settings {
         }
 
         let format = config.format.unwrap_or(OutputFormat::Tree);
-        if output.group_by_tag && format != OutputFormat::Tree {
+        if output.group_by == Some(GroupBy::Tag) && format != OutputFormat::Tree {
             let name = format!("{format:?}").to_lowercase();
             return Err(Error::Usage(format!(
-                "--group-by-tag only applies to the tree format, but the output format is {name}"
+                "--group-by tag only applies to the tree format, but the output format is {name}"
             )));
         }
 
@@ -89,11 +89,7 @@ impl Settings {
             human: HumanOptions {
                 colored: super::stdout_colored(config.color),
                 show_summary: !global.quiet,
-                group_by: if output.group_by_tag {
-                    GroupBy::Tag
-                } else {
-                    GroupBy::File
-                },
+                group_by: output.group_by.unwrap_or_default(),
             },
         };
 

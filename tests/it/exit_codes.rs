@@ -55,7 +55,7 @@ fn invalid_glob_exits_2() {
 
 #[test]
 fn group_by_tag_with_json_exits_2() {
-    assert_cli_snapshot!(Project::sample().run(&["scan", "--group-by-tag", "--format", "json"]));
+    assert_cli_snapshot!(Project::sample().run(&["scan", "--group-by", "tag", "--format", "json"]));
 }
 
 #[test]

@@ -13,7 +13,7 @@ fn tree() {
 
 #[test]
 fn tree_group_by_tag() {
-    assert_cli_snapshot!(Project::sample().run(&["scan", "--group-by-tag"]));
+    assert_cli_snapshot!(Project::sample().run(&["scan", "--group-by", "tag"]));
 }
 
 #[test]

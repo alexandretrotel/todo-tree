@@ -19,7 +19,7 @@ pub enum SortOrder {
 #[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     #[default]
-    #[value(help = "File-grouped tree")]
+    #[value(help = "Tree grouped by file or tag")]
     Tree,
     #[value(help = "JSON")]
     Json,
