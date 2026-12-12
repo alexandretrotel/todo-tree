@@ -2,9 +2,9 @@ use crate::cli::args::{GlobalOptions, ReportFormat, TagsArgs};
 use crate::cli::exit::Outcome;
 use crate::cli::suggest::closest_match;
 use crate::config::{self, Config, Layer};
-use crate::domain::{Priority, default_tag_names};
+use crate::domain::default_tag_names;
 use crate::error::{Error, Result};
-use crate::render::{self, paint, priority_color};
+use crate::render::{self, paint, tag_style};
 use owo_colors::Style;
 use serde::Serialize;
 use std::io::{self, Write};
@@ -104,12 +104,7 @@ fn write_text<W: Write>(
         )?;
     }
     for tag in tags {
-        let color = priority_color(Priority::from_tag(tag));
-        writeln!(
-            writer,
-            "  - {}",
-            paint(tag, Style::new().color(color), colored)
-        )?;
+        writeln!(writer, "  - {}", paint(tag, tag_style(tag), colored))?;
     }
     Ok(())
 }

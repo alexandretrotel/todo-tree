@@ -1,6 +1,6 @@
 use super::PrintOptions;
-use super::style::{format_duration, paint, plural, priority_color, styled_tag};
-use crate::domain::{Priority, Summary, Tag};
+use super::style::{format_duration, paint, plural, styled_tag, tag_style};
+use crate::domain::{Summary, Tag};
 use owo_colors::Style;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -76,12 +76,10 @@ pub fn write_text<W: Write>(
         let percentage = summary.tag_percentage(count);
         let filled = ((percentage / 100.0) * BAR_WIDTH as f64) as usize;
         let bar = "█".repeat(filled) + &"░".repeat(BAR_WIDTH - filled);
-        let label = format!("{tag:<8}");
-        let color = priority_color(Priority::from_tag(tag));
         writeln!(
             writer,
             "  {} {count:>4} ({percentage:>5.1}%) {}",
-            paint(&label, Style::new().color(color), colored),
+            paint(format!("{tag:<8}"), tag_style(tag), colored),
             paint(&bar, Style::new().dimmed(), colored)
         )?;
     }

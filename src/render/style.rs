@@ -13,13 +13,8 @@ pub fn paint<T: Display>(text: T, style: Style, colored: bool) -> String {
     }
 }
 
-pub fn priority_color(priority: Priority) -> AnsiColors {
-    match priority {
-        Priority::Critical => AnsiColors::Red,
-        Priority::High => AnsiColors::Yellow,
-        Priority::Medium => AnsiColors::Cyan,
-        Priority::Low => AnsiColors::Green,
-    }
+pub fn tag_style(tag: &str) -> Style {
+    Style::new().color(priority_color(Priority::from_tag(tag)))
 }
 
 pub fn format_duration(duration: Duration) -> String {
@@ -40,12 +35,7 @@ pub fn plural(count: usize, noun: &str) -> String {
 }
 
 pub fn styled_tag(tag: &str, options: &PrintOptions) -> String {
-    if !options.human.colored {
-        return tag.to_string();
-    }
-
-    let color = priority_color(Priority::from_tag(tag));
-    paint(tag, Style::new().color(color).bold(), true)
+    paint(tag, tag_style(tag).bold(), options.human.colored)
 }
 
 pub fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) -> Option<String> {
@@ -59,6 +49,15 @@ pub fn osc8_link(path: &Path, line: usize, label: &str, options: &PrintOptions) 
         line,
         label
     ))
+}
+
+fn priority_color(priority: Priority) -> AnsiColors {
+    match priority {
+        Priority::Critical => AnsiColors::Red,
+        Priority::High => AnsiColors::Yellow,
+        Priority::Medium => AnsiColors::Cyan,
+        Priority::Low => AnsiColors::Green,
+    }
 }
 
 fn stdout_supports_osc8() -> bool {

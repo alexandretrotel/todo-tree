@@ -5,7 +5,7 @@ mod sarif;
 mod style;
 mod tree;
 
-pub use style::{paint, priority_color};
+pub use style::{paint, tag_style};
 
 use crate::domain::{OutputFormat, Report};
 use serde::Serialize;
