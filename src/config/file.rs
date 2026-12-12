@@ -79,7 +79,7 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn load_from_file_parses_json() {
+    fn read_file_parses_json() {
         let path = temp_path("json").with_extension("json");
         fs::write(&path, r#"{"tags": ["TODO", "FIXME"], "ignore_case": true}"#).unwrap();
 
@@ -94,7 +94,7 @@ mod tests {
     }
 
     #[test]
-    fn load_from_file_parses_format() {
+    fn read_file_parses_format() {
         let path = temp_path("format").with_extension("toml");
         fs::write(&path, "format = \"sarif\"\n").unwrap();
 
@@ -105,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn load_from_file_rejects_unknown_keys() {
+    fn read_file_rejects_unknown_keys() {
         let path = temp_path("legacy_json").with_extension("json");
         fs::write(&path, r#"{"json": true}"#).unwrap();
 
@@ -121,7 +121,7 @@ mod tests {
     }
 
     #[test]
-    fn load_from_file_rejects_an_unknown_format() {
+    fn read_file_rejects_an_unknown_format() {
         let path = temp_path("bad_format").with_extension("json");
         fs::write(&path, r#"{"format": "yaml"}"#).unwrap();
 
@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn load_from_file_parses_toml() {
+    fn read_file_parses_toml() {
         let path = temp_path("toml").with_extension("toml");
         fs::write(&path, "tags = [\"TODO\", \"FIXME\"]\nignore_case = true\n").unwrap();
 
@@ -147,13 +147,13 @@ mod tests {
     }
 
     #[test]
-    fn load_from_file_errors_on_missing_file() {
+    fn read_file_errors_on_missing_file() {
         let path = temp_path("missing").with_extension("json");
         assert!(Layer::read_file(&path).is_err());
     }
 
     #[test]
-    fn load_from_file_errors_on_unparseable_content() {
+    fn read_file_errors_on_unparseable_content() {
         let path = temp_path("garbage").with_extension("toml");
         fs::write(&path, "not: valid { toml or json").unwrap();
 
@@ -174,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn write_file_then_load_round_trips_toml() {
+    fn write_file_then_read_file_round_trips_toml() {
         let path = temp_path("roundtrip").with_extension("toml");
         let config = Config {
             tags: vec!["NOTE".to_string()],

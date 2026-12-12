@@ -38,7 +38,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_env_overrides_applies_every_recognized_var() {
+    fn from_env_reads_every_recognized_var() {
         let _lock = ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
@@ -65,7 +65,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_env_overrides_rejects_an_unknown_format() {
+    fn from_env_rejects_an_unknown_format() {
         let _lock = ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
@@ -77,7 +77,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_env_overrides_is_a_no_op_when_unset() {
+    fn from_env_is_a_no_op_when_unset() {
         let _lock = ENV_LOCK.lock().unwrap();
         clear_todo_tree_env();
 
