@@ -58,8 +58,6 @@ pub enum Error {
         #[source]
         source: Box<figment::Error>,
     },
-    #[error("Invalid TODO_TREE_* environment variable")]
-    Env(#[source] Box<figment::Error>),
     #[error("Failed to serialize config: {0}")]
     SerializeConfig(String),
     #[error("Invalid baseline {}. It should be the output of `todo-tree scan --format json`.", path.display())]
@@ -75,9 +73,7 @@ pub enum Error {
         #[source]
         source: ignore::Error,
     },
-    #[error(
-        "Invalid custom_pattern: {regex}. Check custom_pattern in your .todorc or TODO_TREE_CUSTOM_PATTERN."
-    )]
+    #[error("Invalid custom_pattern: {regex}. Check custom_pattern in your .todorc.json.")]
     CustomRegex {
         regex: String,
         #[source]

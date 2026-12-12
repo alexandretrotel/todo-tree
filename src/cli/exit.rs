@@ -58,7 +58,7 @@ impl Outcome {
 
 fn for_error(error: &Error) -> ExitCode {
     match error {
-        Error::Config { .. } | Error::Env(_) | Error::CustomRegex { .. } => ExitCode::Config,
+        Error::Config { .. } | Error::CustomRegex { .. } => ExitCode::Config,
         Error::Read { .. }
         | Error::Write { .. }
         | Error::ResolvePath { .. }

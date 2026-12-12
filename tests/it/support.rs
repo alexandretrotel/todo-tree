@@ -125,12 +125,6 @@ impl Project {
         self.render(self.cmd().args(args))
     }
 
-    pub fn run_env(&self, args: &[&str], env: &[(&str, &str)]) -> String {
-        let mut cmd = self.cmd();
-        cmd.envs(env.iter().copied());
-        self.render(cmd.args(args))
-    }
-
     pub fn render(&self, cmd: &mut Command) -> String {
         let output = cmd.output().unwrap();
         let text = format!(

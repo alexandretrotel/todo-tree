@@ -54,7 +54,7 @@ fn reset() {
 }
 
 #[test]
-fn add_does_not_persist_env_or_parent_config() {
+fn add_from_a_subdirectory_edits_the_nearest_config() {
     let project = Project::new()
         .file(
             ".todorc.json",
@@ -63,7 +63,6 @@ fn add_does_not_persist_env_or_parent_config() {
         .file("sub/keep.txt", "");
     let mut cmd = project.cmd();
     cmd.current_dir(project.join("sub"))
-        .env("TODO_TREE_FORMAT", "flat")
         .args(["tags", "--add", "SECURITY"]);
     cmd.output().unwrap();
     let sub = std::fs::read_to_string(project.join("sub/.todorc.json"))

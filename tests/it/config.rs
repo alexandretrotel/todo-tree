@@ -26,37 +26,18 @@ fn explicit_config_flag() {
 }
 
 #[test]
-fn env_overrides_file() {
-    let project =
-        Project::sample().file(".todorc.json", r#"{"tags": ["FIXME"], "format": "tree"}"#);
-    assert_cli_snapshot!(project.run_env(
-        &["scan"],
-        &[
-            ("TODO_TREE_TAGS", "TODO,HACK"),
-            ("TODO_TREE_FORMAT", "flat")
-        ]
-    ));
-}
-
-#[test]
-fn args_override_env_and_file() {
+fn args_override_file() {
     let project = Project::sample().file(".todorc.json", r#"{"tags": ["FIXME"]}"#);
-    assert_cli_snapshot!(project.run_env(
-        &["scan", "--tags", "NOTE", "--format", "flat"],
-        &[("TODO_TREE_TAGS", "TODO")]
-    ));
+    assert_cli_snapshot!(project.run(&["scan", "--tags", "NOTE", "--format", "flat"]));
 }
 
 #[test]
-fn exclude_lists_append_across_layers() {
+fn exclude_lists_append_file_and_args() {
     let project = Project::sample().file(
         ".todorc.json",
         r#"{"exclude": ["scripts/**"], "format": "flat"}"#,
     );
-    assert_cli_snapshot!(project.run_env(
-        &["scan", "--exclude", "src/lib.rs"],
-        &[("TODO_TREE_EXCLUDE", "src/main.rs")]
-    ));
+    assert_cli_snapshot!(project.run(&["scan", "--exclude", "src/lib.rs"]));
 }
 
 #[test]

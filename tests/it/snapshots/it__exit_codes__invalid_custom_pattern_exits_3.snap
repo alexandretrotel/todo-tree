@@ -5,7 +5,7 @@ expression: "Project::sample().file(\".todorc.json\",\nr#\"{\"custom_pattern\": 
 exit: 3
 --- stdout
 --- stderr
-error: Invalid custom_pattern: (. Check custom_pattern in your .todorc or TODO_TREE_CUSTOM_PATTERN.
+error: Invalid custom_pattern: (. Check custom_pattern in your .todorc.json.
   caused by: regex parse error:
     (
     ^

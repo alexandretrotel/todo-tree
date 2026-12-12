@@ -54,11 +54,6 @@ fn unknown_config_key_exits_3() {
 }
 
 #[test]
-fn invalid_env_exits_3() {
-    assert_cli_snapshot!(Project::sample().run_env(&["scan"], &[("TODO_TREE_FORMAT", "xml")]));
-}
-
-#[test]
 fn invalid_custom_pattern_exits_3() {
     assert_cli_snapshot!(
         Project::sample()

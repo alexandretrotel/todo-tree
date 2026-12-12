@@ -25,7 +25,7 @@ memchr = "2.8"
 notify-debouncer-mini = "0.8"
 owo-colors = "4.4"
 thiserror = "2"
-figment = { version = "0.10", features = ["env", "json"] }
+figment = { version = "0.10", features = ["json"] }
 strsim = "0.11"
 serde-sarif = "0.8"
 indicatif = "0.18"

@@ -60,7 +60,7 @@ Run `tt init` or add a `.todorc.json`:
 
 Set `"format"` (`tree`, `flat`, `json` or `sarif`) to replace the default output of `scan` and `watch`. Unknown keys are errors.
 
-The nearest `.todorc.json` in the current or a parent directory is used, or the file given with `--config`. Environment variables like `TODO_TREE_TAGS=TODO,FIXME` or `TODO_TREE_FORMAT=json` override the file, and CLI flags override both.
+The nearest `.todorc.json` in the current or a parent directory is used, or the file given with `--config`. CLI flags override it.
 
 ## Acknowledgments
 

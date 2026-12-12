@@ -1,10 +1,6 @@
-mod de;
 mod discover;
-mod env;
 mod file;
 mod layer;
-#[cfg(test)]
-mod testing;
 
 pub use discover::{FILE_NAME, local_target};
 pub use file::write_file;
@@ -53,7 +49,7 @@ impl Config {
             Some(path) => Layer::read_file(&path)?,
             None => Layer::default(),
         };
-        Ok(Self::default().apply(file.merge(Layer::from_env()?)))
+        Ok(Self::default().apply(file))
     }
 
     pub fn apply(self, layer: Layer) -> Self {
@@ -89,7 +85,6 @@ impl From<Config> for Layer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::testing::ENV_LOCK;
     use tempfile::TempDir;
 
     #[test]
@@ -124,10 +119,7 @@ mod tests {
         std::fs::create_dir_all(&child).unwrap();
         std::fs::write(dir.join(".todorc.json"), "{ not json").unwrap();
 
-        let result = {
-            let _lock = ENV_LOCK.lock().unwrap();
-            Config::resolve(&child, None)
-        };
+        let result = Config::resolve(&child, None);
 
         assert!(matches!(result, Err(crate::error::Error::Config { .. })));
     }

@@ -9,9 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 
-- The global config (`$XDG_CONFIG_HOME/todo-tree/config.{json,toml}` or the platform config directory) is no longer read. Only the nearest `.todorc.json` applies, so a scan gives the same result on every machine. Set per-user defaults with `TODO_TREE_*` environment variables, or pass `--config`.
-- An extensionless `.todorc` is no longer recognized. Rename it to `.todorc.json`.
-- TOML config is removed: `.todorc.toml` is no longer read and `tt init --format` is gone. Convert the file to `.todorc.json`.
+- Config is a single JSON file: the nearest `.todorc.json`, or the file given with `--config`. CLI flags override it, and nothing else is read, so a scan gives the same result on every machine.
+  - The global config (`$XDG_CONFIG_HOME/todo-tree/config.{json,toml}` or the platform config directory) is no longer read. Use a shell alias or `--config` for per-user defaults.
+  - TOML config is removed: `.todorc.toml` is no longer read and `tt init --format` is gone. Convert the file to `.todorc.json`.
+  - An extensionless `.todorc` is no longer recognized. Rename it to `.todorc.json`.
+  - `TODO_TREE_*` environment variables are no longer read. Pass the matching flag instead (`--tags`, `--format`, `--exclude`, ...). `NO_COLOR` still works.
+  - List keys (`tags`, `include`, `exclude`) must be JSON arrays. A comma-separated string is an error. Flags must be `true` or `false`.
 
 ### Removed
 

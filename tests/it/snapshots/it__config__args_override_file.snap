@@ -1,6 +1,6 @@
 ---
 source: tests/it/config.rs
-expression: "project.run_env(&[\"scan\", \"--tags\", \"NOTE\", \"--format\", \"flat\"],\n&[(\"TODO_TREE_TAGS\", \"TODO\")])"
+expression: "project.run(&[\"scan\", \"--tags\", \"NOTE\", \"--format\", \"flat\"])"
 ---
 exit: 0
 --- stdout
