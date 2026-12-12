@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- `watch` (and its `w` alias). Re-run `tt scan` instead, for example from your editor or a file watcher such as `watchexec -e rs tt scan`.
 - `--sort line`: items within a file were already in line order, so it produced the same output as `--sort file`.
 
 ### Changed
