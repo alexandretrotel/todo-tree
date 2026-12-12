@@ -7,7 +7,7 @@ use std::path::Path;
 
 const BINARY_SNIFF_LEN: usize = 8192;
 
-pub const DEFAULT_REGEX: &str =
+const DEFAULT_REGEX: &str =
     r#"(//|#|<!--|;|/\*|\*|--|%|"""|'''|REM\s|(?:^|\s)::)\s*($TAGS)(?:\(([^)]+)\))?:((?-u:.)*)"#;
 
 #[derive(Debug, Clone, Copy)]
@@ -29,23 +29,19 @@ impl Default for MatchOptions<'_> {
 
 #[derive(Debug, Clone)]
 pub struct Matcher {
-    pattern: Option<Regex>,
-    prefilter: Option<AhoCorasick>,
+    engine: Option<(Regex, AhoCorasick)>,
     tags: TagSet,
 }
 
 impl Matcher {
     pub fn new(tags: &TagSet, options: MatchOptions) -> Result<Self> {
-        if tags.is_empty() {
-            return Ok(Self {
-                pattern: None,
-                prefilter: None,
-                tags: tags.clone(),
-            });
-        }
+        let engine = if tags.is_empty() {
+            None
+        } else {
+            Some((build_regex(tags, options)?, build_prefilter(tags, options)))
+        };
         Ok(Self {
-            pattern: Some(build_regex(tags, options)?),
-            prefilter: Some(build_prefilter(tags, options)),
+            engine,
             tags: tags.clone(),
         })
     }
@@ -59,7 +55,7 @@ impl Matcher {
     }
 
     fn parse_content(&self, content: &[u8]) -> Vec<Item> {
-        let Some(prefilter) = &self.prefilter else {
+        let Some((_, prefilter)) = &self.engine else {
             return Vec::new();
         };
         let mut items = Vec::new();
@@ -87,7 +83,8 @@ impl Matcher {
     }
 
     fn parse_line(&self, line: &[u8], line_number: usize) -> Option<Item> {
-        let captures = self.pattern.as_ref()?.captures(line)?;
+        let (pattern, _) = self.engine.as_ref()?;
+        let captures = pattern.captures(line)?;
         let tag_match = captures.get(2)?;
         let matched = String::from_utf8_lossy(tag_match.as_bytes());
         let tag = self
@@ -114,11 +111,12 @@ impl Matcher {
 }
 
 fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
-    let template = options.custom_pattern.unwrap_or(DEFAULT_REGEX);
-    let template = if options.custom_pattern.is_none() && !options.require_colon {
-        template.replace(":((?-u:.)*)", r"(?:\s*$|(?:(?::|\s+)((?-u:.)*)))")
-    } else {
-        template.to_string()
+    let raw = options.custom_pattern.unwrap_or(DEFAULT_REGEX);
+    let template = match options.custom_pattern {
+        None if !options.require_colon => {
+            raw.replace(":((?-u:.)*)", r"(?:\s*$|(?:(?::|\s+)((?-u:.)*)))")
+        }
+        _ => raw.to_string(),
     };
 
     let alternation = tags
@@ -132,7 +130,7 @@ fn build_regex(tags: &TagSet, options: MatchOptions) -> Result<Regex> {
         .multi_line(true)
         .build()
         .map_err(|source| Error::CustomRegex {
-            regex: options.custom_pattern.unwrap_or(DEFAULT_REGEX).to_string(),
+            regex: raw.to_string(),
             source: Box::new(source),
         })
 }
@@ -173,7 +171,7 @@ mod tests {
     #[test]
     fn new_uses_default_options() {
         let parser = Matcher::new(&tags(), MatchOptions::default()).unwrap();
-        assert!(parser.pattern.is_some());
+        assert!(parser.engine.is_some());
     }
 
     #[test]
@@ -193,7 +191,7 @@ mod tests {
     fn empty_tags_disable_parsing() {
         let parser = Matcher::new(&TagSet::default(), MatchOptions::default()).unwrap();
 
-        assert!(parser.pattern.is_none());
+        assert!(parser.engine.is_none());
         assert!(
             parser
                 .parse_line("// TODO: message".as_bytes(), 1)
