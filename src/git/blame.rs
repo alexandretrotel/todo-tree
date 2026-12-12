@@ -5,22 +5,24 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub fn attach_blame(result: &mut Report) {
-    let root = result.root().to_path_buf();
     let files: Vec<(PathBuf, Vec<usize>)> = result
         .files()
-        .map(|(path, items)| (root.join(path), items.iter().map(|i| i.line).collect()))
+        .map(|(path, items)| {
+            let lines = items.iter().map(|i| i.line).collect();
+            (result.root().join(path), lines)
+        })
         .collect();
     let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
     let chunk = files.len().div_ceil(threads).max(1);
 
-    let blamed: HashMap<&Path, HashMap<usize, Blame>> = std::thread::scope(|scope| {
+    let blames: Vec<Blame> = std::thread::scope(|scope| {
         let workers: Vec<_> = files
             .chunks(chunk)
             .map(|chunk| {
                 scope.spawn(move || {
                     chunk
                         .iter()
-                        .map(|(path, lines)| (path.as_path(), blame_file(path, lines)))
+                        .flat_map(|(path, lines)| blame_file(path, lines))
                         .collect::<Vec<_>>()
                 })
             })
@@ -31,26 +33,28 @@ pub fn attach_blame(result: &mut Report) {
             .collect()
     });
 
-    for (path, item) in result.items_mut() {
-        let blame = blamed
-            .get(root.join(path).as_path())
-            .and_then(|lines| lines.get(&item.line));
-        item.blame = Some(blame.cloned().unwrap_or_default());
+    for ((_, item), blame) in result.items_mut().zip(blames) {
+        item.blame = Some(blame);
     }
 }
 
-fn blame_file(file: &Path, lines: &[usize]) -> HashMap<usize, Blame> {
-    let Some(name) = file.file_name() else {
-        return HashMap::new();
-    };
-    let ranges: Vec<String> = lines.iter().map(|l| format!("-L{l},{l}")).collect();
-    let mut args = vec!["blame", "--line-porcelain"];
-    args.extend(ranges.iter().map(String::as_str));
-    let name = name.to_string_lossy();
-    args.extend(["--", &name]);
-    run(dir_of(file), &args)
+fn blame_file(file: &Path, lines: &[usize]) -> Vec<Blame> {
+    let blamed = file
+        .file_name()
+        .and_then(|name| {
+            let ranges: Vec<String> = lines.iter().map(|l| format!("-L{l},{l}")).collect();
+            let name = name.to_string_lossy();
+            let mut args = vec!["blame", "--line-porcelain"];
+            args.extend(ranges.iter().map(String::as_str));
+            args.extend(["--", &name]);
+            run(dir_of(file), &args).ok()
+        })
         .map(|out| parse_line_porcelain(&out))
-        .unwrap_or_default()
+        .unwrap_or_default();
+    lines
+        .iter()
+        .map(|line| blamed.get(line).cloned().unwrap_or_default())
+        .collect()
 }
 
 fn parse_line_porcelain(out: &str) -> HashMap<usize, Blame> {
