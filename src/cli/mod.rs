@@ -40,9 +40,9 @@ fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Resu
     match command {
         Command::Scan(args) => commands::scan::run(&args, global),
         Command::Tags(args) => commands::tags::run(&args, global),
-        Command::Init(args) => commands::init::run(&args, global),
+        Command::Init { force } => commands::init::run(force, global),
         Command::Stats(args) => commands::stats::run(&args, global),
-        Command::Completions(args) => Ok(commands::completions::run(&args, bin_name)),
+        Command::Completions { shell } => Ok(commands::completions::run(shell, bin_name)),
         Command::Man => commands::man::run(bin_name),
     }
 }

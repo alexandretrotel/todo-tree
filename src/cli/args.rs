@@ -59,19 +59,19 @@ pub enum Command {
     #[command(visible_alias = "t", about = "Manage configured TODO tags")]
     Tags(TagsArgs),
     #[command(about = "Create a default configuration file")]
-    Init(InitArgs),
+    Init {
+        #[arg(short, long, help = "Overwrite the config file if it exists")]
+        force: bool,
+    },
     #[command(about = "Show summary stats for TODO matches")]
     Stats(StatsArgs),
     #[command(about = "Generate a shell completion script")]
-    Completions(CompletionsArgs),
+    Completions {
+        #[arg(help = "Shell to generate completions for")]
+        shell: Shell,
+    },
     #[command(about = "Generate a man page")]
     Man,
-}
-
-#[derive(Args)]
-pub struct CompletionsArgs {
-    #[arg(help = "Shell to generate completions for")]
-    pub shell: Shell,
 }
 
 #[derive(Args, Default)]
@@ -185,12 +185,6 @@ pub struct TagsArgs {
     pub remove: Option<String>,
     #[arg(long, help = "Reset tags to defaults")]
     pub reset: bool,
-}
-
-#[derive(Args)]
-pub struct InitArgs {
-    #[arg(short, long, help = "Overwrite the config file if it exists")]
-    pub force: bool,
 }
 
 #[derive(Args)]

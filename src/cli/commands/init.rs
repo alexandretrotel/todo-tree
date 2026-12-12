@@ -1,15 +1,15 @@
-use crate::cli::args::{GlobalOptions, InitArgs};
+use crate::cli::args::GlobalOptions;
 use crate::cli::exit::Outcome;
 use crate::config::{self, Config};
 use crate::error::{Error, Result};
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 
-pub fn run(args: &InitArgs, global: &GlobalOptions) -> Result<Outcome> {
+pub fn run(force: bool, global: &GlobalOptions) -> Result<Outcome> {
     let filename = config::FILE_NAME;
     let path = PathBuf::from(filename);
 
-    if path.exists() && !args.force && !confirm_overwrite(filename)? {
+    if path.exists() && !force && !confirm_overwrite(filename)? {
         return Ok(Outcome::Clean);
     }
 
