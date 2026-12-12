@@ -22,7 +22,6 @@ pub fn main(bin_name: &'static str) -> ! {
     }
 
     let cli = Cli::parse();
-
     let command = cli.command.unwrap_or(Command::Scan(ScanArgs::default()));
     let result = run(command, &cli.global, bin_name);
     let colored = colored(cli.global.no_color, &io::stderr());
@@ -37,6 +36,10 @@ pub fn main(bin_name: &'static str) -> ! {
         }
     }
     std::process::exit(exit_code(&result));
+}
+
+pub fn stdout_colored(no_color: bool) -> bool {
+    colored(no_color, &io::stdout())
 }
 
 fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Result<Outcome> {
@@ -66,10 +69,6 @@ fn run(command: Command, global: &GlobalOptions, bin_name: &'static str) -> Resu
 
 fn error_label(colored: bool) -> String {
     paint("error:", AnsiColor::Red.on_default().bold(), colored)
-}
-
-pub fn stdout_colored(no_color: bool) -> bool {
-    colored(no_color, &io::stdout())
 }
 
 fn colored<S: RawStream>(no_color: bool, stream: &S) -> bool {
