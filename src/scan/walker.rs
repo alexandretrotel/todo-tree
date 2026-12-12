@@ -12,7 +12,7 @@ pub struct ScanOptions {
     pub hidden: bool,
 }
 
-pub fn walker(root: &Path, options: &ScanOptions) -> Result<WalkBuilder> {
+pub fn build(root: &Path, options: &ScanOptions) -> Result<WalkBuilder> {
     let mut builder = WalkBuilder::new(root);
     builder
         .hidden(!options.hidden)

@@ -1,8 +1,8 @@
-mod file_filter;
 mod matcher;
+mod walker;
 
-pub use file_filter::ScanOptions;
 pub use matcher::{MatchOptions, Matcher};
+pub use walker::ScanOptions;
 
 use crate::domain::{Item, Report};
 use crate::error::Result;
@@ -23,7 +23,7 @@ impl Scanner {
         Ok(Self {
             base: dir_of(root).to_path_buf(),
             matcher,
-            walker: file_filter::walker(root, options)?,
+            walker: walker::build(root, options)?,
         })
     }
 
