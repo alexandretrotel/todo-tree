@@ -61,39 +61,19 @@ impl Config {
     }
 
     pub fn apply(self, layer: Layer) -> Self {
-        let merged = Layer::from(self).merge(layer);
         Self {
-            tags: merged.tags.unwrap_or_default(),
-            include: merged.include.unwrap_or_default(),
-            exclude: merged.exclude.unwrap_or_default(),
-            format: merged.format,
-            group_by: merged.group_by,
-            color: merged.color.unwrap_or_default(),
-            custom_pattern: merged.custom_pattern,
-            ignore_case: merged.ignore_case.unwrap_or_default(),
-            optional_colon: merged.optional_colon.unwrap_or_default(),
-            hidden: merged.hidden.unwrap_or_default(),
-            follow: merged.follow.unwrap_or_default(),
-            max_depth: merged.max_depth,
-        }
-    }
-}
-
-impl From<Config> for Layer {
-    fn from(config: Config) -> Self {
-        Self {
-            tags: Some(config.tags),
-            include: Some(config.include),
-            exclude: Some(config.exclude),
-            format: config.format,
-            group_by: config.group_by,
-            color: Some(config.color),
-            custom_pattern: config.custom_pattern,
-            ignore_case: Some(config.ignore_case),
-            optional_colon: Some(config.optional_colon),
-            hidden: Some(config.hidden),
-            follow: Some(config.follow),
-            max_depth: config.max_depth,
+            tags: layer.tags.unwrap_or(self.tags),
+            include: layer.include.unwrap_or(self.include),
+            exclude: [self.exclude, layer.exclude.unwrap_or_default()].concat(),
+            format: layer.format.or(self.format),
+            group_by: layer.group_by.or(self.group_by),
+            color: layer.color.unwrap_or(self.color),
+            custom_pattern: layer.custom_pattern.or(self.custom_pattern),
+            ignore_case: layer.ignore_case.unwrap_or(self.ignore_case),
+            optional_colon: layer.optional_colon.unwrap_or(self.optional_colon),
+            hidden: layer.hidden.unwrap_or(self.hidden),
+            follow: layer.follow.unwrap_or(self.follow),
+            max_depth: layer.max_depth.or(self.max_depth),
         }
     }
 }
