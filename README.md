@@ -12,35 +12,51 @@ brew install alexandretrotel/todo-tree/todo-tree
 nix run github:alexandretrotel/todo-tree
 ```
 
-## Usage
-
 Installed as both `todo-tree` and `tt`.
+
+## Usage
 
 ```bash
 tt                              # scan the current directory
 tt scan ./src --tags TODO,FIXME # scan a directory for specific tags
 tt scan --since main            # only TODOs added or changed since main
 tt scan --blame --sort age      # who added each TODO, oldest first
+tt scan --group-by tag          # group by tag instead of by file
 tt scan --fail-on FIXME,BUG     # exit with code 1 if any are found
-tt scan --group-by tag          # group by tag, one line per TODO
-tt stats                        # statistics
+tt stats                        # counts per tag and file
 tt init                         # create a .todorc.json
 tt completions zsh              # shell completions
 tt man                          # man page
 ```
 
-Scans respect `.gitignore`. Two flags control the output:
+Scans respect `.gitignore`.
 
-- `--format` picks the shape: `tree` (default), `json` or `sarif`. `stats` and `tags` take `--format text|json`.
-- `--color never` (or a non-empty `NO_COLOR`) turns off colors and hyperlinks. `--color always` forces them.
+### Matching
 
-`--group-by tag` needs the tree format and is an error with any other. Use `-q` to print only results.
+By default a tag must be uppercase and followed by a colon: `TODO:` or `TODO(john):`. Use `--ignore-case` and `--optional-colon` to relax this.
 
-To stop new TODOs from piling up, run `tt scan --since origin/main --fail-on TODO,FIXME` in CI: only TODOs on lines a branch adds or changes count.
+### Output
 
-By default a tag must be uppercase and followed by a colon (`TODO:` or `TODO(john):`). Relax this with `--ignore-case` and `--optional-colon`.
+| Flag | Values |
+|------|--------|
+| `--format` | `tree` (default), `json` or `sarif`. `stats` and `tags` take `text` or `json` |
+| `--group-by` | `file` (default) or `tag`, for the tree format only |
+| `--color` | `auto` (default, honors `NO_COLOR`), `always` or `never` |
+| `-q` | Print only results |
 
-There's also a [GitHub Action](https://github.com/alexandretrotel/todo-tree-action) that posts TODO summaries on pull requests.
+### Exit codes
+
+`0` when nothing matched `--fail-on`, `1` when something did, `2` on any error.
+
+## CI
+
+Fail a branch that adds TODOs. Only lines the branch adds or changes count:
+
+```bash
+tt scan --since origin/main --fail-on TODO,FIXME
+```
+
+The [GitHub Action](https://github.com/alexandretrotel/todo-tree-action) does the same and comments on pull requests with the TODOs they add.
 
 ## Configuration
 
@@ -51,18 +67,26 @@ Run `tt init` or add a `.todorc.json`:
   "tags": ["TODO", "FIXME", "BUG", "NOTE", "HACK", "WARN", "PERF"],
   "include": ["*.rs", "*.ts"],
   "exclude": ["target/**", "node_modules/**"],
-  "color": "auto",
-  "ignore_case": false,
-  "optional_colon": false,
-  "hidden": false,
-  "follow": false,
   "max_depth": 3
 }
 ```
 
-Set `"format"` (`tree`, `json` or `sarif`) and `"group_by"` (`file` or `tag`) to replace the defaults of `scan`. Unknown keys are errors.
+The nearest `.todorc.json` in the current or a parent directory is used, or the file given with `--config`. CLI flags override it. Unknown keys are errors.
 
-The nearest `.todorc.json` in the current or a parent directory is used, or the file given with `--config`. CLI flags override it.
+| Key | Flag | Default |
+|-----|------|---------|
+| `tags` | `--tags` | Built-in tags |
+| `include` | `--include` | All files |
+| `exclude` | `--exclude` (adds to the list) | None |
+| `format` | `--format` | `tree` |
+| `group_by` | `--group-by` | `file` |
+| `color` | `--color` | `auto` |
+| `ignore_case` | `--ignore-case` | `false` |
+| `optional_colon` | `--optional-colon` | `false` |
+| `hidden` | `--hidden` | `false` |
+| `follow` | `--follow` | `false` |
+| `max_depth` | `--max-depth` | Unlimited |
+| `custom_pattern` | | A regex replacing the tag pattern, with `$TAGS` standing for the tag list |
 
 ## Acknowledgments
 
