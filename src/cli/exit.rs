@@ -150,8 +150,8 @@ mod tests {
     #[test]
     fn config_errors_exit_with_config_code() {
         let error = Error::Config {
-            path: ".todorc".into(),
-            source: Box::new(figment::Error::from("bad value".to_string())),
+            path: ".todorc.json".into(),
+            source: serde_json::from_str::<()>("{").unwrap_err(),
         };
         assert_eq!(ExitCode::of(&Err(error)), ExitCode::Config);
     }

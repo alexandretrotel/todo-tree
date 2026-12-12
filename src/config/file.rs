@@ -1,7 +1,5 @@
 use super::Layer;
 use crate::error::{Error, Result};
-use figment::Figment;
-use figment::providers::{Format, Json};
 use serde::Serialize;
 use std::path::Path;
 
@@ -11,18 +9,15 @@ impl Layer {
             path: path.to_path_buf(),
             source,
         })?;
-        Figment::from(Json::string(&content))
-            .extract()
-            .map_err(|source| Error::Config {
-                path: path.to_path_buf(),
-                source: Box::new(source),
-            })
+        serde_json::from_str(&content).map_err(|source| Error::Config {
+            path: path.to_path_buf(),
+            source,
+        })
     }
 }
 
 pub fn write_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
-    let content =
-        serde_json::to_string_pretty(value).map_err(|e| Error::SerializeConfig(e.to_string()))?;
+    let content = serde_json::to_string_pretty(value).map_err(Error::SerializeConfig)?;
     std::fs::write(path, content).map_err(|source| Error::Write {
         path: path.to_path_buf(),
         source,
@@ -75,7 +70,7 @@ mod tests {
             panic!("expected a config error");
         };
         let message = source.to_string();
-        assert!(message.contains("found `json`"), "{message}");
+        assert!(message.contains("unknown field `json`"), "{message}");
         assert!(message.contains("format"), "{message}");
     }
 
